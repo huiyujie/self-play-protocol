@@ -7,9 +7,9 @@ from gym import Env, spaces
 from utils import construct_bits_string
 
 
-class SelfEnv(Env):
+class SelfEnv_1round(Env):
     def __init__(self):
-        super(SelfEnv, self).__init__()
+        super(SelfEnv_1round, self).__init__()
 
         self.observation_space = spaces.Box(shape=(1,3), low=-1, high=1)
 

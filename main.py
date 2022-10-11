@@ -12,7 +12,7 @@ from utils import construct_bits_string
 
 matplotlib.style.use('ggplot')
 
-from SelfEnv import SelfEnv
+from SelfEnv_1round import SelfEnv_1round
 
 # From https://github.com/dennybritz/reinforcement-learning/blob/master/TD/Q-Learning%20Solution.ipynb
 def make_epsilon_greedy_policy(Q, epsilon, nA):
@@ -119,8 +119,8 @@ def q_learning(env, num_episodes, discount_factor=1.0, alpha=0.5, epsilon=0.1):
 
 
 if __name__ == '__main__':
-    env = SelfEnv()
+    env = SelfEnv_1round()
     Q, stats = q_learning(env, 500)
-    plotting.plot_episode_stats(stats)
+    # plotting.plot_episode_stats(stats)
     inference(env, Q)
 
