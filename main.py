@@ -13,6 +13,7 @@ from utils import construct_bits_string
 matplotlib.style.use('ggplot')
 
 from SelfEnv_1round import SelfEnv_1round
+from SelfEnv_2round import SelfEnv_2round
 
 # From https://github.com/dennybritz/reinforcement-learning/blob/master/TD/Q-Learning%20Solution.ipynb
 def make_epsilon_greedy_policy(Q, epsilon, nA):
@@ -37,20 +38,30 @@ def make_epsilon_greedy_policy(Q, epsilon, nA):
         A[best_action] += (1.0 - epsilon)
         return A
 
-    return policy_fn
+    # Take multiple observations a time and return actions
+    def multi_policy_fn(obs):
+        A = np.ones((3, nA), dtype=float) * epsilon / nA
+        for i in range(len(obs)):
+            best_action = np.argmax(Q[obs[i]])
+            A[i][best_action] += (1.0 - epsilon)
+        return A
+
+    return multi_policy_fn
 
 def inference(env, Q):
-    for i in range(8):
-        env.reset()
+    for i in range(1):
+        states, _ = env.reset()
         done = False
-        env.set_state(i)
+        states = ["111", "111", "222"]
+        env.set_state([1, 1, 1])
         while not done:
-            state = env.get_state()
-            print(f"initial states: {state}")
-            action = np.argmax(Q[state])
+            # state = env.get_state()
+            print(f"#{env.current_round} round states: {states}")
+            action = [np.argmax(Q[states[i]]) for i in range(3)]
             print(f"action to do: {action}")
-            next_state, reward, done, _ = env.step(action)
+            next_state, reward, done, _ = env.step(action, states)
             print(f"reward: {reward}")
+            states = next_state
 
 def q_learning(env, num_episodes, discount_factor=1.0, alpha=0.5, epsilon=0.1):
     """
@@ -89,38 +100,50 @@ def q_learning(env, num_episodes, discount_factor=1.0, alpha=0.5, epsilon=0.1):
             # sys.stdout.flush()
 
         # Reset the environment and pick the first action
-        state = env.reset()
+        states, node_crash = env.reset()
         # One step in the environment
         # total_reward = 0.0
         for t in itertools.count():
 
             # Take a step
-            action_probs = policy(state)
-            action = np.random.choice(np.arange(len(action_probs)), p=action_probs)
-            next_state, reward, done, _ = env.step(action)
+            action_probs = policy(states)
+            actions = []
+            for i in range(3):
+                action = np.random.choice(np.arange(len(action_probs[i])), p=action_probs[i])
+                actions.append(action)
 
-            # Update statistics
-            stats.episode_rewards[i_episode] += reward
-            stats.episode_lengths[i_episode] = t
+            next_state, rewards, done, _ = env.step(actions, states)
+
+
 
             # TD Update
-            # best_next_action = np.argmax(Q[next_state])
-            # td_target = reward + discount_factor * Q[next_state][best_next_action]
-            td_target = reward
-            td_delta = td_target - Q[state][action]
-            Q[state][action] += alpha * td_delta
-
+            n = (node_crash + 1) % 3  # Make sure not using crashed nodes' meaningless reward
+            if done:
+                td_target = rewards[n]
+                td_delta = td_target - Q[states[n]][actions[n]]
+                Q[states[n]][actions[n]] += alpha * td_delta
+            else:
+                best_next_action = np.argmax(Q[next_state[n]])
+                for i in range(3):
+                    td_target = rewards[i] + discount_factor * Q[next_state[n]][best_next_action]
+                    # td_target = rewards[i]
+                    td_delta = td_target - Q[states[i]][actions[i]]
+                    Q[states[i]][actions[i]] += alpha * td_delta
+            # Update statistics
+            stats.episode_rewards[i_episode] += rewards[n]
+            stats.episode_lengths[i_episode] = t
             if done:
                 break
 
-            state = next_state
+            states = next_state
 
     return Q, stats
 
 
 if __name__ == '__main__':
-    env = SelfEnv_1round()
-    Q, stats = q_learning(env, 500)
+    env = SelfEnv_2round()
+    Q, stats = q_learning(env, 5000)
+    print(Q)
     # plotting.plot_episode_stats(stats)
     inference(env, Q)
 

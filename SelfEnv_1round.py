@@ -24,7 +24,7 @@ class SelfEnv_1round(Env):
         states = construct_bits_string(s)
         for i in range(len(self.states)):
             self.states[i] = int(states[i])
-        return ''.join(states)
+        return states
 
     def get_action_meanings(self):
         return {0: "Abort", 1: "Commit", 2: "X (node crash)"}
@@ -32,7 +32,7 @@ class SelfEnv_1round(Env):
     def parse_action(self, action):
         pass
 
-    def step(self, action):
+    def step(self, action, state):
         done = False
         reward = 1 if self.validate(action) else -10
         done = True
