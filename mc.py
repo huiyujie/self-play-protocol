@@ -3,6 +3,7 @@ import copy
 import numpy as np
 from collections import defaultdict
 
+import plotting
 from SelfEnv_2round import SelfEnv_2round
 from test_input import create_test_inputs, TestInput
 from utils import construct_bits_string
@@ -24,13 +25,13 @@ def inference_one(env, Q, setting):
         next_state, reward, done, _ = env.step(action, states)
         # print(f"reward: {reward}")
         if any(i < 0 for i in reward):
-            print(env.initial_states)
-            print(reward)
-            print(action)
-            print(env.prev_action)
-            print(states)
+            print(f"Initial states: {env.initial_states}")
+            print(f"States: {states}")
+            print(f"1st Round actions: {env.prev_action}")
+            print(f"2nd Round actions: {action}")
+            print(f"Reward {reward}")
+
         states = next_state
-        # print(reward)
 
 def inference_all(env, Q):
     all_settings = []
@@ -64,47 +65,6 @@ def inference_all(env, Q):
 
     for s in all_settings:
         inference_one(env, Q, s)
-
-def inference(env, Q):
-    tests = create_test_inputs()
-    for test in tests:
-        states, _ = env.reset()
-        done = False
-        states = env.set_all(test)
-        print("##########")
-        print(f"Initial state: {env.initial_states}")
-        if env.node_crash != -1:
-            print(f"Node[{env.node_crash}] crahsed")
-        while not done:
-            # state = env.get_state()
-            print(f"#{env.current_round} round states: {states}")
-            action = [np.argmax(Q[states[i]]) for i in range(3)]
-            if env.node_crash != -1: action[env.node_crash] = 'x'
-            print(f"action to do: {action}")
-            next_state, reward, done, _ = env.step(action, states)
-            print(f"reward: {reward}")
-            states = next_state
-    print("------------")
-    print("RANDOM TEST")
-    print("------------")
-    iter = 10
-    for i in range(iter):
-        states, _ = env.reset()
-        done = False
-        print("##########")
-        print(f"Initial state: {env.initial_states}")
-        if env.node_crash != -1:
-            print(f"Node[{env.node_crash}] crahsed")
-        while not done:
-            # state = env.get_state()
-            print(f"#{env.current_round} round states: {states}")
-            action = [np.argmax(Q[states[i]]) for i in range(3)]
-            if env.node_crash != -1: action[env.node_crash] = 'x'
-            print(f"action to do: {action}")
-            next_state, reward, done, _ = env.step(action, states)
-            print(f"reward: {reward}")
-            states = next_state
-
 
 def make_epsilon_greedy_policy(Q, epsilon, nA):
     """
@@ -170,7 +130,12 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     # The policy we're following
     policy = make_epsilon_greedy_policy(Q, epsilon, env.action_space.n)
 
-    for i_episode in range(1, num_episodes + 1):
+    # Keeps track of useful statistics
+    stats = plotting.EpisodeStats(
+        episode_lengths=np.zeros(num_episodes),
+        episode_rewards=np.zeros((2, 3, num_episodes)))
+
+    for i_episode in range(num_episodes):
         # Print out which episode we're on, useful for debugging.
 
         # Generate an episode.
@@ -212,6 +177,9 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
             for state, action in sa_in_episode:
 
                 sa_pair = (state, action)
+                if sa_pair not in returns_sum:
+                    returns_sum[sa_pair] = 0
+                    returns_count[sa_pair] = 0
                 # Find the first occurance of the (state, action) pair in the episode
                 first_occurence_idx = next(i for i, x in enumerate(episodes[i])
                                            if x[0] == state and x[1] == action)
@@ -221,22 +189,15 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
                 returns_sum[sa_pair] += G
                 returns_count[sa_pair] += 1.0
                 Q[state][action] = returns_sum[sa_pair] / returns_count[sa_pair]
-        # for i in range(3):
-        #     if i == node_crash: continue
-        #     if "111" in episodes[i][0] and "111222111" in episodes[i][1]:
-        #         if env.initial_states == [1,0,1]:
-        #             print(f"initial state: {env.initial_states}")
-        #             print(episodes)
-        #             print(f"111: {Q['111']}")
-        #             print(f"111222111: {Q['111222111']}")
-        #             break
-        # The policy is improved implicitly by changing the Q dictionary
 
-    return Q, policy
+    return Q, stats
 
 if __name__ == '__main__':
     env = SelfEnv_2round()
-    Q, stats = mc_control_epsilon_greedy(env, 10000, epsilon=0.5)
-    # plotting.plot_episode_stats(stats)
-    # inference(env, Q)
+    print(f"start training.")
+    Q, stats = mc_control_epsilon_greedy(env, 25000, epsilon=0.5)
+    print(f"finish training.")
+    # plotting.plot_episodes_rewards(stats)
+    print(f"start evaluation.")
     inference_all(env, Q)
+    print(f"finish evaluation")

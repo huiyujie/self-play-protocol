@@ -5,7 +5,7 @@ import pandas as pd
 from collections import namedtuple
 from matplotlib import pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
-
+matplotlib.use('tkagg')
 EpisodeStats = namedtuple("Stats",["episode_lengths", "episode_rewards"])
 
 def plot_cost_to_go_mountain_car(env, estimator, num_tiles=20):
@@ -97,3 +97,22 @@ def plot_episode_stats(stats, smoothing_window=10, noshow=False):
         plt.show()
 
     return fig1, fig2, fig3
+
+def plot_episodes_rewards(stats, noshow = False):
+    fig, axes = plt.subplots(3, 1, figsize=(10, 5))
+    for i in range(3):
+        rewards = pd.Series(stats.episode_rewards[0][i])
+        axes[i].plot(rewards)
+        axes[i].set_xlabel("Episode")
+        axes[i].set_ylabel(f"('111', {i})")
+        axes[i].set_title("Q value for '111' ")
+
+    fig2, axes2 = plt.subplots(3, 1, figsize=(10, 5))
+    for i in range(3):
+        rewards = pd.Series(stats.episode_rewards[1][i])
+        axes2[i].plot(rewards)
+        axes2[i].set_xlabel("Episode")
+        axes2[i].set_ylabel(f"('11111xxxx', {i})")
+        axes2[i].set_title("Q value for '11111xxxx' ")
+
+    plt.show()

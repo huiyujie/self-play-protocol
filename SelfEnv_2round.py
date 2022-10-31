@@ -91,14 +91,7 @@ class SelfEnv_2round(Env):
 
     def validate(self, actions, states):
         states_list = [list(i) for i in states]
-        # states_int = [[int(i) for i in j] for j in states_list]
         rewards = [0] * 3
-        # if self.current_round == 1:
-        #     for i in range(3):
-        #         if i == self.node_crash:
-        #             continue
-        #         if self.node_crash != -1 and self.prev_action[i] == Act.Abort.value:
-        #             rewards[i] = max(rewards[i], 30)
 
         # Rules for the 2nd round
         if self.current_round == 2:

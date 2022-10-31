@@ -144,6 +144,6 @@ if __name__ == '__main__':
     env = SelfEnv_2round()
     Q, stats = q_learning(env, 5000)
     print(Q)
-    # plotting.plot_episode_stats(stats)
+    plotting.plot_episode_stats(stats)
     inference(env, Q)
 
