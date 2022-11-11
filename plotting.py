@@ -5,7 +5,7 @@ import pandas as pd
 from collections import namedtuple
 from matplotlib import pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
-matplotlib.use('tkagg')
+# matplotlib.use('tkagg')
 EpisodeStats = namedtuple("Stats",["episode_lengths", "episode_rewards"])
 
 def plot_cost_to_go_mountain_car(env, estimator, num_tiles=20):

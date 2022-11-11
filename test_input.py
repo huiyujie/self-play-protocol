@@ -1,12 +1,23 @@
-def create_test_inputs():
+def create_test_inputs_3players():
     ret = []
     ret.append(TestInput(["111", "111", "111"], [1, 1, 1], -1))
     ret.append(TestInput(["111(x)", "111", "111"], [1, 1, 1], 0))
-    ret.append(TestInput(["111", "111x", "1x1"], [1, 1, 1], 1))
+    ret.append(TestInput(["111", "111(x)", "1x1"], [1, 1, 1], 1))
     ret.append(TestInput(["1x1", "111(x)", "1x1"], [1, 1, 1], 1))
     ret.append(TestInput(["1x1", "101(x)", "1x1"], [1, 0, 1], 1))
-    ret.append(TestInput(["1x1", "101(x)", "1x1"], [1, 0, 1], 1))
+    ret.append(TestInput(["1x1", "101(x)", "101"], [1, 0, 1], 1))
     ret.append(TestInput(["110", "11x", "110(x)"], [1, 1, 0], 2))
+    return ret
+
+def create_test_inputs_5players():
+    ret = []
+    ret.append(TestInput(["11111", "11111", "11111", "11111", "11111"], [1, 1, 1, 1, 1], -1))
+    ret.append(TestInput(["11111(x)", "11111", "11111", "11111", "11111"], [1, 1, 1, 1, 1], 0))
+    ret.append(TestInput(["11111", "11111(x)", "1x111", "1x111", "1x111"], [1, 1, 1, 1, 1], 1))
+    ret.append(TestInput(["1x111", "11111(x)", "1x111", "1x111", "1x111"], [1, 1, 1, 1, 1], 1))
+    ret.append(TestInput(["1x111", "10111(x)", "1x111", "1x111", "1x111"], [1, 0, 1, 1, 1], 1))
+    ret.append(TestInput(["1x111", "10111(x)", "10111", "10111", "10111"], [1, 0, 1, 1, 1], 1))
+    ret.append(TestInput(["11011", "11x11", "11011(x)", "11x11", "11x11"], [1, 1, 0, 1, 1], 2))
     return ret
 
 

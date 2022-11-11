@@ -1,11 +1,11 @@
 
-def construct_bits_string(states):
+def construct_bits_string(states, n):
     # states: value for string
     # : format
     # 0: use 0 to padding
     # 3: length to padding
     # b: binary representation
-    s = f'{states:03b}' #TODO: now the size of states and actions are fixed at 3 bits
+    s = f'{states:0{n}b}' #TODO: now the size of states and actions are fixed at 3 bits
     return s
 
 def ternary (n):

@@ -5,68 +5,11 @@ from collections import defaultdict
 
 import plotting
 from SelfEnv_2round import SelfEnv_2round
-from test_input import create_test_inputs, TestInput
-from utils import construct_bits_string
+from SelfEnv_2round_4digits import SelfEnv_2round_4digits
+from inference import inference_specific, inference_all, inference_random
 
 
-def inference_one(env, Q, setting):
-    reward = [0, 0, 0]
-    states, _ = env.reset()
-    done = False
-    states = env.set_all(setting)
-    # print("##########")
-    # print(f"Initial state: {env.initial_states}")
-    while not done:
-        # print(f"#{env.current_round} round states: {states}")
-        action = [np.argmax(Q[states[i]]) for i in range(3)]
-        if env.node_crash != -1: action[env.node_crash] = 'x'
-        # print(f"action to do: {action}")
-        if env.node_crash != -1: action[env.node_crash] = 'x'
-        next_state, reward, done, _ = env.step(action, states)
-        # print(f"reward: {reward}")
-        if any(i < 0 for i in reward):
-            print(f"Initial states: {env.initial_states}")
-            print(f"States: {states}")
-            print(f"1st Round actions: {env.prev_action}")
-            print(f"2nd Round actions: {action}")
-            print(f"Reward {reward}")
-
-        states = next_state
-
-def inference_all(env, Q):
-    all_settings = []
-    for i in range(8):
-        states = list(construct_bits_string(i))
-
-        initial_states = []
-        for i in range(3):
-            initial_states.append(copy.copy(states))
-
-        # j defines crashed node
-        for j in range(3):
-            node_crash = j
-            rest_nodes = [0, 1, 2]
-            rest_nodes.remove(node_crash)
-            # k defines message loss scenarios
-            for k in range(4):
-                tmp_initial_states = copy.deepcopy(initial_states)
-                tmp_initial_states[node_crash].append("(x)")
-                if k == 0: pass
-                if k == 1 or k == 2: tmp_initial_states[rest_nodes[k-1]][node_crash] = 'x'
-                if k == 3:
-                    tmp_initial_states[rest_nodes[0]][node_crash] = 'x'
-                    tmp_initial_states[rest_nodes[1]][node_crash] = 'x'
-
-                t = TestInput([''.join(i) for i in tmp_initial_states], [int(n) for n in states], node_crash)
-                all_settings.append(t)
-
-        t = TestInput([''.join(i) for i in initial_states], [int(n) for n in states], -1)
-        all_settings.append(t)
-
-    for s in all_settings:
-        inference_one(env, Q, s)
-
-def make_epsilon_greedy_policy(Q, epsilon, nA):
+def make_epsilon_greedy_policy(Q, epsilon, nA, players=3):
     """
     Creates an epsilon-greedy policy based on a given Q-function and epsilon.
 
@@ -90,7 +33,7 @@ def make_epsilon_greedy_policy(Q, epsilon, nA):
 
     # Take multiple observations a time and return actions
     def multi_policy_fn(obs):
-        A = np.ones((3, nA), dtype=float) * epsilon / nA
+        A = np.ones((players, nA), dtype=float) * epsilon / nA
         for i in range(len(obs)):
             best_action = np.argmax(Q[obs[i]])
             A[i][best_action] += (1.0 - epsilon)
@@ -128,7 +71,7 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     Q = defaultdict(lambda: np.zeros(env.action_space.n))
 
     # The policy we're following
-    policy = make_epsilon_greedy_policy(Q, epsilon, env.action_space.n)
+    policy = make_epsilon_greedy_policy(Q, epsilon, env.action_space.n, env.players)
 
     # Keeps track of useful statistics
     stats = plotting.EpisodeStats(
@@ -140,7 +83,7 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
 
         # Generate an episode.
         # An episode is an array of (state, action, reward) tuples
-        episodes = [[] * 3 for i in range(3)]
+        episodes = [[] * env.players for i in range(env.players)]
         states, node_crash = env.reset()
 
         for t in range(100):
@@ -148,20 +91,23 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
             actions = []
             sa = {}
             if env.current_round == 1:
-                for i in range(3):
+                for i in range(env.players):
                     action = np.random.choice(np.arange(len(action_probs[i])), p=action_probs[i])
+                    # Make sure same states have the same action
                     if states[i] in sa:
                         actions.append(sa[states[i]])
                     else:
                         sa[states[i]] = action
                         actions.append(action)
+                if node_crash != -1: actions[node_crash] = 'x'
             elif env.current_round == 2:
                 action = np.random.choice(np.arange(len(action_probs[0])), p=action_probs[0])
-                actions = [action, action, action]
+                actions = [action] * env.players
+                if node_crash != -1: actions[node_crash] = 'x'
 
             next_state, rewards, done, _ = env.step(actions, states)
 
-            for i in range(3):
+            for i in range(env.players):
                 if i == node_crash:
                     continue
                 episodes[i].append((states[i], actions[i], rewards[i]))
@@ -171,7 +117,7 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
             states = next_state
         # Find all (state, action) pairs we've visited in this episode
         # We convert each state to a tuple so that we can use it as a dict key
-        for i in range(3):
+        for i in range(env.players):
             if i == node_crash: continue
             sa_in_episode = set([(x[0], x[1]) for x in episodes[i]])
             for state, action in sa_in_episode:
@@ -193,11 +139,14 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     return Q, stats
 
 if __name__ == '__main__':
-    env = SelfEnv_2round()
+    env = SelfEnv_2round_4digits(players=3)
     print(f"start training.")
-    Q, stats = mc_control_epsilon_greedy(env, 25000, epsilon=0.5)
+    Q, stats = mc_control_epsilon_greedy(env, 10, epsilon=0.5)
     print(f"finish training.")
     # plotting.plot_episodes_rewards(stats)
     print(f"start evaluation.")
+    print(f"EVALUATE ON SPECIFIC")
+    inference_specific(env, Q)
+    print(f"EVALUATE ON ALL")
     inference_all(env, Q)
     print(f"finish evaluation")

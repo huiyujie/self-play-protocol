@@ -1,11 +1,12 @@
 from SelfEnv_2round import SelfEnv_2round, Act
+from SelfEnv_2round_4digits import SelfEnv_2round_4digits
 from mc import inference_all
 from utils import construct_bits_string, construct_string_tenary
 
 
 def test_construct_bits_string():
-    for i in range(8):
-        print(construct_bits_string(i))
+    for i in range(32):
+        print(construct_bits_string(i, 5))
 
 def test_construct_string_tenary():
     for i in range(27):
@@ -44,4 +45,9 @@ def test_mc_inference_all():
     Q = None
     inference_all(env, Q)
 
-test_mc_inference_all()
+def test_SelfEnv_2round_4digits_reset():
+    env = SelfEnv_2round_4digits(players=5)
+    for i in range(10):
+        print(env.reset())
+
+test_SelfEnv_2round_4digits_reset()

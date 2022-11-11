@@ -34,6 +34,11 @@ class SelfEnv_2round(Env):
         self.node_crash = -1
 
     # Return 1st states (consider random failure)
+    '''
+        Return: states, node_crash
+            states ['111','111','111'] or ['101(x)', 'x01', '101']
+            node_crash -1 or 0 
+    '''
     def reset(self):
         self.node_crash = -1
         self.current_round = 1
@@ -66,7 +71,8 @@ class SelfEnv_2round(Env):
     """
         Args:
             action: array of action of each node. e.g., [0,1,1] means [abort, commit, commit]
-            states: states of each node. e.g., ["222", "101", "101"]
+                    'x': for crashed nodes
+            states: states of each node. e.g., ["101(x)", "101", "x01"]
     """
     def step(self, action, states):
         done = False
