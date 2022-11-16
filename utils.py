@@ -1,3 +1,5 @@
+import itertools
+
 
 def construct_bits_string(states, n):
     # states: value for string
@@ -22,3 +24,13 @@ def construct_string_tenary(i):
     while len(temp) < 3:
         temp = '0' + temp
     return temp
+
+
+def get_all_combinations(nodes):
+    ret = []
+    l = len(nodes)
+    for i in range(l+1):
+        for subset in itertools.combinations(nodes, i):
+            ret.append(subset)
+
+    return ret

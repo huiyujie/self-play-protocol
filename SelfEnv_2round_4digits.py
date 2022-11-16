@@ -31,6 +31,7 @@ class SelfEnv_2round_4digits(Env):
         self.initial_states = [0] * players
         self.current_round = 1
         self.prev_action = [0] * players
+        self.final_decision = [0] * players
         self.prev_states = None
         self.node_crash = -1
 
@@ -46,6 +47,7 @@ class SelfEnv_2round_4digits(Env):
         self.node_crash = -1
         self.current_round = 1
         self.prev_action = [0] * self.players
+        self.final_decision = [0] * self.players
         self.prev_states = None
         node_crash = -1
         self.initial_states = [0] * self.players
@@ -97,6 +99,10 @@ class SelfEnv_2round_4digits(Env):
             self.prev_action = action
             #TODO: done=True if no crash?
         elif self.current_round == 2:
+            for i in range(self.players):
+                if i == self.node_crash: continue
+                if action[i] == Act.DoNothing.value: self.final_decision[i] = self.prev_action[i]
+                else: self.final_decision[i] = action[i]
             rewards = self.validate(action, states)
             next_state = []
             done = True
@@ -148,18 +154,19 @@ class SelfEnv_2round_4digits(Env):
                     if actions[i] == Act.Abort.value or self.prev_action[i] == Act.Abort.value:
                         rewards[i] = max(rewards[i], 50)
 
+                # Should not do nothing at both rounds
                 if self.prev_action[i] == Act.DoNothing.value and actions[i] == Act.DoNothing.value:
                     rewards[i] = -50
                     continue
 
-                if self.node_crash != -1:
-                    index = list(range(self.players))
-                    index.remove(self.node_crash)
-                    if self.prev_action[index[0]] + self.prev_action[index[1]] == 1:
-                        assert(actions[index[0]] == actions[index[1]])
-                        if actions[index[0]] == Act.DoNothing.value:
-                            rewards[i] = -100
-                            continue
+            # No conflicts action based on their final decisions
+            if self.node_crash != -1:
+                self.final_decision.pop(self.node_crash)
+            if len(set(self.final_decision)) != 1:
+                for i in range(self.players):
+                    rewards[i] = -100
+
+
 
         return rewards
 

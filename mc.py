@@ -141,7 +141,7 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
 if __name__ == '__main__':
     env = SelfEnv_2round_4digits(players=3)
     print(f"start training.")
-    Q, stats = mc_control_epsilon_greedy(env, 10, epsilon=0.5)
+    Q, stats = mc_control_epsilon_greedy(env, 3000, epsilon=0.5)
     print(f"finish training.")
     # plotting.plot_episodes_rewards(stats)
     print(f"start evaluation.")

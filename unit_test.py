@@ -1,8 +1,9 @@
 from SelfEnv_2round import SelfEnv_2round, Act
 from SelfEnv_2round_4digits import SelfEnv_2round_4digits
 from mc import inference_all
-from utils import construct_bits_string, construct_string_tenary
+from utils import construct_bits_string, construct_string_tenary, get_all_combinations
 
+import itertools
 
 def test_construct_bits_string():
     for i in range(32):
@@ -41,7 +42,7 @@ def test_SelfEnv_2round_validate():
     print(f"Next States: {next_states}, Rewards: {rewards}, done: {done}")
 
 def test_mc_inference_all():
-    env = SelfEnv_2round()
+    env = SelfEnv_2round_4digits(players=11)
     Q = None
     inference_all(env, Q)
 
@@ -50,4 +51,9 @@ def test_SelfEnv_2round_4digits_reset():
     for i in range(10):
         print(env.reset())
 
-test_SelfEnv_2round_4digits_reset()
+def test_get_all_combinations():
+    a = [1,3]
+    ret = get_all_combinations(a)
+    print(ret)
+
+test_mc_inference_all()

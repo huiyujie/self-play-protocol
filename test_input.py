@@ -20,6 +20,9 @@ def create_test_inputs_5players():
     ret.append(TestInput(["11011", "11x11", "11011(x)", "11x11", "11x11"], [1, 1, 0, 1, 1], 2))
     return ret
 
+def create_test_input_7players():
+    pass
+
 
 
 class TestInput():

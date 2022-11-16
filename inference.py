@@ -3,7 +3,7 @@ import copy
 import numpy as np
 
 from test_input import create_test_inputs_3players, create_test_inputs_5players, TestInput
-from utils import construct_bits_string
+from utils import construct_bits_string, get_all_combinations
 
 
 def inference_one(env, Q, setting, verbose):
@@ -50,8 +50,9 @@ def inference_specific(env, Q, verbose=True):
     for s in all_settings:
         inference_one(env, Q, s, verbose)
 
-def inference_all(env, Q, players=3, verbose=False):
+def inference_all(env, Q, verbose=False):
     all_settings = []
+    players = env.players
     for i in range(players):
         states = list(construct_bits_string(i, players))
 
@@ -61,18 +62,20 @@ def inference_all(env, Q, players=3, verbose=False):
 
         # j defines crashed node
         for j in range(players):
+            # rest_nodes: all nodes index except the crashed node
             node_crash = j
             rest_nodes = list(range(players))
             rest_nodes.remove(node_crash)
+            # get all possible combinations that alive nodes may or may not get message from crashed node
+            combs = get_all_combinations(rest_nodes)
+
             # k defines message loss scenarios
-            for k in range(4):
+            for k in combs:
                 tmp_initial_states = copy.deepcopy(initial_states)
                 tmp_initial_states[node_crash].append("(x)")
-                if k == 0: pass
-                if k == 1 or k == 2: tmp_initial_states[rest_nodes[k-1]][node_crash] = 'x'
-                if k == 3:
-                    tmp_initial_states[rest_nodes[0]][node_crash] = 'x'
-                    tmp_initial_states[rest_nodes[1]][node_crash] = 'x'
+                if len(k) != 0:
+                    for c in k:
+                        tmp_initial_states[c][node_crash] = 'x'
 
                 t = TestInput([''.join(i) for i in tmp_initial_states], [int(n) for n in states], node_crash)
                 all_settings.append(t)
