@@ -4,8 +4,10 @@ import numpy as np
 from collections import defaultdict
 
 import plotting
+from ErrorAgent import ErrorAgent
 from SelfEnv_2round import SelfEnv_2round
 from SelfEnv_2round_4digits import SelfEnv_2round_4digits
+from SelfEnv_2round_4digits_EA import SelfEnv_2round_4digits_EA
 from inference import inference_specific, inference_all, inference_random
 
 
@@ -42,7 +44,7 @@ def make_epsilon_greedy_policy(Q, epsilon, nA, players=3):
     return multi_policy_fn
 
 
-def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.1):
+def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, discount_factor=0.9, epsilon=0.1):
     """
     Monte Carlo Control using Epsilon-Greedy policies.
     Finds an optimal epsilon-greedy policy.
@@ -50,6 +52,7 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     Args:
         env: OpenAI gym environment.
         num_episodes: Number of episodes to sample.
+        checkpoint: Trained Q table if exists
         discount_factor: Gamma discount factor.
         epsilon: Chance the sample a random action. Float betwen 0 and 1.
 
@@ -63,12 +66,19 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     # Keeps track of sum and count of returns for each state
     # to calculate an average. We could use an array to save all
     # returns (like in the book) but that's memory inefficient.
-    returns_sum = defaultdict(float)
-    returns_count = defaultdict(float)
+    if returns:
+        returns_sum = returns["sum"]
+        returns_count = returns["count"]
+    else:
+        returns_sum = defaultdict(float)
+        returns_count = defaultdict(float)
 
     # The final action-value function.
     # A nested dictionary that maps state -> (action -> action-value).
-    Q = defaultdict(lambda: np.zeros(env.action_space.n))
+    if checkpoint:
+        Q = checkpoint
+    else:
+        Q = defaultdict(lambda: np.zeros(env.action_space.n))
 
     # The policy we're following
     policy = make_epsilon_greedy_policy(Q, epsilon, env.action_space.n, env.players)
@@ -139,9 +149,9 @@ def mc_control_epsilon_greedy(env, num_episodes, discount_factor=0.9, epsilon=0.
     return Q, stats
 
 if __name__ == '__main__':
-    env = SelfEnv_2round_4digits(players=3)
+    env = SelfEnv_2round_4digits_EA(players=7)
     print(f"start training.")
-    Q, stats = mc_control_epsilon_greedy(env, 3000, epsilon=0.5)
+    Q, stats = mc_control_epsilon_greedy(env, 4000, epsilon=0.5)
     print(f"finish training.")
     # plotting.plot_episodes_rewards(stats)
     print(f"start evaluation.")

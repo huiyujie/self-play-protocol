@@ -1,3 +1,4 @@
+import concurrent.futures
 import copy
 
 import numpy as np
@@ -6,7 +7,7 @@ from test_input import create_test_inputs_3players, create_test_inputs_5players,
 from utils import construct_bits_string, get_all_combinations
 
 
-def inference_one(env, Q, setting, verbose):
+def inference_one(env, Q, setting, verbose=False):
 
     states, _ = env.reset()
     done = False
@@ -17,15 +18,17 @@ def inference_one(env, Q, setting, verbose):
         action = [np.argmax(Q[states[i]]) for i in range(env.players)]
         if env.node_crash != -1: action[env.node_crash] = 'x'
         # print(f"action to do: {action}")
-        if env.node_crash != -1: action[env.node_crash] = 'x'
         next_state, reward, done, _ = env.step(action, states)
         if any(i < 0 for i in reward):
-            print(f"Initial states: {env.initial_states}")
-            print(f"1st Round states: {env.prev_states}")
-            print(f"2nd Round states: {states}")
-            print(f"1st Round actions: {env.prev_action}")
-            print(f"2nd Round actions: {action}")
-            print(f"Reward {reward}")
+            if verbose:
+                print(f"Initial states: {env.initial_states}")
+                print(f"1st Round states: {env.prev_states}")
+                print(f"2nd Round states: {states}")
+                print(f"1st Round actions: {env.prev_action}")
+                print(f"2nd Round actions: {action}")
+                print(f"Reward {reward}")
+                print(Q[states[0]])
+            return False
         if verbose and done:
             print(f"Initial states: {env.initial_states}")
             print(f"1st Round states: {env.prev_states}")
@@ -35,6 +38,7 @@ def inference_one(env, Q, setting, verbose):
             print(f"Reward {reward}")
 
         states = next_state
+    return True
 
 def inference_random(env, Q, iter=10, verbose=True):
     for i in range(iter):
@@ -50,10 +54,25 @@ def inference_specific(env, Q, verbose=True):
     for s in all_settings:
         inference_one(env, Q, s, verbose)
 
-def inference_all(env, Q, verbose=False):
+def inference_all(env, Q, settings, verbose=False):
+    failed = 0 # count number of failure
+    for s in settings:
+        ret = inference_one(env, Q, s, verbose)
+        if not ret:
+            failed += 1
+
+    return failed
+
+#TODO: finish parallel inference
+def inference_all_parallel(env, Q, settings, verbose=False):
+    executor = concurrent.futures.ProcessPoolExecutor(10)
+    futures = [executor.submit(inference_one, env, Q, s) for s in settings]
+    concurrent.futures.wait(futures)
+    return 0
+
+def get_all_settings(players):
     all_settings = []
-    players = env.players
-    for i in range(players):
+    for i in range(2**players):
         states = list(construct_bits_string(i, players))
 
         initial_states = []
@@ -83,5 +102,4 @@ def inference_all(env, Q, verbose=False):
         t = TestInput([''.join(i) for i in initial_states], [int(n) for n in states], -1)
         all_settings.append(t)
 
-    for s in all_settings:
-        inference_one(env, Q, s, verbose)
+    return all_settings

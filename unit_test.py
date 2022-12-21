@@ -1,5 +1,9 @@
+from collections import defaultdict
+
+from ErrorAgent import parser_error_states
 from SelfEnv_2round import SelfEnv_2round, Act
 from SelfEnv_2round_4digits import SelfEnv_2round_4digits
+from inference import get_all_settings
 from mc import inference_all
 from utils import construct_bits_string, construct_string_tenary, get_all_combinations
 
@@ -56,4 +60,34 @@ def test_get_all_combinations():
     ret = get_all_combinations(a)
     print(ret)
 
-test_mc_inference_all()
+def test_parser_error_states():
+    players = 4
+    env = SelfEnv_2round_4digits(players=players)
+    action_space = players * (2 ** (players-1)) + 1
+    for i in range(action_space):
+        print(parser_error_states(players, i))
+        print(env.reset(i))
+
+def test_dict_pass_by_reference():
+    test = {"sum": defaultdict(float), "count": defaultdict(float)}
+    test["sum"][0] = 0
+    print(test)
+    modify_dict(test)
+    print(test)
+
+def modify_dict(input):
+    r = input["sum"]
+    r[0] = 2
+    return input
+
+def test_get_allsettings():
+    for players in range(3, 11, 2):
+        settings = get_all_settings(players)
+        print(f"players {players}: number of settings: {len(settings)}")
+
+def get_all_setting_size():
+    for p in range(3, 17, 2):
+        size = (p * 2 ** (p-1) + 1) * 2 ** p
+        print(f"players {p}: number of settings: {size}")
+
+test_get_allsettings()
