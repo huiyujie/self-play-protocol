@@ -117,7 +117,7 @@ class SelfEnv_2round_4digits_EA(Env):
             rewards = self.validate(action, states)
             next_state = []
             done = True
-            self.error_agent.step(rewards)
+            self.error_agent.step(rewards, self.node_crash, self.initial_states)
         return next_state, rewards, done, []
 
 
@@ -137,11 +137,11 @@ class SelfEnv_2round_4digits_EA(Env):
             for i in range(self.players):
                 if i == self.node_crash:
                     continue
-                # if self.node_crash != -1 and actions[i] == Act.Abort.value:
-                #     rewards[i] = max(rewards[i], 50)
-                #
-                # if self.node_crash != -1 and self.prev_action[i] == Act.Abort.value:
-                #     rewards[i] = max(rewards[i], 50)
+                if self.node_crash != -1 and actions[i] == Act.Abort.value:
+                    rewards[i] = max(rewards[i], 50)
+
+                if self.node_crash != -1 and self.prev_action[i] == Act.Abort.value:
+                    rewards[i] = max(rewards[i], 50)
 
                 # Cannot change action from commit->abort
                 if self.prev_action[i] == Act.Commit.value and actions[i] == Act.Abort.value:

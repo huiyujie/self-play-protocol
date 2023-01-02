@@ -12,14 +12,14 @@ from timer import Timer
 
 def evaluate_scalability():
     # for players in [3, 5, 7, 9, 11, 13]:
-    total_time = Timer()
-    infer_time = Timer()
-    train_time = Timer()
+    total_time = Timer("overall")
+    infer_time = Timer("infer")
+    train_time = Timer("train")
 
-    for players in range(3, 13, 2):
+    for players in range(5, 7, 2):
         test_settings = get_all_settings(players)
         returns = {"sum":defaultdict(float), "count":defaultdict(float)}
-        env = SelfEnv_2round_4digits(players=players)
+        env = SelfEnv_2round_4digits_EA(players=players)
         iteration = 3000
         total_iter = 0
         step = 0
@@ -34,7 +34,7 @@ def evaluate_scalability():
             train_time.stop()
 
             infer_time.start()
-            ret = inference_all(env, Q, test_settings)
+            ret = inference_all_parallel(env.players, Q, test_settings)
             infer_time.stop()
 
             total_iter += iteration
@@ -46,7 +46,7 @@ def evaluate_scalability():
                 print(f"Finish with {total_iter} iterations and {total_time.get_time()/60:0.2f} minutes")
                 break
             else:
-                iteration = players * 3000
+                iteration = 2 ** players * 100
 
             step += 1
 

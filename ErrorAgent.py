@@ -84,11 +84,16 @@ class ErrorAgent(Env):
         Args:
             rewards: a rewards array with length of number of players
     '''
-    def step(self, rewards):
+    def step(self, rewards, node_crash, initial_states):
         if all(i >= 0 for i in rewards):
-            reward = 0 - max(rewards)
+            reward = -100
         if any(i < 0 for i in rewards):
-            reward = abs(min(rewards))
+            reward = 100
+        if initial_states == [1] * self.players and node_crash == -1:
+            # print("see this situation")
+            # print(rewards)
+            if all(i <= 0 for i in rewards):
+                reward = 100
         state = self.states
         sa_pair = (state, self.action)
         self.reward_sum[sa_pair] += reward

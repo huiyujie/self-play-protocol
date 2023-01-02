@@ -27,7 +27,7 @@ def create_test_input_7players():
 
 class TestInput():
     '''
-        states: e.g. ["111", "111", "111"], ["121","222","101"]
+        states: e.g. ["111", "111", "111"], ["1x1","101(x)","101"]
         initial_states: e.g., [1, 1, 1], [1, 0, 1]
         node_crash: e.g., -1, 1
     '''

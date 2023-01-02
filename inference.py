@@ -3,13 +3,14 @@ import copy
 
 import numpy as np
 
+from State import State
 from test_input import create_test_inputs_3players, create_test_inputs_5players, TestInput
 from utils import construct_bits_string, get_all_combinations
 
 
-def inference_one(env, Q, setting, verbose=False):
-
-    states, _ = env.reset()
+def inference_one(players, Q, setting, verbose=False):
+    # This env only lives for this one evaluation
+    env = State(players)
     done = False
     if setting != None:
         states = env.set_all(setting)
@@ -38,6 +39,13 @@ def inference_one(env, Q, setting, verbose=False):
             print(f"Reward {reward}")
 
         states = next_state
+
+    # Check wether it can commit when all initial states are commit and no node crashing
+    # In this case, the rewards should be 50.
+    # If all rewards are 0, meanings they cannot commit.
+    if env.initial_states == [1] * env.players and env.node_crash == -1:
+        if sum(reward) == 0:
+            return False
     return True
 
 def inference_random(env, Q, iter=10, verbose=True):
@@ -54,21 +62,28 @@ def inference_specific(env, Q, verbose=True):
     for s in all_settings:
         inference_one(env, Q, s, verbose)
 
-def inference_all(env, Q, settings, verbose=False):
+def inference_all(players, Q, settings, verbose=False):
     failed = 0 # count number of failure
     for s in settings:
-        ret = inference_one(env, Q, s, verbose)
+        ret = inference_one(players, Q, s, verbose)
         if not ret:
             failed += 1
 
     return failed
 
+def batch(items, batch_size):
+    l = len(items)
+    for ndx in range(0, l, batch_size):
+        yield items[ndx:min(ndx + batch_size, l)]
+
 #TODO: finish parallel inference
-def inference_all_parallel(env, Q, settings, verbose=False):
-    executor = concurrent.futures.ProcessPoolExecutor(10)
-    futures = [executor.submit(inference_one, env, Q, s) for s in settings]
+def inference_all_parallel(players, Q, settings, verbose=False):
+    executor = concurrent.futures.ProcessPoolExecutor(16)
+    futures = [executor.submit(inference_all, players, Q, s) for s in batch(settings, len(settings)//16)]
     concurrent.futures.wait(futures)
-    return 0
+    results = [f.result() for f in futures]
+    failed = sum(results)
+    return failed
 
 def get_all_settings(players):
     all_settings = []

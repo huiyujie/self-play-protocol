@@ -43,6 +43,8 @@ def make_epsilon_greedy_policy(Q, epsilon, nA, players=3):
 
     return multi_policy_fn
 
+def def_value():
+    return np.zeros(3)
 
 def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, discount_factor=0.9, epsilon=0.1):
     """
@@ -78,7 +80,7 @@ def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, 
     if checkpoint:
         Q = checkpoint
     else:
-        Q = defaultdict(lambda: np.zeros(env.action_space.n))
+        Q = defaultdict(def_value)
 
     # The policy we're following
     policy = make_epsilon_greedy_policy(Q, epsilon, env.action_space.n, env.players)
@@ -157,6 +159,4 @@ if __name__ == '__main__':
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")
     inference_specific(env, Q)
-    print(f"EVALUATE ON ALL")
-    inference_all(env, Q)
     print(f"finish evaluation")

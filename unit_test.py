@@ -1,3 +1,4 @@
+import concurrent.futures
 from collections import defaultdict
 
 from ErrorAgent import parser_error_states
@@ -72,8 +73,8 @@ def test_dict_pass_by_reference():
     test = {"sum": defaultdict(float), "count": defaultdict(float)}
     test["sum"][0] = 0
     print(test)
-    modify_dict(test)
-    print(test)
+    a = modify_dict(test)
+    print(a)
 
 def modify_dict(input):
     r = input["sum"]
@@ -90,4 +91,18 @@ def get_all_setting_size():
         size = (p * 2 ** (p-1) + 1) * 2 ** p
         print(f"players {p}: number of settings: {size}")
 
-test_get_allsettings()
+
+def my_operation():
+    cnt = 0
+    while cnt < 1e6:
+        cnt += 1
+
+    return cnt
+def test_multithreading():
+    executor = concurrent.futures.ProcessPoolExecutor(10)
+    futures = [executor.submit(my_operation) for i in range(10)]
+    concurrent.futures.wait(futures)
+    print(futures[0].result())
+
+
+test_dict_pass_by_reference()
