@@ -44,8 +44,11 @@ def inference_one(players, Q, setting, verbose=False):
     # In this case, the rewards should be 50.
     # If all rewards are 0, meanings they cannot commit.
     if env.initial_states == [1] * env.players and env.node_crash == -1:
+        # print(env.final_decision)
+        # print(reward)
         if sum(reward) == 0:
             return False
+        # print(env.final_decision)
     return True
 
 def inference_random(env, Q, iter=10, verbose=True):

@@ -16,7 +16,7 @@ def evaluate_scalability():
     infer_time = Timer("infer")
     train_time = Timer("train")
 
-    for players in range(5, 7, 2):
+    for players in range(3, 7, 2):
         test_settings = get_all_settings(players)
         returns = {"sum":defaultdict(float), "count":defaultdict(float)}
         env = SelfEnv_2round_4digits_EA(players=players)

@@ -44,7 +44,7 @@ def make_epsilon_greedy_policy(Q, epsilon, nA, players=3):
     return multi_policy_fn
 
 def def_value():
-    return np.zeros(3)
+    return np.random.randn(3)
 
 def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, discount_factor=0.9, epsilon=0.1):
     """
