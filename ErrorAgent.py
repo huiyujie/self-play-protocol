@@ -51,7 +51,7 @@ class ErrorAgent(Env):
         self.action_space = spaces.Discrete(players * (2 ** (players-1)) + 1)
 
         self.players = players
-        self.Q = defaultdict(lambda: np.random.randn(self.action_space.n))
+        self.Q = defaultdict(lambda: np.random.rand(self.action_space.n))
         # keep track of <state, action> pair
         self.reward_sum = defaultdict(float)
         self.cnt = defaultdict(float)

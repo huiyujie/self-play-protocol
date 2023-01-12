@@ -1,3 +1,6 @@
+from reward import Stat
+
+
 def create_test_inputs_3players():
     ret = []
     ret.append(TestInput(["111", "111", "111"], [1, 1, 1], -1))
@@ -43,3 +46,39 @@ class TestInput():
         ret += f"1st Round states: {self.states}"
 
         return ret
+
+def create_test_inputs_3playersNN():
+    ret = []
+    l = float(Stat.Lost.value)
+    ret.append(TestInputNN([[-1., -1., -1.], [-1., -1., -1.], [-1., -1., -1.]], [-1., -1., -1.], -1))
+    ret.append(TestInputNN([[-1., -1., 1.], [-1., -1., 1.], [-1., -1., 1.]], [-1., -1., 1.], -1))
+    ret.append(TestInputNN([[-1., 1., -1.], [-1., 1., -1.], [-1., 1., -1.]], [-1., 1., -1.], -1))
+    ret.append(TestInputNN([[-1., 1., 1.], [-1., 1., 1.], [-1., 1., 1.]], [-1., 1., 1.], -1))
+    ret.append(TestInputNN([[1., -1., -1.], [1., -1., -1.], [1., -1., -1.]], [1., -1., -1.], -1))
+    ret.append(TestInputNN([[1., -1., 1.], [1., -1., 1.], [1., -1., 1.]], [1., -1., 1.], -1))
+    ret.append(TestInputNN([[1., 1., -1.], [1., 1., -1.], [1., 1., -1.]], [1., 1., -1.], -1))
+    ret.append(TestInputNN([[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]], [1., 1., 1.], -1))
+    ret.append(TestInputNN([[-1., 1., -1.], [l, 1., -1.], [l, 1., -1.]], [-1., 1., -1.], 0))
+    ret.append(TestInputNN([[-1., 1., -1.], [-1., 1., -1.], [l, 1., -1.]], [-1., 1., -1.], 0))
+    ret.append(TestInputNN([[-1., 1., -1.], [l, 1., -1.], [-1., 1., -1.]], [-1., 1., -1.], 0))
+    ret.append(TestInputNN([[-1., 1., 1.], [l, 1., 1.], [l, 1., 1.]], [-1., 1., 1.], 0))
+    ret.append(TestInputNN([[1., 1., 1.], [1., 1., 1.], [1., l, 1.]], [1., 1., 1.], 1))
+    ret.append(TestInputNN([[1., l, 1.], [1., 1., 1.], [1., l, 1.]], [1., 1., 1.], 1))
+    ret.append(TestInputNN([[1., l, 1.], [1., -1., 1.], [1., l, 1.]], [1., -1., 1.], 1))
+    ret.append(TestInputNN([[1., l, 1.], [1., -1., 1.], [1., -1., 1.]], [1., -1., 1.], 1))
+    ret.append(TestInputNN([[-1., -1., 1.], [-1., -1., l], [1., -1., 1.]], [1., -1., 1.], 2))
+
+
+
+
+
+    # ret.append(TestInputNN([[-1., 1., 1.], [-1., 1., 1.], [-1., 1., 1.]], [-1., 1., 1.], 0))
+    # ret.append(TestInputNN([[-1., 1., 1.], [l, 1., 1.], [l, 1., 1.]], [-1., 1., 1.], 0))
+    return ret
+
+
+class TestInputNN():
+    def __init__(self, states, initial_states, node_crash):
+        self.states = states
+        self.initial_states = initial_states
+        self.node_crash = node_crash

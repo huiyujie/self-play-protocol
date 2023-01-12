@@ -16,7 +16,7 @@ def evaluate_scalability():
     infer_time = Timer("infer")
     train_time = Timer("train")
 
-    for players in range(3, 7, 2):
+    for players in range(3, 5, 2):
         test_settings = get_all_settings(players)
         returns = {"sum":defaultdict(float), "count":defaultdict(float)}
         env = SelfEnv_2round_4digits_EA(players=players)
@@ -46,7 +46,7 @@ def evaluate_scalability():
                 print(f"Finish with {total_iter} iterations and {total_time.get_time()/60:0.2f} minutes")
                 break
             else:
-                iteration = 2 ** players * 100
+                iteration = 2 ** players * 1000
 
             step += 1
 

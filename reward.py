@@ -1,15 +1,30 @@
 from enum import Enum
 
+'''
+    Digits for Action:
+    -1: Abort
+    1: Commit
+    2: Do nothing
+    3: Crash
+    
+    Digits in state/message:
+    0: no information (fill unneeded positions)
+    -1: abort
+    1：commit
+    3: Message lost
+'''
 
 class Act(Enum):
-    Abort = 0
+    Abort = -1
     Commit = 1
     DoNothing = 2
+    Lost = 3
 
 class Stat(Enum):
-    Abort = 0
+    Dummy = 0
+    Abort = -1
     Commit = 1
-    Crash = 2
+    Lost = 3 # skip 2 to differentiate message loss and DoNothing
 
 def validate(env, actions, states):
     rewards = [0] * env.players
@@ -17,7 +32,7 @@ def validate(env, actions, states):
         for i in range(env.players):
             if i == env.node_crash:
                 continue
-            # if sum(env.initial_states) == env.players:
+            # if all(s == Stat.Commit.value for s in env.initial_states):
             #     if actions[i] == Act.Commit.value:
             #         rewards[i] = max(rewards[i], 20)
 
@@ -42,7 +57,7 @@ def validate(env, actions, states):
                 continue
 
             # if all initial states are Commit
-            if sum(env.initial_states) == env.players:
+            if all(s == Stat.Commit.value for s in env.initial_states):
                 if actions[i] == Act.Commit.value or env.prev_action[i] == Act.Commit.value:
                     rewards[i] = max(rewards[i], 50)
 
@@ -67,3 +82,23 @@ def validate(env, actions, states):
                 rewards[i] = -100
 
     return rewards
+
+def map_idx_to_action(act_idx):
+    if act_idx == 0:
+        return float(Act.Abort.value)
+    elif act_idx == 1:
+        return float(Act.Commit.value)
+    elif act_idx == 2:
+        return float(Act.DoNothing.value)
+    else:
+        raise "action index out of range"
+
+def map_action_to_idx(action):
+    if action == Act.Abort.value:
+        return 0
+    elif action == Act.Commit.value:
+        return 1
+    elif action == Act.DoNothing.value:
+        return 2
+    else:
+        raise "No such action"

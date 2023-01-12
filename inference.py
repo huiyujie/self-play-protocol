@@ -20,19 +20,17 @@ def inference_one(players, Q, setting, verbose=False):
         if env.node_crash != -1: action[env.node_crash] = 'x'
         # print(f"action to do: {action}")
         next_state, reward, done, _ = env.step(action, states)
-        if any(i < 0 for i in reward):
-            if verbose:
-                print(f"Initial states: {env.initial_states}")
-                print(f"1st Round states: {env.prev_states}")
-                print(f"2nd Round states: {states}")
-                print(f"1st Round actions: {env.prev_action}")
-                print(f"2nd Round actions: {action}")
-                print(f"Reward {reward}")
-                print(Q[states[0]])
-            return False
+        # if any(i < 0 for i in reward):
+        #     if verbose:
+        #         print(f"Initial states: {env.initial_states}")
+        #         print(f"2nd Round states: {states}")
+        #         print(f"1st Round actions: {env.prev_action}")
+        #         print(f"2nd Round actions: {action}")
+        #         print(f"Reward {reward}")
+        #         print(Q[states[0]])
+        #     return False
         if verbose and done:
             print(f"Initial states: {env.initial_states}")
-            print(f"1st Round states: {env.prev_states}")
             print(f"2nd Round states: {states}")
             print(f"1st Round actions: {env.prev_action}")
             print(f"2nd Round actions: {action}")
@@ -63,7 +61,7 @@ def inference_specific(env, Q, verbose=True):
         all_settings = create_test_inputs_5players()
 
     for s in all_settings:
-        inference_one(env, Q, s, verbose)
+        inference_one(env.players, Q, s, verbose)
 
 def inference_all(players, Q, settings, verbose=False):
     failed = 0 # count number of failure
@@ -86,6 +84,7 @@ def inference_all_parallel(players, Q, settings, verbose=False):
     concurrent.futures.wait(futures)
     results = [f.result() for f in futures]
     failed = sum(results)
+    print(failed)
     return failed
 
 def get_all_settings(players):

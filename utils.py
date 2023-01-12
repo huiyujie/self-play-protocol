@@ -34,3 +34,19 @@ def get_all_combinations(nodes):
             ret.append(subset)
 
     return ret
+
+def print_digit_information():
+    msg = """ 
+    Digits for Action:
+    -1: Abort
+    1: Commit
+    2: Do nothing
+    3: Crash
+    
+    Digits in state/message:
+    0: no information (fill unneeded positions)
+    -1: abort
+    1：commit
+    3: Message lost
+    """
+    print(msg)

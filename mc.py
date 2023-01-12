@@ -44,7 +44,7 @@ def make_epsilon_greedy_policy(Q, epsilon, nA, players=3):
     return multi_policy_fn
 
 def def_value():
-    return np.random.randn(3)
+    return np.random.rand(3)
 
 def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, discount_factor=0.9, epsilon=0.1):
     """
@@ -124,36 +124,47 @@ def mc_control_epsilon_greedy(env, num_episodes, returns=None, checkpoint=None, 
                     continue
                 episodes[i].append((states[i], actions[i], rewards[i]))
 
+            # TD update
+            for i in range(env.players):
+                if i == node_crash: continue
+                if len(next_state) == 0:
+                    td_target = rewards[i]
+                else:
+                    best_next_action = np.argmax(next_state[i])
+                    td_target = rewards[i] + discount_factor * Q[next_state[i]][best_next_action]
+                td_delta = td_target - Q[states[i]][actions[i]]
+                Q[states[i]][actions[i]] += 0.2 * td_delta
+
             if done:
                 break
             states = next_state
         # Find all (state, action) pairs we've visited in this episode
         # We convert each state to a tuple so that we can use it as a dict key
-        for i in range(env.players):
-            if i == node_crash: continue
-            sa_in_episode = set([(x[0], x[1]) for x in episodes[i]])
-            for state, action in sa_in_episode:
-
-                sa_pair = (state, action)
-                if sa_pair not in returns_sum:
-                    returns_sum[sa_pair] = 0
-                    returns_count[sa_pair] = 0
-                # Find the first occurance of the (state, action) pair in the episode
-                first_occurence_idx = next(i for i, x in enumerate(episodes[i])
-                                           if x[0] == state and x[1] == action)
-                # Sum up all rewards since the first occurance
-                G = sum([x[2] * (discount_factor ** j) for j, x in enumerate(episodes[i][first_occurence_idx:])])
-                # Calculate average return for this state over all sampled episodes
-                returns_sum[sa_pair] += G
-                returns_count[sa_pair] += 1.0
-                Q[state][action] = returns_sum[sa_pair] / returns_count[sa_pair]
+        # for i in range(env.players):
+        #     if i == node_crash: continue
+        #     sa_in_episode = set([(x[0], x[1]) for x in episodes[i]])
+        #     for state, action in sa_in_episode:
+        #
+        #         sa_pair = (state, action)
+        #         if sa_pair not in returns_sum:
+        #             returns_sum[sa_pair] = 0
+        #             returns_count[sa_pair] = 0
+        #         # Find the first occurance of the (state, action) pair in the episode
+        #         first_occurence_idx = next(i for i, x in enumerate(episodes[i])
+        #                                    if x[0] == state and x[1] == action)
+        #         # Sum up all rewards since the first occurance
+        #         G = sum([x[2] * (discount_factor ** j) for j, x in enumerate(episodes[i][first_occurence_idx:])])
+        #         # Calculate average return for this state over all sampled episodes
+        #         returns_sum[sa_pair] += G
+        #         returns_count[sa_pair] += 1.0
+        #         Q[state][action] = returns_sum[sa_pair] / returns_count[sa_pair]
 
     return Q, stats
 
 if __name__ == '__main__':
-    env = SelfEnv_2round_4digits_EA(players=7)
+    env = SelfEnv_2round_4digits(players=3)
     print(f"start training.")
-    Q, stats = mc_control_epsilon_greedy(env, 4000, epsilon=0.5)
+    Q, stats = mc_control_epsilon_greedy(env, 10000, epsilon=0.5)
     print(f"finish training.")
     # plotting.plot_episodes_rewards(stats)
     print(f"start evaluation.")
