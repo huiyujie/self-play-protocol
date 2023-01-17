@@ -10,23 +10,35 @@ from gym import Env, spaces
 from enum import Enum
 
 from SelfNet import SelfNetLinear, SelfNetConv2D
-from reward import validate, map_action_to_idx, Act, Stat
+from reward_locking import validate, map_action_to_idx, Act, Stat
 from test_input import TestInput
 from utils import construct_bits_string, construct_string_tenary
 
 class SelfEnv_locking_NN(Env):
     def __init__(self, players=3, model="FC"):
         super(SelfEnv_locking_NN, self).__init__()
-        self.observation_space = spaces.Box(shape=(1,3), low=-1, high=1)
+        self.observation_space = spaces.Tuple(
+            # Matrix to represent internal "queue" of tuples (timestamp, node #)
+            spaces.Box(shape=(2,3), low=0),
+            # Vector that contains whether request from the node has been ack'd 
+            # by the other n-1 nodes
+            spaces.Box(shape=(1,2), low=0, high=1)
+        )
 
         # Each node can have 3 different actions
+        # 1. Do Nothing - 0
+        # 2. Enter Critical Section - 1
+        # 3. Leave Critical Section - 2
         self.action_space = spaces.Discrete(3)
         self.initial_states = [0] * players
-        self.current_round = 1
-        self.prev_action = [0] * players
-        self.final_decision = [0] * players
-        self.prev_states = None
-        self.node_crash = -1
+        # [timestamp, node #] for each player
+        self.request_queue = [[0, i] for i in range(players)]
+        self.num_finished = 0
+        self.final_states = [0] * players
+
+        # Doesn't make sense to use this? This algorithm can't
+        # handle faults
+        # self.node_crash = -1
 
         self.players = players
         self.model = model
@@ -46,34 +58,16 @@ class SelfEnv_locking_NN(Env):
         self.sync_every_iter = 1e2
 
     def reset(self):
-        self.node_crash = -1
-        self.current_round = 1
-        self.prev_action = [0] * self.players
-        self.final_decision = [0] * self.players
-        self.prev_states = None
-        node_crash = -1
         self.initial_states = [0] * self.players
         random.seed(time.perf_counter())
         s = random.randint(0, 2**self.players - 1)
-        states = list(construct_bits_string(s, self.players))
-        for i in range(len(self.initial_states)):
-            if int(states[i]) == 0:
-                # abort
-                self.initial_states[i] = float(Stat.Abort.value)
-            if int(states[i]) == 1:
-                # commit
-                self.initial_states[i] = float(Stat.Commit.value)
+
+        timestamps = np.random.permutation(3) * 100
+        queue = [[t, i] for i, t in timestamps]
+        
         ret_states = []
         for i in range(self.players):
             ret_states.append(copy.copy(self.initial_states))
-        if random.random() < 0.5:
-            node_crash = random.randint(0, self.players - 1)
-            self.node_crash = node_crash
-            for i in range(self.players):
-                if i != node_crash:
-                    a = random.random()
-                    if a < 0.5:
-                        ret_states[i][node_crash] = float(Stat.Lost.value) # Message Loss
 
         # count number of abort
         for i in range(self.players):
@@ -84,45 +78,30 @@ class SelfEnv_locking_NN(Env):
 
         return ret_states, node_crash
 
-    def set_states(self, initial_states, node_crash):
+    def set_states(self, initial_states):
         self.initial_states = initial_states
-        self.node_crash = node_crash
 
 
     """
         Args:
-            action: array of action of each node. e.g., [0,1,1] means [abort, commit, commit]
-                    'x': for crashed nodes
-            states: states of each node. e.g., [[1,2,1,x,y,z], [1,2,1,x,y,z], [1,2,1,x,y,z]]. 
-                    x is the count of abort node.
-                    y is the number of lost messages
+            action: array of action of each node. e.g., [0,1,2] means [DoNothing, EnterCriticalSection, LeaveCriticalSection]
+            states: states of each node. e.g., [[x,z], [x,z], [x,z]]. 
+                    x is 1 if the node is in the critical section, 0 otherwise
                     z is the action this node select to do.(Will be added after this function call)
     """
     def step(self, actions, states):
         done = False
 
-        if self.current_round == 1:
-            self.prev_states = states
-            rewards = validate(self, actions, states)
-            tmp_states = copy.deepcopy(states)
+        # If the node enters its critical section lets say it
+        # is finished for now
+        for i in range(self.players):
+            self.num_finished += 1 if actions[0] == 1 else 0
 
-            if self.node_crash != -1: tmp_states[self.node_crash] = [float(Stat.Lost.value)] * (self.players + 2)
-            for i in range(self.players):
-                tmp_states[i].append(actions[i]) # Append action at the end of each player's state
-            next_state = []
-            for i in tmp_states: next_state += i
-            next_states = []
-            for i in range(self.players):
-                next_states.append(next_state)
-            self.prev_action = actions
+        rewards = validate(self, actions, states)
+        tmp_states = copy.deepcopy(states)
 
-        elif self.current_round == 2:
-            for i in range(self.players):
-                if i == self.node_crash: continue
-                if actions[i] == Act.DoNothing.value: self.final_decision[i] = self.prev_action[i]
-                else: self.final_decision[i] = actions[i]
-            rewards = validate(self, actions, states)
-            next_states = [[0.], [0.], [0.]] # Should not be used in the future
+        if self.players <= self.num_finished:
+            next_states = [0.0] * self.players # Should not be used in the future?
             done = True
 
         return next_states, rewards, done, []
