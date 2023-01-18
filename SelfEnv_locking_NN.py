@@ -30,7 +30,6 @@ class SelfEnv_locking_NN(Env):
         # 2. In the Critical Section - 1
         self.node_status = [0] * players
         # [timestamp, node #] for each player
-        self.request_queue = [[0, i] for i in range(players)]
         self.num_finished = 0
         self.final_states = [0] * players
 
@@ -107,14 +106,15 @@ class SelfEnv_locking_NN(Env):
         for i in range(self.players):
             if self.prev_actions[i] == 1:
                 self.node_status[i] = 0
-                next_states[i] = [-1.0]
+                for j in range(self.players):
+                    next_states[j][i] = -1.0
                 self.num_finished += 1
             elif actions[i] == 1:
                 self.node_status[i] = 1.0
             # If action is DoNothing, don't update status
 
         if self.players <= self.num_finished:
-            next_states = [0.0] * self.players # Should not be used in the future?
+            next_states = [[-1.0] * self.players] * self.players # Should not be used in the future?
             done = True
 
         self.prev_actions = actions
@@ -184,8 +184,7 @@ class SelfEnv_locking_NN(Env):
         l = len(self.memory)
         while len(self.memory) != 0:
             state, next_state, action, reward, done, round = self.recall()
-
-            print(state)
+            
             td_est = self.td_estimate(state, action, round)
 
             td_tgt = self.td_target(reward, next_state, done, round)[0]

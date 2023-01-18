@@ -19,8 +19,6 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
         while True:
             actions = []
             for i in range(env.players):
-                print(states[i])
-                print(type(states[i]))
                 act_idx = env.act(states[i], epsilon)
                 action = map_idx_to_action(act_idx)
                 actions.append(map_idx_to_action(act_idx))
