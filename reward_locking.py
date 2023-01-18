@@ -11,24 +11,47 @@ class Status(Enum):
 
 def validate(env, actions, states):
     rewards = [0] * env.players
-    nodes_in_cs = list(map(lambda x: x[0], filter(lambda x: x[1] == 1, enumerate(env.node_status))))
-    num_in_cs = len(nodes_in_cs)
+    nodes_in_cs = []
+    num_in_cs = sum(actions)
+    for i, n in enumerate(actions):
+        if n == 1:
+            nodes_in_cs.append(i)
 
+
+    """
     if num_in_cs == 0:
         for i in range(env.players):
-            # provide a small negative reward to
-            # disuade never entering critical section
-            rewards[i] += -5
+            rewards[i] = -10
     elif num_in_cs == 1:
         for i in range(env.players):
-            rewards[i] += 100
+            rewards[i] = 100
     elif num_in_cs > 1:
         for i in range(env.players):
             # provide a small reward for the nodes that appropriately didn't
             # enter the cs, but a strong negative reward for those that did
             curr_reward = -100 if i in nodes_in_cs else 5
-            rewards[i] += curr_reward
+            rewards[i] = curr_reward
 
+    for i in range(env.players):
+        # Penalize if they enter CS more than once
+        if (actions[i] == 1) and (states[0][i] == -1.0):
+            rewards[i] = -100
+    """
+
+    if num_in_cs == 0:
+        for i in range(env.players):
+            rewards[i] = -10
+    if num_in_cs == 1:
+        for i in range(env.players):
+            rewards[i] = 100
+    elif num_in_cs > 1:
+        for i in range(env.players):
+            rewards[i] = -50
+
+    for i in range(env.players):    
+        if (actions[i] == 1) and (states[0][i] == -1.0):
+            rewards[0] = -10
+        
     return rewards
             
 def map_idx_to_action(act_idx):

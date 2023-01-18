@@ -20,7 +20,6 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
             actions = []
             for i in range(env.players):
                 act_idx = env.act(states[i], epsilon)
-                action = map_idx_to_action(act_idx)
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
             for i in range(env.players):
@@ -43,21 +42,26 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     return
 
 def inference(env):
-    settings = [0] * 10
+    settings = [0] * 3
     for s in settings:
+        print("starting new testcase")
+        timeout = 0
         states = env.reset()
         while True:
             actions = []
             for i in range(env.players):
                 act_idx = env.act(states[i], 0)
-                input = torch.tensor(states[i], device=env.device).float()
-                action_values = env.net(input, model="online")
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
-            print(f"states: {states}")
+            print(f"states: {next_state}")
+            print(f"node status: {env.node_status}")
             print(f"actions: {actions}")
             print(f"rewards: {rewards}")
             states = next_state
+            if timeout > 10:
+                done = True
+                print("case timed out")
+            timeout += 1
             if done:
                 break
 
@@ -67,7 +71,7 @@ if __name__ == '__main__':
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 100, epsilon=0.5)
+    deep_q_learning(env, 1000, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")

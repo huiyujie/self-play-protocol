@@ -31,7 +31,6 @@ class SelfEnv_locking_NN(Env):
         self.node_status = [0] * players
         # [timestamp, node #] for each player
         self.num_finished = 0
-        self.final_states = [0] * players
 
         # The previous actions don't matter much to the algorithm,
         # but inherently each node must exit the critical section
@@ -77,7 +76,7 @@ class SelfEnv_locking_NN(Env):
             # Add 5 to the timestamps of all requests they came from other nodes
             # to communication latency. This doesn't change total ordering though.
             states.append(
-                list(map(lambda x: x[1]+5 if x[0] != p else x[1], enumerate(timestamps)))
+                list(map(lambda x: x[1]+np.random.randint(0, high=5) if x[0] != p else x[1], enumerate(timestamps)))
             )
 
         return states
@@ -89,36 +88,32 @@ class SelfEnv_locking_NN(Env):
     """
         Args:
             action: array of action of each node. e.g., [0,1] means [DoNothing, ExecuteCriticalSection, DoNothing]
-            states: states of each node. [timestamp, node number] e.g.
+            states: states of each node. [timestamp] e.g.
 
                     [
-                        [20, 0]
-                        [0, 1]
-                        [10, 2]
+                        [25, 0, 10]
                     ]
     """
     def step(self, actions, states):
         done = False
-
         next_states = copy.deepcopy(states)
         rewards = validate(self, actions, states)
 
         for i in range(self.players):
-            if self.prev_actions[i] == 1:
+            if self.prev_actions[i] == 1 and actions[i] == 0:
                 self.node_status[i] = 0
+            elif actions[i] == 1:
+                self.node_status[i] = 1.0
                 for j in range(self.players):
                     next_states[j][i] = -1.0
                 self.num_finished += 1
-            elif actions[i] == 1:
-                self.node_status[i] = 1.0
             # If action is DoNothing, don't update status
 
-        if self.players <= self.num_finished:
-            next_states = [[-1.0] * self.players] * self.players # Should not be used in the future?
+        if self.num_finished >= self.players:
+            next_states = [[-2] * self.players] * self.players # Should not be used in the future?
             done = True
 
         self.prev_actions = actions
-
         return next_states, rewards, done, []
 
 
