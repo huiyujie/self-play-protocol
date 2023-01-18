@@ -43,28 +43,17 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     return
 
 def inference(env):
-    settings = create_test_inputs_3playersNN()
-
+    settings = [0] * 10
     for s in settings:
-        states, node_crash = env.reset()
-        env.set_states(s.initial_states, s.node_crash)
-        states = s.states
-        for i in range(env.players):
-            states[i].append(float(states[i].count(Stat.Abort.value)))
-            states[i].append(float(states[i].count(Stat.Lost.value)))
+        states = env.reset()
         while True:
             actions = []
             for i in range(env.players):
-                s = env.pad_input_state(states[i], i)
-                # s = states[i]
-                act_idx = env.act(s, 0, env.current_round)
-                input = torch.tensor(s, device=env.device)
+                act_idx = env.act(states[i], 0)
+                input = torch.tensor(states[i], device=env.device).float()
                 action_values = env.net(input, model="online")
-                print(action_values)
                 actions.append(map_idx_to_action(act_idx))
-            if env.node_crash != -1: actions[env.node_crash] = float(Act.Lost.value)
             next_state, rewards, done, _ = env.step(actions, states)
-            env.current_round += 1
             print(f"states: {states}")
             print(f"actions: {actions}")
             print(f"rewards: {rewards}")
@@ -78,7 +67,7 @@ if __name__ == '__main__':
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 70000, epsilon=0.5)
+    deep_q_learning(env, 100, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")
