@@ -7,7 +7,7 @@ from torch import nn
 class SelfNetLinear(nn.Module):
     def __init__(self, players, n_actions):
         super(SelfNetLinear, self).__init__()
-        self.input_size = (players+3) * players
+        self.input_size = players
 
         self.online = nn.Sequential(
             nn.Linear(self.input_size, 128),

@@ -10,31 +10,35 @@ from gym import Env, spaces
 from enum import Enum
 
 from SelfNet import SelfNetLinear, SelfNetConv2D
-from reward_locking import validate, map_action_to_idx, Act, Stat
+from reward_locking import validate, map_action_to_idx, Act, Status
 from test_input import TestInput
 from utils import construct_bits_string, construct_string_tenary
 
 class SelfEnv_locking_NN(Env):
     def __init__(self, players=3, model="FC"):
         super(SelfEnv_locking_NN, self).__init__()
-        self.observation_space = spaces.Tuple(
-            # Matrix to represent internal "queue" of tuples (timestamp, node #)
-            spaces.Box(shape=(2,3), low=0),
-            # Vector that contains whether request from the node has been ack'd 
-            # by the other n-1 nodes
-            spaces.Box(shape=(1,2), low=0, high=1)
-        )
+
+        # We do not use this
+        self.observation_space = spaces.Box(shape=(3,1), low=0, high=2)
 
         # Each node can have 3 different actions
         # 1. Do Nothing - 0
-        # 2. Enter Critical Section - 1
-        # 3. Leave Critical Section - 2
-        self.action_space = spaces.Discrete(3)
-        self.initial_states = [0] * players
+        # 2. Executing in Critical Section (Acquire lock for a step) - 1
+        self.action_space = spaces.Discrete(2)
+        # Each node can also be in one of two states
+        # 1. Not in the Critical Section - 0
+        # 2. In the Critical Section - 1
+        self.node_status = [0] * players
         # [timestamp, node #] for each player
         self.request_queue = [[0, i] for i in range(players)]
         self.num_finished = 0
         self.final_states = [0] * players
+
+        # The previous actions don't matter much to the algorithm,
+        # but inherently each node must exit the critical section
+        # at some point, so need this to leave the round after it
+        # entered
+        self.prev_actions = [0] * players
 
         # Doesn't make sense to use this? This algorithm can't
         # handle faults
@@ -58,25 +62,26 @@ class SelfEnv_locking_NN(Env):
         self.sync_every_iter = 1e2
 
     def reset(self):
-        self.initial_states = [0] * self.players
+        self.node_status = [0] * self.players
+        self.prev_actions = [0] * self.players
+        self.num_finished = 0
         random.seed(time.perf_counter())
-        s = random.randint(0, 2**self.players - 1)
+        rng = np.random.default_rng(seed=time.perf_counter_ns())
 
-        timestamps = np.random.permutation(3) * 100
-        queue = [[t, i] for i, t in timestamps]
-        
-        ret_states = []
-        for i in range(self.players):
-            ret_states.append(copy.copy(self.initial_states))
+        # Create fake possible timestamps for each request
+        # permute the indices then spread them out by multiplying
+        # by 10
+        timestamps = rng.permutation(self.players) * 10.0
 
-        # count number of abort
-        for i in range(self.players):
-            cnt = ret_states[i].count(Stat.Abort.value)
-            ret_states[i].append(float(cnt))
-            cnt = ret_states[i].count(Stat.Lost.value)
-            ret_states[i].append(float(cnt))
+        states = []
+        for p in range(self.players):
+            # Add 5 to the timestamps of all requests they came from other nodes
+            # to communication latency. This doesn't change total ordering though.
+            states.append(
+                list(map(lambda x: x[1]+5 if x[0] != p else x[1], enumerate(timestamps)))
+            )
 
-        return ret_states, node_crash
+        return states
 
     def set_states(self, initial_states):
         self.initial_states = initial_states
@@ -84,25 +89,35 @@ class SelfEnv_locking_NN(Env):
 
     """
         Args:
-            action: array of action of each node. e.g., [0,1,2] means [DoNothing, EnterCriticalSection, LeaveCriticalSection]
-            states: states of each node. e.g., [[x,z], [x,z], [x,z]]. 
-                    x is 1 if the node is in the critical section, 0 otherwise
-                    z is the action this node select to do.(Will be added after this function call)
+            action: array of action of each node. e.g., [0,1] means [DoNothing, ExecuteCriticalSection, DoNothing]
+            states: states of each node. [timestamp, node number] e.g.
+
+                    [
+                        [20, 0]
+                        [0, 1]
+                        [10, 2]
+                    ]
     """
     def step(self, actions, states):
         done = False
 
-        # If the node enters its critical section lets say it
-        # is finished for now
-        for i in range(self.players):
-            self.num_finished += 1 if actions[0] == 1 else 0
-
+        next_states = copy.deepcopy(states)
         rewards = validate(self, actions, states)
-        tmp_states = copy.deepcopy(states)
+
+        for i in range(self.players):
+            if self.prev_actions[i] == 1:
+                self.node_status[i] = 0
+                next_states[i] = [-1.0]
+                self.num_finished += 1
+            elif actions[i] == 1:
+                self.node_status[i] = 1.0
+            # If action is DoNothing, don't update status
 
         if self.players <= self.num_finished:
             next_states = [0.0] * self.players # Should not be used in the future?
             done = True
+
+        self.prev_actions = actions
 
         return next_states, rewards, done, []
 
@@ -170,6 +185,7 @@ class SelfEnv_locking_NN(Env):
         while len(self.memory) != 0:
             state, next_state, action, reward, done, round = self.recall()
 
+            print(state)
             td_est = self.td_estimate(state, action, round)
 
             td_tgt = self.td_target(reward, next_state, done, round)[0]
@@ -179,11 +195,11 @@ class SelfEnv_locking_NN(Env):
         return loss / l
 
     # pick an action using epsilon-greedy approcah
-    def act(self, state, epsilon, round):
+    def act(self, state, epsilon):
         if np.random.rand() < epsilon:
             action_idx = np.random.randint(self.action_space.n)
         else:
-            state = torch.tensor(state, device=self.device)
+            state = torch.tensor(state, device=self.device).float()
             action_values = self.net(state, model="online")
             action_idx = torch.argmax(action_values, axis=0).item()
 
