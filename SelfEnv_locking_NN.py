@@ -53,9 +53,14 @@ class SelfEnv_locking_NN(Env):
 
         node_needs_cs = np.random.randint(self.players)
 
-        needs = [0] * self.players
-        needs[node_needs_cs] = 1
-        states = [needs] * self.players
+        state = [0] * self.players
+        state[node_needs_cs] = 1
+        
+        states = []
+        for i in range(self.players):
+            state_with_node_id = [i] + state
+            states.append(state_with_node_id)
+
         self.initial_states = states
         return states
 
@@ -84,12 +89,12 @@ class SelfEnv_locking_NN(Env):
         for i in range(self.players):
             # Update if the node needed the CS and entered it
             # nothing up update here otherwise
-            if sample_state[i] != 0 and actions[i] == Act.ExecuteCS.value:
+            if sample_state[i+1] != 0 and actions[i] == Act.ExecuteCS.value:
                 for j in range(self.players):
-                    next_states[j][i] = 0.0
+                    next_states[j][i+1] = 0.0
         
         # We have accomplished our goal once none of the nodes need the CS
-        if sum(next_states[0]) == 0:
+        if sum(next_states[0][1:]) == 0:
             done = True
 
         return next_states, rewards, done, []

@@ -19,7 +19,6 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
         while True:
             actions = []
             for i in range(env.players):
-                padded_state = env.pad_input_state(states[i], i)
                 act_idx = env.act(states[i], epsilon)
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
@@ -41,7 +40,7 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     return
 
 def inference(env):
-    settings = [0] * 10
+    settings = [0] * 3
     for s in settings:
         print("starting new testcase")
         timeout = 0
@@ -70,7 +69,7 @@ if __name__ == '__main__':
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 1000, epsilon=0.5)
+    deep_q_learning(env, 50000, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")

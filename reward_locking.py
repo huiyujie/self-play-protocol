@@ -12,7 +12,7 @@ class Status(Enum):
 def validate(env, actions, states):
     rewards = [0] * env.players
     nodes_in_cs = [i for i, v in enumerate(actions) if v == 1]
-    nodes_need_cs = [i for i, v in enumerate(states[0]) if v == 1]
+    nodes_need_cs = [i for i, v in enumerate(states[0][1:]) if v == 1]
 
     for i in nodes_need_cs:
         if i in nodes_in_cs:
