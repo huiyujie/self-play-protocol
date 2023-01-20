@@ -25,18 +25,6 @@ class SelfEnv_locking_NN(Env):
         # 1. Do Nothing - 0
         # 2. Executing in Critical Section (Acquire lock for a step) - 1
         self.action_space = spaces.Discrete(2)
-        # Each node can also be in one of two states
-        # 1. Not in the Critical Section - 0
-        # 2. In the Critical Section - 1
-        self.node_status = [0] * players
-        # [timestamp, node #] for each player
-        self.num_finished = 0
-
-        # The previous actions don't matter much to the algorithm,
-        # but inherently each node must exit the critical section
-        # at some point, so need this to leave the round after it
-        # entered
-        self.prev_actions = [0] * players
 
         # Doesn't make sense to use this? This algorithm can't
         # handle faults
@@ -60,25 +48,15 @@ class SelfEnv_locking_NN(Env):
         self.sync_every_iter = 1e2
 
     def reset(self):
-        self.node_status = [0] * self.players
-        self.prev_actions = [0] * self.players
-        self.num_finished = 0
         random.seed(time.perf_counter())
         rng = np.random.default_rng(seed=time.perf_counter_ns())
 
-        # Create fake possible timestamps for each request
-        # permute the indices then spread them out by multiplying
-        # by 10
-        timestamps = rng.permutation(self.players) * 10.0
+        node_needs_cs = np.random.randint(self.players)
 
-        states = []
-        for p in range(self.players):
-            # Add 5 to the timestamps of all requests they came from other nodes
-            # to communication latency. This doesn't change total ordering though.
-            states.append(
-                list(map(lambda x: x[1]+np.random.randint(0, high=5) if x[0] != p else x[1], enumerate(timestamps)))
-            )
-
+        needs = [0] * self.players
+        needs[node_needs_cs] = 1
+        states = [needs] * self.players
+        self.initial_states = states
         return states
 
     def set_states(self, initial_states):
@@ -87,11 +65,13 @@ class SelfEnv_locking_NN(Env):
 
     """
         Args:
-            action: array of action of each node. e.g., [0,1] means [DoNothing, ExecuteCriticalSection, DoNothing]
-            states: states of each node. [timestamp] e.g.
+            action: array of action of each node. e.g., [0,1] means [DoNothing, ExecuteCriticalSection]
+            states: states of each node. e.g. where the third node wants the CS
 
                     [
-                        [25, 0, 10]
+                        [0, 0, 1],
+                        [0, 0, 1],
+                        [0, 0, 1]
                     ]
     """
     def step(self, actions, states):
@@ -99,25 +79,23 @@ class SelfEnv_locking_NN(Env):
         next_states = copy.deepcopy(states)
         rewards = validate(self, actions, states)
 
-        for i in range(self.players):
-            if self.prev_actions[i] == 1 and actions[i] == 0:
-                self.node_status[i] = 0
-            elif actions[i] == 1:
-                self.node_status[i] = 1.0
-                for j in range(self.players):
-                    next_states[j][i] = -1.0
-                self.num_finished += 1
-            # If action is DoNothing, don't update status
+        sample_state = states[0]
 
-        if self.num_finished >= self.players:
-            next_states = [[-2] * self.players] * self.players # Should not be used in the future?
+        for i in range(self.players):
+            # Update if the node needed the CS and entered it
+            # nothing up update here otherwise
+            if sample_state[i] != 0 and actions[i] == Act.ExecuteCS.value:
+                for j in range(self.players):
+                    next_states[j][i] = 0.0
+        
+        # We have accomplished our goal once none of the nodes need the CS
+        if sum(next_states[0]) == 0:
             done = True
 
-        self.prev_actions = actions
         return next_states, rewards, done, []
 
 
-    def td_estimate(self, state, action, round):
+    def td_estimate(self, state, action):
         # action is the action value, need to convert to action_index
         action = map_action_to_idx(action)
         q_values = self.net(state, model="online")
@@ -125,7 +103,7 @@ class SelfEnv_locking_NN(Env):
         return current_Q
 
     @torch.no_grad()
-    def td_target(self, reward, next_state, done, round, gamma=0.5):
+    def td_target(self, reward, next_state, done, gamma=0.5):
         if len(next_state) == 1:
             return reward.float()
 
@@ -156,20 +134,19 @@ class SelfEnv_locking_NN(Env):
         load_path = f"{load_dir}/{filename}"
         self.net.load_state_dict(torch.load(load_path))
 
-    def cache(self, state, reward, next_state, action, done, round):
+    def cache(self, state, reward, next_state, action, done):
         state = torch.tensor(state, device=self.device, dtype=torch.float)
         next_state = torch.tensor(next_state, device=self.device, dtype=torch.float)
         action = torch.tensor([action], device=self.device, dtype=torch.float)
         reward = torch.tensor([reward], device=self.device, dtype=torch.float)
         done = torch.tensor([done], device=self.device, dtype=torch.float)
-        round = torch.tensor([round], device=self.device, dtype=torch.int)
-        self.memory.append((state, next_state, action, reward, done, round,))
+        self.memory.append((state, next_state, action, reward, done,))
 
     def recall(self):
         batch = [self.memory[-1]]
         self.memory.pop()
-        state, next_state, action, reward, done, round = map(torch.stack, zip(*batch))
-        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0), round.squeeze(0)
+        state, next_state, action, reward, done = map(torch.stack, zip(*batch))
+        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0)
 
     def learn(self, iters):
         if iters % self.sync_every_iter == 0:
@@ -178,11 +155,11 @@ class SelfEnv_locking_NN(Env):
         loss = 0
         l = len(self.memory)
         while len(self.memory) != 0:
-            state, next_state, action, reward, done, round = self.recall()
-            
-            td_est = self.td_estimate(state, action, round)
+            state, next_state, action, reward, done = self.recall()
 
-            td_tgt = self.td_target(reward, next_state, done, round)[0]
+            td_est = self.td_estimate(state, action)
+
+            td_tgt = self.td_target(reward, next_state, done)[0]
 
             loss += self.update_Q_online(td_est, td_tgt)
 
@@ -210,17 +187,7 @@ class SelfEnv_locking_NN(Env):
         output: [1,-1,1,x,y,0, 0,0,0,0,0,0, 0,0,0,0,0,0]
     '''
     def pad_input_state(self, state, index):
-        if len(state) != self.players+2:
-            return state
-
-        fill_value = 0.
-        output = []
-        for i in range(self.players):
-            if i == index:
-                output += state
-                output += [float(Stat.Dummy.value)]
-            else:
-                output += [fill_value] * (self.players + 3)
-        return output
-
+        padded = np.zeros((self.players, self.players), dtype=float)
+        padded[index] = state[index]
+        return padded.flatten()
 

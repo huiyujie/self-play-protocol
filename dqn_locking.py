@@ -19,19 +19,18 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
         while True:
             actions = []
             for i in range(env.players):
+                padded_state = env.pad_input_state(states[i], i)
                 act_idx = env.act(states[i], epsilon)
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
             for i in range(env.players):
-                env.cache(states[i], rewards[i], next_state[i], actions[i], done, env.num_finished)
+                env.cache(states[i], rewards[i], next_state[i], actions[i], done)
 
             steps += 1
 
-            if env.num_finished >= env.players:
+            if done:
                 loss = env.learn(steps)
                 total_loss += loss
-            
-            if done:
                 break
 
             states = next_state
@@ -42,11 +41,12 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     return
 
 def inference(env):
-    settings = [0] * 3
+    settings = [0] * 5
     for s in settings:
         print("starting new testcase")
         timeout = 0
         states = env.reset()
+        print(f"initial states: {states}")
         while True:
             actions = []
             for i in range(env.players):
@@ -54,7 +54,6 @@ def inference(env):
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
             print(f"states: {next_state}")
-            print(f"node status: {env.node_status}")
             print(f"actions: {actions}")
             print(f"rewards: {rewards}")
             states = next_state

@@ -11,47 +11,23 @@ class Status(Enum):
 
 def validate(env, actions, states):
     rewards = [0] * env.players
-    nodes_in_cs = []
+    nodes_in_cs = [i for i, v in enumerate(actions) if v == 1]
+    nodes_need_cs = [i for i, v in enumerate(states[0]) if v == 1]
     num_in_cs = sum(actions)
-    for i, n in enumerate(actions):
-        if n == 1:
-            nodes_in_cs.append(i)
 
-
-    """
-    if num_in_cs == 0:
-        for i in range(env.players):
-            rewards[i] = -10
-    elif num_in_cs == 1:
-        for i in range(env.players):
+    for i in nodes_need_cs:
+        if i in nodes_in_cs:
+            # If the node needed the CS and entered it, provide reward
             rewards[i] = 100
-    elif num_in_cs > 1:
-        for i in range(env.players):
-            # provide a small reward for the nodes that appropriately didn't
-            # enter the cs, but a strong negative reward for those that did
-            curr_reward = -100 if i in nodes_in_cs else 5
-            rewards[i] = curr_reward
-
-    for i in range(env.players):
-        # Penalize if they enter CS more than once
-        if (actions[i] == 1) and (states[0][i] == -1.0):
+        else:
+            # If the node needed the CS but did nothing, negative reward
             rewards[i] = -100
-    """
 
-    if num_in_cs == 0:
-        for i in range(env.players):
-            rewards[i] = -10
-    if num_in_cs == 1:
-        for i in range(env.players):
-            rewards[i] = 100
-    elif num_in_cs > 1:
-        for i in range(env.players):
-            rewards[i] = -50
+    for i in nodes_in_cs:
+        if i not in nodes_need_cs:
+            # If the node did not need the CS but entered the CS, negative reward
+            rewards[i] = -100
 
-    for i in range(env.players):    
-        if (actions[i] == 1) and (states[0][i] == -1.0):
-            rewards[0] = -10
-        
     return rewards
             
 def map_idx_to_action(act_idx):
