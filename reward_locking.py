@@ -13,20 +13,17 @@ def validate(env, actions, states):
     rewards = [0] * env.players
     nodes_in_cs = [i for i, v in enumerate(actions) if v == 1]
     nodes_need_cs = [i for i, v in enumerate(states[0]) if v == 1]
-    num_in_cs = sum(actions)
 
     for i in nodes_need_cs:
         if i in nodes_in_cs:
             # If the node needed the CS and entered it, provide reward
             rewards[i] = 100
-        else:
-            # If the node needed the CS but did nothing, negative reward
-            rewards[i] = -100
 
     for i in nodes_in_cs:
         if i not in nodes_need_cs:
             # If the node did not need the CS but entered the CS, negative reward
             rewards[i] = -100
+
 
     return rewards
             

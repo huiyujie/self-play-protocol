@@ -41,7 +41,7 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     return
 
 def inference(env):
-    settings = [0] * 5
+    settings = [0] * 10
     for s in settings:
         print("starting new testcase")
         timeout = 0
