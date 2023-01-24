@@ -25,9 +25,10 @@ class SelfEnv_NN(Env):
         self.initial_states = [0] * players
         self.current_round = 1
         self.prev_action = [0] * players
-        self.final_decision = [0] * players
+        self.final_decision = [None] * players
         self.prev_states = None
         self.node_crash = -1
+        self.crash_nodes = set()
 
         self.players = players
         self.model = model
@@ -42,17 +43,16 @@ class SelfEnv_NN(Env):
         self.optimizer = torch.optim.Adam(self.net.parameters(), lr=0.001)
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        self.batch_size = 1
+        self.batch_size = 32
         self.memory = deque(maxlen=100000)
-        self.sync_every_iter = 1e2
+        self.sync_every_iter = 100
 
     def reset(self):
-        self.node_crash = -1
+        self.crash_nodes = set()
         self.current_round = 1
         self.prev_action = [0] * self.players
-        self.final_decision = [0] * self.players
+        self.final_decision = [None] * self.players
         self.prev_states = None
-        node_crash = -1
         self.initial_states = [0] * self.players
         random.seed(time.perf_counter())
         s = random.randint(0, 2**self.players - 1)
@@ -68,84 +68,102 @@ class SelfEnv_NN(Env):
         for i in range(self.players):
             ret_states.append(copy.copy(self.initial_states))
         if random.random() < 0.5:
-            node_crash = random.randint(0, self.players - 1)
-            self.node_crash = node_crash
-            for i in range(self.players):
-                if i != node_crash:
-                    a = random.random()
-                    if a < 0.5:
-                        ret_states[i][node_crash] = float(Stat.Lost.value) # Message Loss
-
-        # count number of abort
+            number_crash = 0
+        else:
+            number_crash = random.randint(1, self.players - 1) # [start, stop] for randint, at least one node alive
+        # number_crash = 0
+        crashed_nodes = np.random.choice(range(self.players), size=number_crash, replace=False)
         for i in range(self.players):
-            cnt = ret_states[i].count(Stat.Abort.value)
-            ret_states[i].append(float(cnt))
-            cnt = ret_states[i].count(Stat.Lost.value)
-            ret_states[i].append(float(cnt))
+            if i in crashed_nodes:
+                continue
+            else:
+                for j in crashed_nodes:
+                    if random.random() < 0.5:
+                        ret_states[i][j] = float(Stat.Lost.value) # Message Loss
+        self.crash_nodes = set(crashed_nodes)
 
-        return ret_states, node_crash
+        return ret_states
 
     def set_states(self, initial_states, node_crash):
         self.initial_states = initial_states
-        self.node_crash = node_crash
+        self.crash_nodes = set(node_crash)
 
 
     """
         Args:
             action: array of action of each node. e.g., [0,1,1] means [abort, commit, commit]
                     'x': for crashed nodes
-            states: states of each node. e.g., [[1,2,1,x,y,z], [1,2,1,x,y,z], [1,2,1,x,y,z]]. 
-                    x is the count of abort node.
-                    y is the number of lost messages
+            states: states of each node. e.g., [[1,-1,1,x,y,z], [1,-1,1,x,y,z], [1,-1,1,x,y,z]]. 
+            [[1,-1,1,z,1,-1,1, z,1,-1,1, z], [1,-1,1,z,1,-1,1, z,1,-1,1, z],[1,-1,1,z,1,-1,1, z,1,-1,1, z]]
+                    # x is the count of abort node.
+                    # y is the number of lost messages
                     z is the action this node select to do.(Will be added after this function call)
     """
-    def step(self, actions, states):
+    def step(self, actions, states, infer=False):
         done = False
 
         if self.current_round == 1:
             self.prev_states = states
-            rewards = validate(self, actions, states)
+            rewards = validate(self, actions, infer)
             tmp_states = copy.deepcopy(states)
 
-            if self.node_crash != -1: tmp_states[self.node_crash] = [float(Stat.Lost.value)] * (self.players + 2)
+            for i in self.crash_nodes: tmp_states[i] = [float(Stat.Lost.value)] * (self.players)
             for i in range(self.players):
                 tmp_states[i].append(actions[i]) # Append action at the end of each player's state
-            next_state = []
-            for i in tmp_states: next_state += i
-            next_states = []
+            # insert failure to 2nd round
+            alivde_nodes = set(range(self.players)) - self.crash_nodes
+            if random.random() < 0.5:
+                number_of_crashed_node = 0
+            else:
+                if len(alivde_nodes) == 1:
+                    number_of_crashed_node = 0
+                else:
+                    number_of_crashed_node = random.randint(1, len(alivde_nodes)-1) # [start, stop] for randint
+            # number_of_crashed_node = 0
+            crashed_nodes = np.random.choice(list(alivde_nodes), size=number_of_crashed_node, replace=False)
+            next_states = [None] * self.players
             for i in range(self.players):
-                next_states.append(next_state)
+                # new crashed node at 2nd round
+                if i in crashed_nodes:
+                    next_states[i] = sum(tmp_states, [])
+                # crashed node at 1st round
+                elif i in self.crash_nodes:
+                    next_states[i] = sum(tmp_states, [])
+                # alive nodes
+                else:
+                    next_states[i] = sum(tmp_states, [])
+                    crash_information = copy.deepcopy(tmp_states)
+                    for j in crashed_nodes:
+                        crash_information[j] = [float(Stat.Lost.value)] * len(crash_information[j])
+                    if random.random() < 0.5:
+                        next_states[i] = sum(crash_information, [])
+            self.crash_nodes.update(set(crashed_nodes))
             self.prev_action = actions
 
         elif self.current_round == 2:
             for i in range(self.players):
-                if i == self.node_crash: continue
+                if i in self.crash_nodes: continue
                 if actions[i] == Act.DoNothing.value: self.final_decision[i] = self.prev_action[i]
                 else: self.final_decision[i] = actions[i]
-            rewards = validate(self, actions, states)
-            next_states = [[0.], [0.], [0.]] # Should not be used in the future
+            rewards = validate(self, actions, infer)
+            next_states = [[0.] * 12] * self.players # Should not be used in the future
             done = True
 
         return next_states, rewards, done, []
 
 
     def td_estimate(self, state, action, round):
-        # action is the action value, need to convert to action_index
-        action = map_action_to_idx(action)
-        q_values = self.net(state, model="online")
-        current_Q = q_values[action]
+        q_values = self.net(state, "online", round)
+        current_Q = q_values[torch.arange(q_values.size(0)).unsqueeze(1), action]
         return current_Q
 
     @torch.no_grad()
-    def td_target(self, reward, next_state, done, round, gamma=0.5):
-        if len(next_state) == 1:
-            return reward.float()
-
-        next_state_Q = self.net(next_state, model="online")
-        best_action_idx = torch.argmax(next_state_Q, axis=0)
-        next_Q_values = self.net(next_state, model="target")
-        next_Q = next_Q_values[best_action_idx]
-        return (reward + (1 - done.float()) * gamma * next_Q).float()
+    def td_target(self, reward, next_state, done, round, gamma=0.9):
+        next_state_Q = self.net(next_state, "online", round+1)
+        best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
+        next_Q_values = self.net(next_state, "target", round+1)
+        next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
+        return reward + (1 - done) * gamma * next_Q
 
     def update_Q_online(self, td_estimate, td_target):
         loss = self.loss_fn(td_estimate, td_target)
@@ -171,34 +189,34 @@ class SelfEnv_NN(Env):
     def cache(self, state, reward, next_state, action, done, round):
         state = torch.tensor(state, device=self.device, dtype=torch.float)
         next_state = torch.tensor(next_state, device=self.device, dtype=torch.float)
-        action = torch.tensor([action], device=self.device, dtype=torch.float)
+        action = torch.tensor([action], device=self.device, dtype=torch.long)
         reward = torch.tensor([reward], device=self.device, dtype=torch.float)
         done = torch.tensor([done], device=self.device, dtype=torch.float)
         round = torch.tensor([round], device=self.device, dtype=torch.int)
         self.memory.append((state, next_state, action, reward, done, round,))
 
     def recall(self):
-        batch = [self.memory[-1]]
-        self.memory.pop()
+        if len(self.memory) < self.batch_size:
+            batch = random.sample(self.memory, len(self.memory))
+        else:
+            batch = random.sample(self.memory, self.batch_size)
+        # self.memory.pop()
         state, next_state, action, reward, done, round = map(torch.stack, zip(*batch))
         return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0), round.squeeze(0)
 
     def learn(self, iters):
         if iters % self.sync_every_iter == 0:
-            print(f"{iters}")
             self.sync_Q_target()
-        loss = 0
-        l = len(self.memory)
-        while len(self.memory) != 0:
-            state, next_state, action, reward, done, round = self.recall()
 
-            td_est = self.td_estimate(state, action, round)
+        state, next_state, action, reward, done, round = self.recall()
 
-            td_tgt = self.td_target(reward, next_state, done, round)[0]
+        td_est = self.td_estimate(state, action, round)
 
-            loss += self.update_Q_online(td_est, td_tgt)
+        td_tgt = self.td_target(reward, next_state, done, round)
 
-        return loss / l
+        loss = self.update_Q_online(td_est, td_tgt)
+
+        return loss
 
     # pick an action using epsilon-greedy approcah
     def act(self, state, epsilon, round):
@@ -206,7 +224,7 @@ class SelfEnv_NN(Env):
             action_idx = np.random.randint(self.action_space.n)
         else:
             state = torch.tensor(state, device=self.device)
-            action_values = self.net(state, model="online")
+            action_values = self.net(state, "online", round)
             action_idx = torch.argmax(action_values, axis=0).item()
 
         return action_idx
@@ -222,7 +240,7 @@ class SelfEnv_NN(Env):
         output: [1,-1,1,x,y,0, 0,0,0,0,0,0, 0,0,0,0,0,0]
     '''
     def pad_input_state(self, state, index):
-        if len(state) != self.players+2:
+        if len(state) != self.players:
             return state
 
         fill_value = 0.
@@ -232,7 +250,25 @@ class SelfEnv_NN(Env):
                 output += state
                 output += [float(Stat.Dummy.value)]
             else:
-                output += [fill_value] * (self.players + 3)
+                output += [fill_value] * (self.players + 1)
         return output
 
+    def check_all_commits(self):
+        state = [1.0, 1.0, 1.0]
+        for i in range(self.players):
+            s = self.pad_input_state(state, i)
+            # s = state
+            print(s)
+            input = torch.tensor(s, device=self.device)
+            action_values = self.net(input, model="online", round=1)
+            print(action_values)
+
+        state = [1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 2.0]
+        for i in range(self.players):
+            s = self.pad_input_state(state, i)
+            # s = state
+            print(s)
+            input = torch.tensor(s, device=self.device)
+            action_values = self.net(input, model="online", round=2)
+            print(action_values)
 

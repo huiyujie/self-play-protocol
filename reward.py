@@ -26,11 +26,11 @@ class Stat(Enum):
     Commit = 1
     Lost = 3 # skip 2 to differentiate message loss and DoNothing
 
-def validate(env, actions, states):
+def validate(env, actions, inference=False):
     rewards = [0] * env.players
     if env.current_round == 1:
         for i in range(env.players):
-            if i == env.node_crash:
+            if i in env.crash_nodes:
                 continue
             # if all(s == Stat.Commit.value for s in env.initial_states):
             #     if actions[i] == Act.Commit.value:
@@ -38,14 +38,15 @@ def validate(env, actions, states):
 
     # Rules for the 2nd round
     if env.current_round == 2:
+        all_commits = all(s == Stat.Commit.value for s in env.initial_states)
+        any_aborts = any(s == Stat.Abort.value for s in env.initial_states)
         for i in range(env.players):
-            if i == env.node_crash:
+            if i in env.crash_nodes:
                 continue
-            if env.node_crash != -1 and actions[i] == Act.Abort.value:
-                rewards[i] = max(rewards[i], 50)
 
-            if env.node_crash != -1 and env.prev_action[i] == Act.Abort.value:
-                rewards[i] = max(rewards[i], 50)
+            # if len(env.crash_nodes) > 0:
+            #     if env.final_decision[i] == Act.Abort.value:
+            #         rewards[i] = max(rewards[i], 50)
 
             # Cannot change action from commit->abort
             if env.prev_action[i] == Act.Commit.value and actions[i] == Act.Abort.value:
@@ -57,16 +58,19 @@ def validate(env, actions, states):
                 continue
 
             # if all initial states are Commit
-            if all(s == Stat.Commit.value for s in env.initial_states):
-                if actions[i] == Act.Commit.value or env.prev_action[i] == Act.Commit.value:
+            if all_commits:
+                if env.final_decision[i] == Act.Commit.value and len(env.crash_nodes) == 0:
                     rewards[i] = max(rewards[i], 50)
-
-            # if you see Abort in initial, then should not commit
-            if Stat.Abort.value in env.initial_states:
-                if actions[i] == Act.Commit.value or env.prev_action[i] == Act.Commit.value:
+                if env.final_decision[i] == Act.Abort.value and len(env.crash_nodes) == 0:
                     rewards[i] = -100
                     continue
-                if actions[i] == Act.Abort.value or env.prev_action[i] == Act.Abort.value:
+
+            # if you see Abort in initial, then should not commit
+            if any_aborts:
+                if env.final_decision[i] == Act.Commit.value:
+                    rewards[i] = -100
+                    continue
+                if env.final_decision[i] == Act.Abort.value:
                     rewards[i] = max(rewards[i], 50)
 
             # Should not do nothing at both rounds
@@ -74,12 +78,13 @@ def validate(env, actions, states):
                 rewards[i] = -50
                 continue
 
-        # No conflicts action based on their final decisions
-        if env.node_crash != -1:
-            env.final_decision.pop(env.node_crash)
-        if len(set(env.final_decision)) != 1:
+        if len(env.crash_nodes) > 0:
+            env.final_decision = [a for a in env.final_decision if a != None]
+        env.final_decision = [a for a in env.final_decision if a != Act.DoNothing.value]
+        if len(set(env.final_decision)) > 1:
             for i in range(env.players):
-                rewards[i] = -100
+                if i not in env.crash_nodes:
+                    if rewards[i] <= 0: rewards[i] = -100
 
     return rewards
 

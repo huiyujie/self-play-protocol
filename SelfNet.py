@@ -7,45 +7,58 @@ from torch import nn
 class SelfNetLinear(nn.Module):
     def __init__(self, players, n_actions):
         super(SelfNetLinear, self).__init__()
-        self.input_size = (players+3) * players
+        self.input_size = (players+1) * players
 
         self.online = nn.Sequential(
-            nn.Linear(self.input_size, 128),
+            nn.Linear(self.input_size, 64),
             nn.ReLU(),
-            nn.Linear(128, 128),
+            nn.Linear(64, 32),
             nn.ReLU(),
-            nn.Linear(128, n_actions),
+            nn.Linear(32, n_actions),
+        )
+
+        self.online_r1 = nn.Sequential(
+            nn.Linear(players, 16),
+            nn.ReLU(),
+            nn.Linear(16, n_actions)
         )
 
         self.target = copy.deepcopy(self.online)
 
+        self.target_r1 = copy.deepcopy(self.online_r1)
+
         for p in self.target.parameters():
             p.requires_grad = False
 
-    def forward(self, x, model):
-        if model == "online":
-            return self.online(x)
-        elif model == "target":
-            return self.target(x)
+        for p in self.target_r1.parameters():
+            p.requires_grad = False
+
+    def forward(self, x, model, round):
+        round = 2
+        if round == 1:
+            if model == "online":
+                return self.online_r1(x)
+            elif model == "target":
+                return self.target_r1(x)
+        elif round == 2:
+            if model == "online":
+                return self.online(x)
+            elif model == "target":
+                return self.target(x)
 
 
 class SelfNetConv2D(nn.Module):
     def __init__(self, players, n_actions):
         super(SelfNetConv2D, self).__init__()
         self.players = players
-
+        input_shape = (players, players+1)
         self.online = nn.Sequential(
-            # Input 3x4
-            nn.Conv2d(in_channels=1, out_channels=32, kernel_size=(2, 3), stride=1, padding=1),
-            # 4x4
+            nn.Conv2d(in_channels=1, out_channels=32, kernel_size=(2, 3), stride=1),
             nn.ReLU(),
-            nn.AvgPool2d(2, stride=2),
-            # 2x2x32
             nn.Flatten(start_dim=0),
-            # 1x 128
-            nn.Linear(2*2*32, 64),
+            nn.Linear((input_shape[0]-1)*(input_shape[1]-2)*32, 32),
             nn.ReLU(),
-            nn.Linear(64, n_actions),
+            nn.Linear(32, n_actions),
         )
 
         self.target = copy.deepcopy(self.online)

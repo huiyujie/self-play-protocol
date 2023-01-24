@@ -2,10 +2,9 @@ from collections import defaultdict
 
 import numpy as np
 
-from MetricLogger import MetricLogger
 from SelfEnv_NN import SelfEnv_NN
 from inference import inference_specific
-from reward import map_idx_to_action, Act, Stat
+from reward import map_idx_to_action, Act, Stat, map_action_to_idx
 from test_input import create_test_inputs_3playersNN
 from utils import print_digit_information
 
@@ -14,33 +13,40 @@ import torch
 def deep_q_learning(env:SelfEnv_NN, num_episodes, discount_factor=0.9, epsilon=0.1):
     total_loss = 0.0
     steps = 0
+    cur_episilon = epsilon
     for i_episode in range(num_episodes):
-        states, node_crash = env.reset()
+        states = env.reset()
         while True:
             actions = []
+            action_indices = []
             sa = defaultdict()
-            if env.current_round == 1:
-                for i in range(env.players):
-                    s = env.pad_input_state(states[i], i)
-                    act_idx = env.act(s, epsilon, env.current_round)
-                    action = map_idx_to_action(act_idx)
-                    # Make sure same states have the same action
-                    if str(states[i]) in sa:
-                        actions.append(sa[str(states[i])])
-                    else:
-                        sa[str(states[i])] = action
-                        actions.append(action)
-                if node_crash != -1: actions[node_crash] = float(Act.Lost.value)
-            elif env.current_round == 2:
-                act_idx = env.act(states[0], epsilon, env.current_round) #The inputs of 2nd round are the same
-                actions = [map_idx_to_action(act_idx)] * env.players
-                if node_crash != -1: actions[node_crash] = float(Act.Lost.value)
+            for i in range(env.players):
+                if i in env.crash_nodes:
+                    actions.append(float(Act.Lost.value))
+                    continue
+                s = env.pad_input_state(states[i], i)
+                # s = states[i]
+                act_idx = env.act(s, cur_episilon, env.current_round)
+
+                action = map_idx_to_action(act_idx)
+                # Make sure same states have the same action
+                if str(states[i]) in sa:
+                    actions.append(sa[str(states[i])])
+                else:
+                    sa[str(states[i])] = action
+                    actions.append(action)
+
+            for i in range(env.players):
+                if i in env.crash_nodes:action_indices.append(float(Act.Lost.value))
+                else: action_indices.append(map_action_to_idx(actions[i]))
+
             next_state, rewards, done, _ = env.step(actions, states)
 
             for i in range(env.players):
-                if i == node_crash: continue
+                if i in env.crash_nodes: continue
                 s = env.pad_input_state(states[i], i)
-                env.cache(s, rewards[i], next_state[i], actions[i], done, env.current_round)
+                # s = states[i]
+                env.cache(s, rewards[i], next_state[i], action_indices[i], done, env.current_round)
 
             steps += 1
 
@@ -53,51 +59,60 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, discount_factor=0.9, epsilon=0
 
             states = next_state
 
-        if i_episode % 100 == 0:
-            print(f"avg loss: {np.round(total_loss / steps, 5)}")
+        if i_episode % 1000 == 0:
+            print(f"ep {i_episode}, avg loss: {np.round(total_loss / steps, 5)}")
+        if i_episode % 1e4 == 0:
+            cur_episilon = epsilon - i_episode // 1e4 * 0.1
     env.save(num_episodes)
     return
 
 def inference(env):
     settings = create_test_inputs_3playersNN()
-
-    for s in settings:
-        states, node_crash = env.reset()
-        env.set_states(s.initial_states, s.node_crash)
-        states = s.states
-        for i in range(env.players):
-            states[i].append(float(states[i].count(Stat.Abort.value)))
-            states[i].append(float(states[i].count(Stat.Lost.value)))
+    failed = 0
+    for s in range(500):
+        states = env.reset()
+        # env.set_states(s.initial_states, s.node_crash)
+        # states = s.states
         while True:
             actions = []
             for i in range(env.players):
+                if i in env.crash_nodes:
+                    actions.append(float(Act.Lost.value))
+                    continue
                 s = env.pad_input_state(states[i], i)
                 # s = states[i]
                 act_idx = env.act(s, 0, env.current_round)
-                input = torch.tensor(s, device=env.device)
-                action_values = env.net(input, model="online")
-                print(action_values)
                 actions.append(map_idx_to_action(act_idx))
-            if env.node_crash != -1: actions[env.node_crash] = float(Act.Lost.value)
-            next_state, rewards, done, _ = env.step(actions, states)
+
+            next_state, rewards, done, _ = env.step(actions, states, True)
+            if any(s < 0 for s in rewards):
+                failed += 1
+                print(f"states: {states}")
+                for i in range(env.players):
+                    if i in env.crash_nodes: continue
+                    s = env.pad_input_state(states[i], i)
+                    input = torch.tensor(s, device=env.device)
+                    action_values = env.net(input, model="online", round=env.current_round)
+                    print(action_values)
+                print(f"next states: {next_state}")
+                print(f"actions: {actions}")
+                print(f"rewards: {rewards}")
+                print(f"final decision: {env.final_decision}")
             env.current_round += 1
-            print(f"states: {states}")
-            print(f"actions: {actions}")
-            print(f"rewards: {rewards}")
             states = next_state
             if done:
                 break
-
+    print(f"FAILED: {failed}")
 if __name__ == '__main__':
     print_digit_information()
     env = SelfEnv_NN(players=3, model="FC")
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 70000, epsilon=0.5)
+    deep_q_learning(env, 30000, epsilon=0.3)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")
-    # env.load("3players_25000.chkpt")
+    # env.check_all_commits()
     inference(env)
     print(f"finish evaluation")
