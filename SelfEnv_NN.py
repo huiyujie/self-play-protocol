@@ -159,11 +159,11 @@ class SelfEnv_NN(Env):
 
     @torch.no_grad()
     def td_target(self, reward, next_state, done, round, gamma=0.9):
-        next_state_Q = self.net(next_state, "online", round+1)
-        best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
-        next_Q_values = self.net(next_state, "target", round+1)
-        next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
-        return reward + (1 - done) * gamma * next_Q
+        # next_state_Q = self.net(next_state, "online", round+1)
+        # best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
+        # next_Q_values = self.net(next_state, "target", round+1)
+        # next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
+        return reward
 
     def update_Q_online(self, td_estimate, td_target):
         loss = self.loss_fn(td_estimate, td_target)

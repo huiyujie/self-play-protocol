@@ -84,7 +84,7 @@ def validate(env, actions, inference=False):
         if len(set(env.final_decision)) > 1:
             for i in range(env.players):
                 if i not in env.crash_nodes:
-                    if rewards[i] <= 0: rewards[i] = -100
+                    rewards[i] = -100
 
     return rewards
 

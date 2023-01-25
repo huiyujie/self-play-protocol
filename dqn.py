@@ -16,6 +16,7 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, discount_factor=0.9, epsilon=0
     cur_episilon = epsilon
     for i_episode in range(num_episodes):
         states = env.reset()
+        prev_states = states
         while True:
             actions = []
             action_indices = []
@@ -42,15 +43,21 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, discount_factor=0.9, epsilon=0
 
             next_state, rewards, done, _ = env.step(actions, states)
 
-            for i in range(env.players):
-                if i in env.crash_nodes: continue
-                s = env.pad_input_state(states[i], i)
-                # s = states[i]
-                env.cache(s, rewards[i], next_state[i], action_indices[i], done, env.current_round)
+            # for i in range(env.players):
+            #     if i in env.crash_nodes: continue
+            #     s = env.pad_input_state(states[i], i)
+            #     # s = states[i]
+            #     env.cache(s, rewards[i], next_state[i], action_indices[i], done, env.current_round)
 
             steps += 1
 
             if env.current_round == 2:
+                for i in range(env.players):
+                    if i in env.crash_nodes: continue
+                    env.cache(env.pad_input_state(prev_states[i], i), rewards[i]*discount_factor, next_state[i],
+                              map_action_to_idx(env.prev_action[i]), False, 1)
+                    env.cache(states[i], rewards[i], next_state[i], action_indices[i], True, 2)
+
                 loss = env.learn(steps)
                 total_loss += loss
             env.current_round += 1
@@ -107,9 +114,9 @@ if __name__ == '__main__':
     print_digit_information()
     env = SelfEnv_NN(players=3, model="FC")
     print(env.net)
-    # env.load("selfenvnet_3_FC_30000.chkpt")
+    env.load("3p_FC_v2.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 30000, epsilon=0.3)
+    # deep_q_learning(env, 20000, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")

@@ -17,34 +17,16 @@ class SelfNetLinear(nn.Module):
             nn.Linear(32, n_actions),
         )
 
-        self.online_r1 = nn.Sequential(
-            nn.Linear(players, 16),
-            nn.ReLU(),
-            nn.Linear(16, n_actions)
-        )
-
         self.target = copy.deepcopy(self.online)
-
-        self.target_r1 = copy.deepcopy(self.online_r1)
 
         for p in self.target.parameters():
             p.requires_grad = False
 
-        for p in self.target_r1.parameters():
-            p.requires_grad = False
-
     def forward(self, x, model, round):
-        round = 2
-        if round == 1:
-            if model == "online":
-                return self.online_r1(x)
-            elif model == "target":
-                return self.target_r1(x)
-        elif round == 2:
-            if model == "online":
-                return self.online(x)
-            elif model == "target":
-                return self.target(x)
+        if model == "online":
+            return self.online_r1(x)
+        elif model == "target":
+            return self.target_r1(x)
 
 
 class SelfNetConv2D(nn.Module):
