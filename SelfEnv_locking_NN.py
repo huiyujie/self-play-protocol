@@ -51,15 +51,15 @@ class SelfEnv_locking_NN(Env):
         random.seed(time.perf_counter())
         rng = np.random.default_rng(seed=time.perf_counter_ns())
 
-        node_needs_cs = np.random.randint(self.players)
-
-        state = [0] * self.players
-        state[node_needs_cs] = 1
+        # timestamps = np.random.permutation(self.players) * 100.0
         
+        
+
         states = []
         for i in range(self.players):
-            state_with_node_id = [i] + state
-            states.append(state_with_node_id)
+            state = np.ones(self.players+1)
+            state[0] = i
+            states.append(state)
 
         self.initial_states = states
         return states
@@ -85,11 +85,10 @@ class SelfEnv_locking_NN(Env):
         rewards = validate(self, actions, states)
 
         sample_state = states[0]
-
         for i in range(self.players):
             # Update if the node needed the CS and entered it
             # nothing up update here otherwise
-            if sample_state[i+1] != 0 and actions[i] == Act.ExecuteCS.value:
+            if actions[i] == Act.ExecuteCS.value:
                 for j in range(self.players):
                     next_states[j][i+1] = 0.0
         

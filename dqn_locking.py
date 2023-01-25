@@ -69,7 +69,7 @@ if __name__ == '__main__':
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 50000, epsilon=0.5)
+    deep_q_learning(env, 10000, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")

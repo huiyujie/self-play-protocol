@@ -24,6 +24,15 @@ def validate(env, actions, states):
             # If the node did not need the CS but entered the CS, negative reward
             rewards[i] = -100
 
+    if len(nodes_in_cs) > 1:
+        for n in nodes_in_cs:
+            rewards[n] = -100
+
+    if len(nodes_in_cs) == 0:
+        for i in range(env.players):
+            if i in nodes_need_cs:
+                rewards[i] = -100
+
 
     return rewards
             
