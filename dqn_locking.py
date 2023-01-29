@@ -65,11 +65,14 @@ def inference(env):
 
 if __name__ == '__main__':
     #print_digit_information()
-    env = SelfEnv_locking_NN(players=3, model="FC")
+    env = SelfEnv_locking_NN(players=5, model="FC")
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
-    deep_q_learning(env, 10000, epsilon=0.5)
+    # For 3 nodes, take 5000 games with 128 neurons
+    # For 3 nodes, take 3000 games with 256 neurons
+    # For 3 nodes, take 1000 games with 512 neurons
+    deep_q_learning(env, 5000, epsilon=0.5)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")

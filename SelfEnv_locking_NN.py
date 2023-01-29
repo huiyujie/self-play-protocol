@@ -53,13 +53,12 @@ class SelfEnv_locking_NN(Env):
 
         # timestamps = np.random.permutation(self.players) * 100.0
         
-        
-
         states = []
+        state = [random.randrange(2) for _ in range(self.players+1)]
         for i in range(self.players):
-            state = np.ones(self.players+1)
-            state[0] = i
-            states.append(state)
+            state_n = copy.deepcopy(state)
+            state_n[0] = i
+            states.append(state_n)
 
         self.initial_states = states
         return states
@@ -93,7 +92,7 @@ class SelfEnv_locking_NN(Env):
                     next_states[j][i+1] = 0.0
         
         # We have accomplished our goal once none of the nodes need the CS
-        if sum(next_states[0][1:]) == 0:
+        if sum(actions) > 0:
             done = True
 
         return next_states, rewards, done, []

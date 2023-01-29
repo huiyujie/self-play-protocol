@@ -9,11 +9,11 @@ class SelfNetLinear(nn.Module):
         super(SelfNetLinear, self).__init__()
         self.input_size = players+1
         self.online = nn.Sequential(
-            nn.Linear(self.input_size, 128),
+            nn.Linear(self.input_size, 1024),
             nn.ReLU(),
-            nn.Linear(128, 128),
+            nn.Linear(1024, 1024),
             nn.ReLU(),
-            nn.Linear(128, 2),
+            nn.Linear(1024, 2),
         )
 
         self.target = copy.deepcopy(self.online)
