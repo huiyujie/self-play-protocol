@@ -43,7 +43,7 @@ class SelfEnv_NN(Env):
         self.optimizer = torch.optim.Adam(self.net.parameters(), lr=0.001)
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        self.batch_size = 32
+        self.batch_size = 64
         self.memory = deque(maxlen=100000)
         self.sync_every_iter = 100
 
@@ -187,8 +187,8 @@ class SelfEnv_NN(Env):
         self.net.load_state_dict(torch.load(load_path))
 
     def cache(self, state, reward, next_state, action, done, round):
-        state = torch.tensor(state, device=self.device, dtype=torch.float)
-        next_state = torch.tensor(next_state, device=self.device, dtype=torch.float)
+        state = torch.tensor(state, device=self.device, dtype=torch.int)
+        next_state = torch.tensor(next_state, device=self.device, dtype=torch.int)
         action = torch.tensor([action], device=self.device, dtype=torch.long)
         reward = torch.tensor([reward], device=self.device, dtype=torch.float)
         done = torch.tensor([done], device=self.device, dtype=torch.float)
@@ -223,8 +223,8 @@ class SelfEnv_NN(Env):
         if np.random.rand() < epsilon:
             action_idx = np.random.randint(self.action_space.n)
         else:
-            state = torch.tensor(state, device=self.device)
-            action_values = self.net(state, "online", round)
+            state = torch.tensor(state, device=self.device, dtype=torch.int).unsqueeze(0)
+            action_values = self.net(state, "online", round).squeeze(0)
             action_idx = torch.argmax(action_values, axis=0).item()
 
         return action_idx
@@ -240,6 +240,7 @@ class SelfEnv_NN(Env):
         output: [1,-1,1,x,y,0, 0,0,0,0,0,0, 0,0,0,0,0,0]
     '''
     def pad_input_state(self, state, index):
+        # No need to pad
         if len(state) != self.players:
             return state
 

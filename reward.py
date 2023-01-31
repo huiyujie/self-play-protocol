@@ -15,15 +15,15 @@ from enum import Enum
 '''
 
 class Act(Enum):
-    Abort = -1
-    Commit = 1
-    DoNothing = 2
+    Abort = 4
+    Commit = 5
+    DoNothing = 6
     Lost = 3
 
 class Stat(Enum):
     Dummy = 0
-    Abort = -1
-    Commit = 1
+    Abort = 1
+    Commit = 2
     Lost = 3 # skip 2 to differentiate message loss and DoNothing
 
 def validate(env, actions, inference=False):
@@ -50,32 +50,32 @@ def validate(env, actions, inference=False):
 
             # Cannot change action from commit->abort
             if env.prev_action[i] == Act.Commit.value and actions[i] == Act.Abort.value:
-                rewards[i] = -100
+                rewards[i] = -1
                 continue
             # Cannot change action from abort->commit
             if env.prev_action[i] == Act.Abort.value and actions[i] == Act.Commit.value:
-                rewards[i] = -100
+                rewards[i] = -1
                 continue
 
             # if all initial states are Commit
             if all_commits:
                 if env.final_decision[i] == Act.Commit.value and len(env.crash_nodes) == 0:
-                    rewards[i] = max(rewards[i], 50)
+                    rewards[i] = max(rewards[i], 0.5)
                 if env.final_decision[i] == Act.Abort.value and len(env.crash_nodes) == 0:
-                    rewards[i] = -100
+                    rewards[i] = -1
                     continue
 
             # if you see Abort in initial, then should not commit
             if any_aborts:
                 if env.final_decision[i] == Act.Commit.value:
-                    rewards[i] = -100
+                    rewards[i] = -1
                     continue
                 if env.final_decision[i] == Act.Abort.value:
-                    rewards[i] = max(rewards[i], 50)
+                    rewards[i] = max(rewards[i], 0.5)
 
             # Should not do nothing at both rounds
             if env.prev_action[i] == Act.DoNothing.value and actions[i] == Act.DoNothing.value:
-                rewards[i] = -50
+                rewards[i] = -0.5
                 continue
 
         if len(env.crash_nodes) > 0:
@@ -84,7 +84,7 @@ def validate(env, actions, inference=False):
         if len(set(env.final_decision)) > 1:
             for i in range(env.players):
                 if i not in env.crash_nodes:
-                    rewards[i] = -100
+                    rewards[i] = -1
 
     return rewards
 

@@ -1,4 +1,16 @@
+import argparse
 import itertools
+
+def parse_arg():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--iter", type=int, help="playing iteration", required=True)
+    parser.add_argument("--players", type=int, help="number of players", required=True)
+    parser.add_argument("--epsilon_decay_rate", type=int, help="epsilon decay 0.1 every iterations", default=1e4)
+    parser.add_argument("--epsilon", type=float, help="epsilon", default=0.5)
+    parser.add_argument("--train_size_limit", type=int, help="limit the training size", default=0)
+
+    opt = parser.parse_args()
+    return opt
 
 
 def construct_bits_string(states, n):

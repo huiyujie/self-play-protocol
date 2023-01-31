@@ -7,14 +7,14 @@ from torch import nn
 class SelfNetLinear(nn.Module):
     def __init__(self, players, n_actions):
         super(SelfNetLinear, self).__init__()
+        self.players = players
         self.input_size = (players+1) * players
-
+        # self.emb = nn.EmbeddingBag(7, 3, mode="mean")
         self.online = nn.Sequential(
-            nn.Linear(self.input_size, 64),
+            nn.EmbeddingBag(7, 8, mode='mean'),
+            nn.Linear(8, 64),
             nn.ReLU(),
-            nn.Linear(64, 32),
-            nn.ReLU(),
-            nn.Linear(32, n_actions),
+            nn.Linear(64, n_actions),
         )
 
         self.target = copy.deepcopy(self.online)
@@ -24,9 +24,9 @@ class SelfNetLinear(nn.Module):
 
     def forward(self, x, model, round):
         if model == "online":
-            return self.online_r1(x)
+            return self.online(x)
         elif model == "target":
-            return self.target_r1(x)
+            return self.target(x)
 
 
 class SelfNetConv2D(nn.Module):

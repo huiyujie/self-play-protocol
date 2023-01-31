@@ -104,5 +104,13 @@ def test_multithreading():
     concurrent.futures.wait(futures)
     print(futures[0].result())
 
+def test_tensor_set():
+    train_set = set()
+    a = [1.0, 1.0, 1.0]
+    b = [1.0, 1.0, 1.0]
+    train_set.add(str(a))
+    train_set.add(str(b))
+    print(train_set)
 
-test_dict_pass_by_reference()
+
+test_tensor_set()
