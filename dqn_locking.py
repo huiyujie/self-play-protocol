@@ -11,9 +11,10 @@ from utils import print_digit_information
 
 import torch
 
-def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, epsilon=0.1):
+def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, train_size_limit, discount_factor=0.9, epsilon=0.1):
     total_loss = 0.0
     steps = 0
+    training_set = set()
     for i_episode in range(num_episodes):
         states = env.reset()
         while True:
@@ -22,14 +23,21 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
                 act_idx = env.act(states[i], epsilon)
                 actions.append(map_idx_to_action(act_idx))
             next_state, rewards, done, _ = env.step(actions, states)
-            for i in range(env.players):
-                env.cache(states[i], rewards[i], next_state[i], actions[i], done)
 
             steps += 1
 
+            for i in range(env.players):
+
+                if len(training_set) < train_size_limit:
+                    training_set.add(str(states[i]))
+                
+                if len(training_set) < train_size_limit or str(states[i]) in training_set:
+                    env.cache(states[i], rewards[i], next_state[i], actions[i], done)
+
             if done:
-                loss = env.learn(steps)
-                total_loss += loss
+                if len(env.memory) > 0:
+                    loss = env.learn(steps)
+                    total_loss += loss
                 break
 
             states = next_state
@@ -39,9 +47,9 @@ def deep_q_learning(env:SelfEnv_locking_NN, num_episodes, discount_factor=0.9, e
     env.save(num_episodes)
     return
 
-def inference(env):
-    settings = [0] * 3
-    for s in settings:
+def inference(env, num_cases=100):
+    passed = 0
+    for c in range(num_cases):
         print("starting new testcase")
         timeout = 0
         states = env.reset()
@@ -61,21 +69,26 @@ def inference(env):
                 print("case timed out")
             timeout += 1
             if done:
+                if sum(rewards) >= 0:
+                    print("PASSED")
+                    passed += 1
                 break
+
+    print(f"passed {passed}/{num_cases} randomly generated cases")
 
 if __name__ == '__main__':
     #print_digit_information()
-    env = SelfEnv_locking_NN(players=5, model="FC")
+    env = SelfEnv_locking_NN(players=9, model="FC")
     print(env.net)
     # env.load("selfenvnet_3_FC_30000.chkpt")
     print(f"start training.")
     # For 3 nodes, take 5000 games with 128 neurons
     # For 3 nodes, take 3000 games with 256 neurons
     # For 3 nodes, take 1000 games with 512 neurons
-    deep_q_learning(env, 5000, epsilon=0.5)
+    deep_q_learning(env, 500, 4000, epsilon=0.1)
     print(f"finish training.")
     print(f"start evaluation.")
     print(f"EVALUATE ON SPECIFIC")
-    # env.load("3players_25000.chkpt")
-    inference(env)
+    env.load("selfenvnet_9_FC_5000.chkpt")
+    inference(env, num_cases=200)
     print(f"finish evaluation")

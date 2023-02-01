@@ -92,7 +92,7 @@ class SelfEnv_locking_NN(Env):
                     next_states[j][i+1] = 0.0
         
         # We have accomplished our goal once none of the nodes need the CS
-        if sum(actions) > 0:
+        if sum(actions) > 0 or sum(states[0][1:]) == 0.0:
             done = True
 
         return next_states, rewards, done, []
