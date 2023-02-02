@@ -9,11 +9,10 @@ class SelfNetLinear(nn.Module):
         super(SelfNetLinear, self).__init__()
         self.input_size = players+1
         self.online = nn.Sequential(
-            nn.Linear(self.input_size, 64),
+            nn.EmbeddingBag(7, 8, mode='mean'),
+            nn.Linear(8, 64),
             nn.ReLU(),
-            nn.Linear(64, 32),
-            nn.ReLU(),
-            nn.Linear(32, 2),
+            nn.Linear(64, 2),
         )
 
         self.target = copy.deepcopy(self.online)
@@ -21,7 +20,7 @@ class SelfNetLinear(nn.Module):
         for p in self.target.parameters():
             p.requires_grad = False
 
-    def forward(self, x, model):
+    def forward(self, x, model, round):
         if model == "online":
             return self.online(x)
         elif model == "target":

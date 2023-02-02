@@ -29,11 +29,12 @@ class SelfEnv_locking_NN(Env):
         # Doesn't make sense to use this? This algorithm can't
         # handle faults
         # self.node_crash = -1
-
+        self.current_round = 0
         self.players = players
         self.model = model
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = "cpu"
         if model == "FC":
             self.net = SelfNetLinear(players, 3)
         elif model == "Conv":
@@ -43,21 +44,22 @@ class SelfEnv_locking_NN(Env):
         self.optimizer = torch.optim.Adam(self.net.parameters(), lr=0.001)
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        self.batch_size = 1
+        self.batch_size = 64
         self.memory = deque(maxlen=100000)
         self.sync_every_iter = 1e2
 
     def reset(self):
+        self.current_round = 0
         random.seed(time.perf_counter())
         rng = np.random.default_rng(seed=time.perf_counter_ns())
 
         # timestamps = np.random.permutation(self.players) * 100.0
         
         states = []
-        state = [random.randrange(2) for _ in range(self.players+1)]
+        state = [random.randrange(2) + 2 for _ in range(self.players+1)]
         for i in range(self.players):
             state_n = copy.deepcopy(state)
-            state_n[0] = i
+            state_n[0] = i + 4
             states.append(state_n)
 
         self.initial_states = states
@@ -83,38 +85,31 @@ class SelfEnv_locking_NN(Env):
         next_states = copy.deepcopy(states)
         rewards = validate(self, actions, states)
 
-        sample_state = states[0]
         for i in range(self.players):
             # Update if the node needed the CS and entered it
             # nothing up update here otherwise
             if actions[i] == Act.ExecuteCS.value:
                 for j in range(self.players):
-                    next_states[j][i+1] = 0.0
+                    next_states[j][i+1] = Status.NoNeed.value
         
-        # We have accomplished our goal once none of the nodes need the CS
-        if sum(actions) > 0 or sum(states[0][1:]) == 0.0:
+        if sum(actions) > 0 or all(e == Status.NoNeed.value for e in states[0][1:]):
             done = True
 
         return next_states, rewards, done, []
 
 
-    def td_estimate(self, state, action):
-        # action is the action value, need to convert to action_index
-        action = map_action_to_idx(action)
-        q_values = self.net(state, model="online")
-        current_Q = q_values[action]
+    def td_estimate(self, state, action, round):
+        q_values = self.net(state, "online", round)
+        current_Q = q_values[torch.arange(q_values.size(0)).unsqueeze(1), action]
         return current_Q
 
     @torch.no_grad()
-    def td_target(self, reward, next_state, done, gamma=0.5):
-        if len(next_state) == 1:
-            return reward.float()
-
-        next_state_Q = self.net(next_state, model="online")
-        best_action_idx = torch.argmax(next_state_Q, axis=0)
-        next_Q_values = self.net(next_state, model="target")
-        next_Q = next_Q_values[best_action_idx]
-        return (reward + (1 - done.float()) * gamma * next_Q).float()
+    def td_target(self, reward, next_state, done, round, gamma=0.9):
+        # next_state_Q = self.net(next_state, "online", round+1)
+        # best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
+        # next_Q_values = self.net(next_state, "target", round+1)
+        # next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
+        return reward
 
     def update_Q_online(self, td_estimate, td_target):
         loss = self.loss_fn(td_estimate, td_target)
@@ -137,44 +132,45 @@ class SelfEnv_locking_NN(Env):
         load_path = f"{load_dir}/{filename}"
         self.net.load_state_dict(torch.load(load_path))
 
-    def cache(self, state, reward, next_state, action, done):
-        state = torch.tensor(state, device=self.device, dtype=torch.float)
-        next_state = torch.tensor(next_state, device=self.device, dtype=torch.float)
-        action = torch.tensor([action], device=self.device, dtype=torch.float)
+    def cache(self, state, reward, next_state, action, done, round):
+        state = torch.tensor(state, device=self.device, dtype=torch.int)
+        next_state = torch.tensor(next_state, device=self.device, dtype=torch.int)
+        action = torch.tensor([action], device=self.device, dtype=torch.long)
         reward = torch.tensor([reward], device=self.device, dtype=torch.float)
         done = torch.tensor([done], device=self.device, dtype=torch.float)
-        self.memory.append((state, next_state, action, reward, done,))
+        round = torch.tensor([round], device=self.device, dtype=torch.int)
+        self.memory.append((state, next_state, action, reward, done, round,))
 
     def recall(self):
-        batch = [self.memory[-1]]
-        self.memory.pop()
-        state, next_state, action, reward, done = map(torch.stack, zip(*batch))
-        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0)
+        if len(self.memory) < self.batch_size:
+            batch = random.sample(self.memory, len(self.memory))
+        else:
+            batch = random.sample(self.memory, self.batch_size)
+        # self.memory.pop()
+        state, next_state, action, reward, done, round = map(torch.stack, zip(*batch))
+        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0), round.squeeze(0)
 
     def learn(self, iters):
         if iters % self.sync_every_iter == 0:
-            print(f"{iters}")
             self.sync_Q_target()
-        loss = 0
-        l = len(self.memory)
-        while len(self.memory) != 0:
-            state, next_state, action, reward, done = self.recall()
 
-            td_est = self.td_estimate(state, action)
+        state, next_state, action, reward, done, round = self.recall()
 
-            td_tgt = self.td_target(reward, next_state, done)[0]
+        td_est = self.td_estimate(state, action, round)
 
-            loss += self.update_Q_online(td_est, td_tgt)
+        td_tgt = self.td_target(reward, next_state, done, round)
 
-        return loss / l
+        loss = self.update_Q_online(td_est, td_tgt)
+
+        return loss
 
     # pick an action using epsilon-greedy approcah
-    def act(self, state, epsilon):
+    def act(self, state, epsilon, round):
         if np.random.rand() < epsilon:
             action_idx = np.random.randint(self.action_space.n)
         else:
-            state = torch.tensor(state, device=self.device).float()
-            action_values = self.net(state, model="online")
+            state = torch.tensor(state, device=self.device, dtype=torch.int).unsqueeze(0)
+            action_values = self.net(state, "online", round).squeeze(0)
             action_idx = torch.argmax(action_values, axis=0).item()
 
         return action_idx

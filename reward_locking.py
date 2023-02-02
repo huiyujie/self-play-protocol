@@ -5,34 +5,36 @@ class Act(Enum):
     ExecuteCS = 1
 
 class Status(Enum):
-    NotInCS = 0
-    InCS = 1
+    NoNeed = 2
+    WantsCS = 3
 
 
 def validate(env, actions, states):
     rewards = [0] * env.players
-    nodes_in_cs = [i for i, v in enumerate(actions) if v == 1]
-    nodes_need_cs = [i for i, v in enumerate(states[0][1:]) if v == 1]
+    nodes_in_cs = [i for i, v in enumerate(actions) if v == Act.ExecuteCS.value]
+    nodes_need_cs = [i for i, v in enumerate(states[0][1:]) if v == Status.WantsCS.value]
 
     for i in nodes_need_cs:
         if i in nodes_in_cs:
             # If the node needed the CS and entered it, provide reward
-            rewards[i] = 100
+            rewards[i] = 1
 
     for i in nodes_in_cs:
         if i not in nodes_need_cs:
             # If the node did not need the CS but entered the CS, negative reward
-            rewards[i] = -100
+            rewards[i] = -1
 
     if len(nodes_in_cs) > 1:
         for n in nodes_in_cs:
-            rewards[n] = -100
+            # If there are multiple nodes in the CS, provide each with a negative reward
+            rewards[n] = -1
 
     if len(nodes_in_cs) == 0:
         for i in range(env.players):
             if i in nodes_need_cs:
-                rewards[i] = -100
-
+                # If there aren't any nodes in the CS, then penalize each node that needed the
+                # CS, but did nothing
+                rewards[i] = -1
 
     return rewards
             
