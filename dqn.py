@@ -9,6 +9,7 @@ from test_input import create_test_inputs_3playersNN
 from utils import print_digit_information, parse_arg
 
 import torch
+import pandas as pd
 
 def deep_q_learning(env:SelfEnv_NN, num_episodes, epsilon_decay, train_size_limit, discount_factor=0.9, epsilon=0.1):
     total_loss = 0.0
@@ -16,6 +17,7 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, epsilon_decay, train_size_limi
     steps = 0
     cur_epsilon = epsilon
     training_set = set()
+    rewards_record = []
     for i_episode in range(1, num_episodes):
         states = env.reset()
         prev_states = states
@@ -56,20 +58,9 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, epsilon_decay, train_size_limi
             if env.current_round == 2:
                 for i in range(env.players):
                     if i in env.crash_nodes: continue
-                    if train_size_limit == 0:
-                        env.cache(env.pad_input_state(prev_states[i], i), rewards[i]*discount_factor, next_state[i],
+                    env.cache(env.pad_input_state(prev_states[i], i), rewards[i], states[i],
                               map_action_to_idx(env.prev_action[i]), False, 1)
-                        env.cache(states[i], rewards[i], next_state[i], action_indices[i], True, 2)
-                        continue
-
-                    if len(training_set) < train_size_limit:
-                        training_set.add(str(env.pad_input_state(prev_states[i], i)))
-                        training_set.add(str(states[i]))
-                    if len(training_set) < train_size_limit or str(env.pad_input_state(prev_states[i], i)) in training_set:
-                        env.cache(env.pad_input_state(prev_states[i], i), rewards[i]*discount_factor, next_state[i],
-                              map_action_to_idx(env.prev_action[i]), False, 1)
-                    if len(training_set) < train_size_limit or str(states[i]) in training_set:
-                        env.cache(states[i], rewards[i], next_state[i], action_indices[i], True, 2)
+                    env.cache(states[i], rewards[i], next_state[i], action_indices[i], True, 2)
 
                 loss = env.learn(steps)
                 total_loss += loss
@@ -78,17 +69,19 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, epsilon_decay, train_size_limi
                 break
 
             states = next_state
-
-        if i_episode % 1000 == 0:
-            print(f"ep {i_episode}, avg loss: {np.round(total_loss / i_episode, 5)}, "
-                  f"avg rewards: {np.round(total_rewards / i_episode, 5)}")
-            print(f"training set size: {len(training_set)}")
-            print(f"current epsilon: {cur_epsilon}")
-            total_loss = 0.
+        if i_episode % 100 == 0:
+            print(f"ep {i_episode}, avg loss: {np.round(total_loss / 100, 5)}, "
+                  f"avg rewards: {np.round(total_rewards / 100, 5)}")
+            rewards_record.append(np.round(total_rewards / 100, 3))
             total_rewards = 0.
+            total_loss = 0.
+
         if i_episode % epsilon_decay == 0:
             cur_epsilon = 0.05 if cur_epsilon <= 0.05 else epsilon - i_episode // epsilon_decay * 0.1
     env.save(num_episodes)
+    df = pd.DataFrame(rewards_record)
+    df.reset_index(inplace=True)
+    df.to_csv(f"{env.players}p_{num_episodes}.csv", index=False)
     return
 
 def inference(env):
@@ -113,8 +106,8 @@ def inference(env):
             if any(s < 0 for s in rewards):
                 failed += 1
                 print(f"initial states: {env.initial_states}")
-                print(f"states: {states}")
-                print(f"actions: {actions}")
+                for i in range(env.players):
+                    print(f"states {i}: {states[i]}, action {i}: {actions[i]}")
                 print(f"rewards: {rewards}")
                 print(f"final decision: {env.final_decision}")
             env.current_round += 1
@@ -128,7 +121,9 @@ if __name__ == '__main__':
     print(opt)
     env = SelfEnv_NN(players=opt.players, model="FC")
     print(env.net)
-    # env.load("selfenvnet_5_FC_150000.chkpt")
+    for param in env.net.parameters():
+        print(param.shape)
+    env.load("selfenvnet_5_FC_80000.chkpt")
     print(f"start training.")
     deep_q_learning(env, opt.iter, epsilon=opt.epsilon, epsilon_decay=opt.epsilon_decay_rate, train_size_limit=opt.train_size_limit)
     print(f"finish training.")

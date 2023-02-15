@@ -2,16 +2,16 @@ from enum import Enum
 
 '''
     Digits for Action:
-    -1: Abort
-    1: Commit
-    2: Do nothing
-    3: Crash
+    4: Abort
+    5: Commit
+    6: Do nothing
+    3: Lost
     
     Digits in state/message:
     0: no information (fill unneeded positions)
-    -1: abort
-    1：commit
-    3: Message lost
+    1: abort
+    2：commit
+    3: Lost
 '''
 
 class Act(Enum):

@@ -11,8 +11,8 @@ class SelfNetLinear(nn.Module):
         self.input_size = (players+1) * players
         # self.emb = nn.EmbeddingBag(7, 3, mode="mean")
         self.online = nn.Sequential(
-            nn.EmbeddingBag(7, 8, mode='mean'),
-            nn.Linear(8, 64),
+            nn.EmbeddingBag(7, 20, mode='mean'),
+            nn.Linear(20, 64),
             nn.ReLU(),
             nn.Linear(64, n_actions),
         )

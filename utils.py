@@ -1,6 +1,6 @@
 import argparse
 import itertools
-
+import math
 def parse_arg():
     parser = argparse.ArgumentParser()
     parser.add_argument("--iter", type=int, help="playing iteration", required=True)
@@ -50,15 +50,43 @@ def get_all_combinations(nodes):
 def print_digit_information():
     msg = """ 
     Digits for Action:
-    -1: Abort
-    1: Commit
-    2: Do nothing
-    3: Crash
+    4: Abort
+    5: Commit
+    6: Do nothing
+    3: Lost
     
     Digits in state/message:
     0: no information (fill unneeded positions)
-    -1: abort
-    1：commit
-    3: Message lost
+    1: abort
+    2：commit
+    3: Lost
     """
     print(msg)
+
+
+def compute_all_cases(players):
+    all_cases = 0
+    for i in range(players):
+        # crash at 1st round
+        cases = 0
+        for j in range(players-i):
+            # crash at 2nd round
+            if j == 0:
+                cases += nCr(players-i, j)
+            else:
+                cases += nCr(players-i, j) * (2 ** (players-i-j))
+
+        if i == 0:
+            cases = cases * nCr(players, i)
+        else:
+            cases = cases * nCr(players, i)
+
+        all_cases += cases
+    all_cases = all_cases * 2 ** players
+    return all_cases
+
+
+# select
+def nCr(n, r):
+    f = math.factorial
+    return f(n) // f(r) // f(n - r)

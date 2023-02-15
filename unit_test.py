@@ -6,7 +6,7 @@ from SelfEnv_2round import SelfEnv_2round, Act
 from SelfEnv_2round_4digits import SelfEnv_2round_4digits
 from inference import get_all_settings
 from mc import inference_all
-from utils import construct_bits_string, construct_string_tenary, get_all_combinations
+from utils import construct_bits_string, construct_string_tenary, get_all_combinations, nCr, compute_all_cases
 
 import itertools
 
@@ -113,4 +113,5 @@ def test_tensor_set():
     print(train_set)
 
 
-test_tensor_set()
+res = compute_all_cases(5)
+print(res)
