@@ -6,10 +6,12 @@ from collections import deque
 import numpy as np
 import gym
 import torch
+import torch.nn.functional as F
 from gym import Env, spaces
 from enum import Enum
 
 from SelfNet import SelfNetLinear, SelfNetConv2D
+from prioritized_memory import Memory
 from reward import validate, map_action_to_idx, Act, Stat
 from test_input import TestInput
 from utils import construct_bits_string, construct_string_tenary
@@ -44,7 +46,8 @@ class SelfEnv_NN(Env):
         self.loss_fn = torch.nn.SmoothL1Loss()
 
         self.batch_size = 64
-        self.memory = deque(maxlen=100000)
+        # self.memory = deque(maxlen=10000)
+        self.memory = Memory(10000)
         self.sync_every_iter = 100
 
     def reset(self):
@@ -119,7 +122,6 @@ class SelfEnv_NN(Env):
                     number_of_crashed_node = 0
                 else:
                     number_of_crashed_node = random.randint(1, len(alivde_nodes)-1) # [start, stop] for randint
-            # number_of_crashed_node = 0
             crashed_nodes = np.random.choice(list(alivde_nodes), size=number_of_crashed_node, replace=False)
             next_states = [None] * self.players
             for i in range(self.players):
@@ -146,7 +148,7 @@ class SelfEnv_NN(Env):
                 if actions[i] == Act.DoNothing.value: self.final_decision[i] = self.prev_action[i]
                 else: self.final_decision[i] = actions[i]
             rewards = validate(self, actions, infer)
-            next_states = [[0.] * 12] * self.players # Should not be used in the future
+            next_states = [[0.] * (self.players+1) * self.players] * self.players # Should not be used in the future
             done = True
 
         return next_states, rewards, done, []
@@ -159,14 +161,15 @@ class SelfEnv_NN(Env):
 
     @torch.no_grad()
     def td_target(self, reward, next_state, done, round, gamma=0.9):
-        # next_state_Q = self.net(next_state, "online", round+1)
-        # best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
-        # next_Q_values = self.net(next_state, "target", round+1)
-        # next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
-        return reward
+        next_state_Q = self.net(next_state, "online", round+1)
+        best_action_idx = torch.argmax(next_state_Q, axis=1).unsqueeze(1)
+        next_Q_values = self.net(next_state, "target", round+1)
+        next_Q = next_Q_values[torch.arange(next_Q_values.size(0)).unsqueeze(1), best_action_idx]
+        return reward + (1 - done) * gamma * next_Q
 
-    def update_Q_online(self, td_estimate, td_target):
-        loss = self.loss_fn(td_estimate, td_target)
+    def update_Q_online(self, td_estimate, td_target, is_weights):
+        # loss = self.loss_fn(td_estimate, td_target)
+        loss = (torch.FloatTensor(is_weights) * F.mse_loss(td_estimate, td_target)).mean()
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()
@@ -193,28 +196,35 @@ class SelfEnv_NN(Env):
         reward = torch.tensor([reward], device=self.device, dtype=torch.float)
         done = torch.tensor([done], device=self.device, dtype=torch.float)
         round = torch.tensor([round], device=self.device, dtype=torch.int)
-        self.memory.append((state, next_state, action, reward, done, round,))
+        state = state.unsqueeze(0)
+        next_state = next_state.unsqueeze(0)
+        td_est = self.td_estimate(state, action, round)
+        td_target = self.td_target(reward, next_state, done, round)
+        error = abs(td_target - td_est)
+        self.memory.add(error.detach().numpy(), (state, next_state, action, reward, done, round,))
+        # self.memory.append((state, next_state, action, reward, done, round,))
 
     def recall(self):
-        if len(self.memory) < self.batch_size:
-            batch = random.sample(self.memory, len(self.memory))
-        else:
-            batch = random.sample(self.memory, self.batch_size)
-        # self.memory.pop()
+        batch, idx, is_weights = self.memory.sample(self.batch_size)
         state, next_state, action, reward, done, round = map(torch.stack, zip(*batch))
-        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0), round.squeeze(0)
+        return state.squeeze(0), next_state.squeeze(0), action.squeeze(0), reward.squeeze(0), done.squeeze(0), round.squeeze(0), idx, is_weights
 
     def learn(self, iters):
         if iters % self.sync_every_iter == 0:
             self.sync_Q_target()
 
-        state, next_state, action, reward, done, round = self.recall()
-
+        state, next_state, action, reward, done, round, idx, is_weights = self.recall()
+        state = state.squeeze(1)
+        next_state = next_state.squeeze(1)
         td_est = self.td_estimate(state, action, round)
 
         td_tgt = self.td_target(reward, next_state, done, round)
 
-        loss = self.update_Q_online(td_est, td_tgt)
+        errors = torch.abs(td_tgt - td_est).data.numpy()
+        for i in range(len(idx)):
+            self.memory.update(idx[i], errors[i])
+
+        loss = self.update_Q_online(td_est, td_tgt, is_weights)
 
         return loss
 
