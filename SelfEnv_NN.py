@@ -169,7 +169,7 @@ class SelfEnv_NN(Env):
 
     def update_Q_online(self, td_estimate, td_target, is_weights):
         # loss = self.loss_fn(td_estimate, td_target)
-        loss = (torch.FloatTensor(is_weights) * F.mse_loss(td_estimate, td_target)).mean()
+        loss = (torch.tensor(is_weights, device=self.device, dtype=torch.float) * F.mse_loss(td_estimate, td_target)).mean()
         self.optimizer.zero_grad()
         loss.backward()
         self.optimizer.step()
@@ -201,7 +201,7 @@ class SelfEnv_NN(Env):
         td_est = self.td_estimate(state, action, round)
         td_target = self.td_target(reward, next_state, done, round)
         error = abs(td_target - td_est)
-        self.memory.add(error.detach().numpy(), (state, next_state, action, reward, done, round,))
+        self.memory.add(error.cpu().detach().numpy(), (state, next_state, action, reward, done, round,))
         # self.memory.append((state, next_state, action, reward, done, round,))
 
     def recall(self):
@@ -220,7 +220,7 @@ class SelfEnv_NN(Env):
 
         td_tgt = self.td_target(reward, next_state, done, round)
 
-        errors = torch.abs(td_tgt - td_est).data.numpy()
+        errors = torch.abs(td_tgt - td_est).data.cpu().numpy()
         for i in range(len(idx)):
             self.memory.update(idx[i], errors[i])
 

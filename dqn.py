@@ -71,7 +71,8 @@ def deep_q_learning(env:SelfEnv_NN, num_episodes, epsilon_decay, train_size_limi
             states = next_state
         if i_episode % 100 == 0:
             print(f"ep {i_episode}, avg loss: {np.round(total_loss / 100, 5)}, "
-                  f"avg rewards: {np.round(total_rewards / 100, 5)}")
+                  f"avg rewards: {np.round(total_rewards / 100, 5)}, "
+                  f"current epsilon: {cur_epsilon}")
             rewards_record.append(np.round(total_rewards / 100, 3))
             total_rewards = 0.
             total_loss = 0.
@@ -123,7 +124,7 @@ if __name__ == '__main__':
     print(env.net)
     for param in env.net.parameters():
         print(param.shape)
-    env.load("selfenvnet_5_FC_80000.chkpt")
+    # env.load("selfenvnet_5_FC_80000.chkpt")
     print(f"start training.")
     deep_q_learning(env, opt.iter, epsilon=opt.epsilon, epsilon_decay=opt.epsilon_decay_rate, train_size_limit=opt.train_size_limit)
     print(f"finish training.")
