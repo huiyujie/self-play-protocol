@@ -87,19 +87,19 @@ if __name__ == "__main__":
 
     iterator = iter(dataset)
 
-    for it in range(1):
+    for it in range(15):
         print(f"ITER: {it}")
         collect_driver = py_driver.PyDriver(
             py_env,
             py_tf_eager_policy.PyTFEagerPolicy(
                 agent.collect_policy, use_tf_function=True),
             [observer],
-            max_steps=100)
+            max_steps=1000)
 
         time_step = py_env.reset()
 
         collect_driver.run(time_step)
-        for _ in range(1000):
+        for _ in range(5000):
             experience, unused_info = next(iterator)
             train_loss = agent.train(experience).loss
 
