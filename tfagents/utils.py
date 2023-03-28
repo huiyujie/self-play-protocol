@@ -1,11 +1,21 @@
 import argparse
 import itertools
 import math
+import argparse
 
 from reward import Stat, Act
 
 ENABLE = False
 LEVEL = 1
+
+def parse_arg():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--players", type=int, help="number of players", required=True)
+    parser.add_argument("--save_dir", type=str, help="path to save the model")
+    parser.add_argument("--load_dir", type=str, help="path to load the model")
+
+    opt = parser.parse_args()
+    return opt
 
 def construct_bits_string(states, n):
     # states: value for string
@@ -69,3 +79,29 @@ def log_level(level, func, message):
         print(f"[{func}] {message}")
     else:
         pass
+
+def compute_coordinator_cases(players):
+    all_cases = 0
+    for i in range(players+1):
+        all_cases += nCr(players, i)
+    return all_cases * 2 ** players
+
+def nCr(n, r):
+    f = math.factorial
+    return f(n) // f(r) // f(n - r)
+
+'''
+Generate all possible inputs for coordinator
+'''
+def generate_arrays(length):
+    if length == 0:
+        return [[]]
+    arrays = []
+    for array in generate_arrays(length - 1):
+        arrays.append(array + [1.])
+        arrays.append(array + [2.])
+        arrays.append(array + [3.])
+    return arrays
+
+if __name__ == "__main__":
+    print(generate_arrays(5))
