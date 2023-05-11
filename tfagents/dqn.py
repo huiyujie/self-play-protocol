@@ -13,13 +13,17 @@ from tf_agents.networks import sequential
 
 from AtomicCommitEnvSingle import AtomicCommitEnvSingle
 from replay_buffer import init_reverb_replay_buffer
-from driver import collect_data
+from AtomicCommitSM_driver import collect_data, evaluate
 from eval import compute_avg_reward
-from utils import print_digit_information, log
+from AtomicCommitSMEnv import AtomicCommitSMEnv
+from MultiSM import MultiStateMachine
+from checkpoint import restore_policy, save_policy
+from track import Tracker
+from utils import print_digit_information, log, parse_arg
 
 
 def init_q_net(env):
-    fc_layer_params = (64,)
+    fc_layer_params = (128, 64, )
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
 
@@ -54,15 +58,31 @@ def init_agent(py_env, tf_env):
     #                            fc_layer_params=(64, 32))
     q_net = init_q_net(py_env)
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=0.01)
+    train_step_counter = tf.Variable(0)
+    lr = tf.compat.v1.train.exponential_decay(
+        learning_rate=0.01,
+        global_step=train_step_counter,
+        decay_rate=0.1,
+        decay_steps=5000,
+    )
+
+    epsilon = tf.compat.v1.train.polynomial_decay(
+        learning_rate=0.7,
+        global_step=train_step_counter,
+        decay_steps=10000,
+        end_learning_rate=0.1,
+        power=1
+    )
+
+    optimizer = tf.keras.optimizers.Adam(learning_rate=0.001)
     agent = dqn_agent.DqnAgent(
         tf_env.time_step_spec(),
         tf_env.action_spec(),
         q_network=q_net,
         optimizer=optimizer,
-        target_update_period=20,
+        target_update_period=10,
         epsilon_greedy=0.3,
-        td_errors_loss_fn=common.element_wise_squared_loss)
+        train_step_counter=train_step_counter)
 
     agent.initialize()
     log(this_func, f"{agent.collect_data_spec}")
@@ -73,62 +93,81 @@ def train(num_episodes, iteration, collect_iter, players):
     envs = [None] * players
     tf_envs = [None] * players
     datasets = [None] * players
+    multi_sm = MultiStateMachine(players)
     for i in range(players):
-        envs[i] = AtomicCommitEnvSingle(players, i)
+        envs[i] = AtomicCommitSMEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
+
     for i in range(players):
         agents[i] = init_agent(envs[i], tf_envs[i])
-        observer, buffer = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
-        observers[i] = observer
-        buffers[i] = buffer
+        observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
-    for i in range(collect_iter):
-        driver_time = 0
-        read_time = 0
-        train_time = 0
+    tracker = Tracker(players, agents[0])
 
-        # start = time.perf_counter()
+    for coll_it in range(collect_iter):
+        print(f"collect iteration: {coll_it}")
+        done = False
+        random.seed(time.perf_counter())
         collect_data(envs, tf_envs, agents, observers, num_episodes, players)
-        for p in range(players):
-            datasets[p] = iter(buffers[p].as_dataset(num_parallel_calls=16,
-                                                sample_batch_size=64,
-                                                num_steps=2))
-        # end = time.perf_counter()
-        # driver_time += (end - start)
+        for i in range(players):
+            datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=16,
+                                            sample_batch_size=64,
+                                            num_steps=2))
 
         loss = 0.
         for it in range(iteration):
-            # start = time.perf_counter()
             exp, unused_info = next(datasets[0])
-            # end = time.perf_counter()
-            # read_time += (end - start)
             log(this_func, f"exp: {exp}")
-
-            # start = time.perf_counter()
             train_loss = agents[0].train(exp).loss
-            # end = time.perf_counter()
-            # train_time += (end - start)
             loss += train_loss.numpy()
-            if it % 100 == 0:
+
+            if it % 200 == 0:
                 print(f"iter {it}: avg_loss: {np.round(loss / 100, 5)}")
+                tracker.track_state_distribution()
+                tracker.get_analysis()
                 loss = 0.
+                print(f"evaluating")
+                failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
+                if failed_case == 0:
+                    print(f"PASS ALL")
+                    done = True
+                    break
 
-        print(f"collect: {driver_time}, fetch data: {read_time}, train: {train_time}")
+        if done:
+            break
+        buffers[0].clear()
 
-    compute_avg_reward(envs, tf_envs, agents, 5000, players)
+    print("EVAL")
+    evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players, True)
 
-    return
+    return agents[0]
 
 
 
 if __name__ == "__main__":
     print_digit_information()
+    opt = parse_arg()
+    print(opt)
     # num_episodes: number of episodes for data collection
-    # iteration: training iteration in each train_iter
+    # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    train(num_episodes=2000, iteration=5000, collect_iter=5, players=5)
+    agent = train(num_episodes=2000, iteration=4000, collect_iter=15, players=opt.players)
+
+    if opt.save_dir:
+        print(f"SAVE policy to {opt.save_dir}")
+        save_policy(opt.save_dir, agent.policy)
+
+    if opt.load_dir:
+        print(f"LOAD policy from {opt.load_dir}")
+        policy = restore_policy(opt.load_dir)
+    else:
+        policy = agent.policy
+
+
+
+
 

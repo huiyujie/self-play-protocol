@@ -1,11 +1,16 @@
 import argparse
 import itertools
+import os
 import math
 import argparse
+from collections import Counter
 
 from reward import Stat, Act
 
-ENABLE = False
+if os.getenv("LOG") == "1":
+    ENABLE = True
+else:
+    ENABLE = False
 LEVEL = 1
 
 def parse_arg():
@@ -103,5 +108,12 @@ def generate_arrays(length):
         arrays.append(array + [3.])
     return arrays
 
+'''
+Hash observations in order to make sure that different agents 
+make same action when see same observations during training
+'''
+def hash_observation(state):
+    return str(sorted(Counter(state).items()))
+
 if __name__ == "__main__":
-    print(generate_arrays(5))
+    pass

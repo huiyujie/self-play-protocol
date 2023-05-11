@@ -1,0 +1,94 @@
+import random
+import time
+
+import numpy as np
+
+from SM import State
+from utils import construct_bits_string, log
+
+
+def reset_envs(envs, players):
+    for env in envs:
+        env.my_reset()
+
+    s = random.randint(0, 2 ** players - 1)
+    if random.random() < 0.5:
+        s = 2 ** players - 1
+    # s = 2 ** players - 1
+    states = list(construct_bits_string(s, players))
+    initial_states = [0] * players
+    for i in range(players):
+        if int(states[i]) == 0:
+            # abort
+            initial_states[i] = float(State.LocalAbort.value)
+        if int(states[i]) == 1:
+            # commit
+            initial_states[i] = float(State.LocalCommit.value)
+
+    for i, env in enumerate(envs):
+        env.initial_states = initial_states[:]
+        env.state_machine.set_initial(initial_states[i])
+
+    insert_failure(envs, initial_states, nocrash=False)
+
+
+
+def step_envs(envs, actions, players):
+    this_func = "step_envs"
+    input_states = [None] * players
+    sample_env = envs[0]
+    current_round = sample_env.current_round
+    crash_nodes = sample_env.crash_nodes
+    for i in range(players):
+        input_states[i] = actions[i]
+        # update state machine
+        envs[i].transit(actions[i])
+
+    if current_round == 1:
+        insert_failure(envs, input_states, nocrash=False)
+
+    elif current_round == 2:
+        for env in envs:
+            env.states = input_states[:]
+            env._done = True
+
+
+
+def insert_failure(envs, input_states, nocrash = False):
+    this_func = "insert failure"
+    sample_env = envs[0]
+    crash_nodes = sample_env.crash_nodes
+    players = sample_env.players
+    alive_nodes = set(range(players)) - crash_nodes
+    if random.random() < 0.5:
+        number_of_crashed_node = 0
+    else:
+        if len(alive_nodes) == 1:
+            number_of_crashed_node = 0
+        else:
+            # number_of_crashed_node = 1
+            number_of_crashed_node = random.randint(1, len(alive_nodes) - 1)  # [start, stop] for randint
+    if nocrash:
+        number_of_crashed_node = 0
+    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, replace=False)
+    log(this_func, f"new crashed nodes: {new_crashed_nodes}")
+    for i in new_crashed_nodes:
+        envs[i].crash()
+    for idx, env in enumerate(envs):
+        if idx in new_crashed_nodes or idx in crash_nodes:
+            env.states = [State.Lost.value] * players
+            continue
+        next_states = input_states[:]
+        for i in range(players):
+            if i in crash_nodes:
+                next_states[i] = State.Lost.value
+            elif i in new_crashed_nodes:
+                if random.random() < 0.5:
+                    next_states[i] = State.Lost.value
+        env.states = next_states[:]
+
+    crash_nodes.update(set(new_crashed_nodes))
+    for env in envs:
+        env.crash_nodes = crash_nodes
+
+
