@@ -30,7 +30,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.players = players
         self.obs_shape = players
         # action: transition to any states
-        self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=3, name="action")
+        self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
         # Input: collect current states of all other state machines, message could be lost
         self._observation_spec = array_spec.BoundedArraySpec(shape=(self.obs_shape, ), dtype=np.int32,
                                                              minimum=0, maximum=6, name="observation")
@@ -44,6 +44,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         # Vectors that should be exposure to tf_agent policies
         self.states = None
         self._done = False
+        self.is_conflict = False
 
     def action_spec(self):
         return self._action_spec
@@ -67,6 +68,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.crash_nodes = set()
         self.states = None
         self._done = False
+        self.is_conflict = False
 
     def crash(self):
         self.is_crash = True
@@ -88,7 +90,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         log(this_func, f"{self.states}")
         reward = self.reward()
         self.current_round += 1
-        if self.is_crash:
+        if self.is_crash and self.state_machine.final_decision is None:
             reward = 0
         if self._done:
             return ts.termination(np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32),
@@ -112,28 +114,18 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
 
         if self.current_round == 1:
             pass
-            # if self.initial_states[self.idx] == State.LocalCommit.value and State.DoNothingAbort.value in transitions:
-            #     log(this_func, f"local commit but do nothing abort")
-            #     return Bad
-            # if self.initial_states[self.idx] == State.LocalAbort.value and State.DoNothingCommit.value in transitions:
-            #     log(this_func, f"local abort but do nothing commit")
-            #     return Bad
-            # if any_abort and State.Commit.value in transitions:
-            #     log(this_func, f"any abort but commit")
-            #     return Bad
-            # if transitions[-1] == State.LocalCommit.value or transitions[-1] == State.LocalAbort.value:
-            #     log(this_func, f"Go to local action at 1st round")
-            #     return -1
-            # if all_commits:
-            #     if State.Abort.value in transitions and len(self.crash_nodes) == 0:
-            #         log(this_func, "all commits and no crash at 1st round: Abort")
-            #         reward = -1
-            # if any_abort:
-            #     if State.Abort.value in transitions:
-            #         log(this_func, "any abort at 1st round: abort")
-            #         reward = 0.5
 
         if self.current_round == 2:
+            for i in range(self.players):
+                if i is not self.idx:
+                    if self.global_state_machine[i].final_decision is not None and my_decision is not None:
+                        if self.global_state_machine[i].final_decision is not my_decision:
+                            # print(f"my_decision: {my_decision}")
+                            # print(f"other decision: {self.global_state_machine[i].final_decision}")
+                            log(this_func, "conflict decision")
+                            self.is_conflict = True
+                            return Bad
+
             # local reward
             # Cannot change action from abort->commit or commit -> abort
             if State.Abort.value in transitions and State.Commit.value in transitions:
@@ -184,13 +176,5 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 log(this_func, "no decision")
                 return Neutral
             # check conflict between final decisions
-            for i in range(self.players):
-                if i not in self.crash_nodes and i is not self.idx:
-                    if self.global_state_machine[i].final_decision is not None and my_decision is not None:
-                        if self.global_state_machine[i].final_decision is not my_decision:
-                            # print(f"my_decision: {my_decision}")
-                            # print(f"other decision: {self.global_state_machine[i].final_decision}")
-                            log(this_func, "conflict decision")
-                            return Bad
 
         return reward

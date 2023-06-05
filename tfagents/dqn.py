@@ -18,12 +18,13 @@ from eval import compute_avg_reward
 from AtomicCommitSMEnv import AtomicCommitSMEnv
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
+from inference import evaluator
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
 
 def init_q_net(env):
-    fc_layer_params = (128, 64, )
+    fc_layer_params = (64, 32, )
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
 
@@ -36,7 +37,7 @@ def init_q_net(env):
             kernel_initializer=tf.keras.initializers.VarianceScaling(
                 scale=2.0, mode='fan_in', distribution='truncated_normal'))
 
-    emb = tf.keras.layers.Embedding(7, 20, input_length=env.obs_shape)
+    emb = tf.keras.layers.Embedding(8, 20, input_length=env.obs_shape)
     mean_emb = tf.keras.layers.Lambda(lambda x: tf.keras.backend.mean(x, axis=1))
     # QNetwork consists of a sequence of Dense layers followed by a dense layer
     # with `num_actions` units to generate one q_value per available action as
@@ -67,21 +68,21 @@ def init_agent(py_env, tf_env):
     )
 
     epsilon = tf.compat.v1.train.polynomial_decay(
-        learning_rate=0.7,
+        learning_rate=0.5,
         global_step=train_step_counter,
         decay_steps=10000,
         end_learning_rate=0.1,
         power=1
     )
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=0.001)
+    optimizer = tf.keras.optimizers.Adam(learning_rate=0.01)
     agent = dqn_agent.DqnAgent(
         tf_env.time_step_spec(),
         tf_env.action_spec(),
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=0.3,
+        epsilon_greedy=0.2,
         train_step_counter=train_step_counter)
 
     agent.initialize()
@@ -107,9 +108,11 @@ def train(num_episodes, iteration, collect_iter, players):
         observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
     tracker = Tracker(players, agents[0])
-
+    evl = evaluator(players, agents[0])
+    # check the initial policy
+    evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
     for coll_it in range(collect_iter):
-        print(f"collect iteration: {coll_it}")
+        print(f"COLLECT ITERATION: {coll_it+1}")
         done = False
         random.seed(time.perf_counter())
         collect_data(envs, tf_envs, agents, observers, num_episodes, players)
@@ -122,17 +125,22 @@ def train(num_episodes, iteration, collect_iter, players):
         for it in range(iteration):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
+            tracker.get_action_reward_count(exp)
             train_loss = agents[0].train(exp).loss
             loss += train_loss.numpy()
 
-            if it % 200 == 0:
-                print(f"iter {it}: avg_loss: {np.round(loss / 100, 5)}")
-                tracker.track_state_distribution()
-                tracker.get_analysis()
+            if (it+1) % 1 == 0:
+                print("##################################################")
+                print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
+                print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
+                tracker.track_all_states()
+                tracker.clear_all()
                 loss = 0.
-                print(f"evaluating")
-                failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
-                if failed_case == 0:
+                print("###################")
+                print(f"EVALUATING")
+                pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
+                # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
+                if pass_all:
                     print(f"PASS ALL")
                     done = True
                     break

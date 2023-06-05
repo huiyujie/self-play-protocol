@@ -10,7 +10,7 @@ from tf_agents.trajectories import trajectory
 import numpy as np
 
 from utils import log, hash_observation
-
+from SM import State
 
 def collect_data(envs, tf_envs, agent, observer, steps, players):
     this_func = "collect_data"
@@ -38,9 +38,20 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
             action_dict = defaultdict()
             for i in range(players):
                 action_step = policies[0].action(time_steps[i])
+                if i in envs[0].crash_nodes:
+                    # assume crash nodes' action is Lost(4)
+                    actions.append(int(State.Lost.value))
+                    # dummy information
+                    action_steps.append(action_step)
+                    continue
                 # action_step = action_step.replace(action=np.array(2, dtype=np.int32))
                 obs_list = hash_observation(time_steps[i].observation.tolist())
-
+                # Optinal: if the input is all local commits, then force to Commit
+                # if np.equal(time_steps[i].observation, [6, 6, 6]).all():
+                #     actions.append(int(State.Commit.value))
+                #     new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
+                #     action_steps.append(new_action_step)
+                #     continue
                 # have seen same observation with other agents, so they should make same decisions
                 if obs_list in sa:
                     actions.append(sa[obs_list])
@@ -59,9 +70,6 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                 next_time_steps[i] = envs[i].step(action_steps[i])
                 traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
                 trajs[i][time_steps[i].step_type] = traj
-                # if np.array_equal(time_steps[i].observation, [1, 1, 1]):
-                #     print(traj)
-            log(this_func, f"{next_time_steps}")
             time_steps = next_time_steps[:]
 
         if time_steps[0].step_type == ts.StepType.LAST:
@@ -73,9 +81,16 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
         for i in range(players):
             log(this_func, f"#{i} final decision: {envs[i].state_machine.final_decision}")
         for i in range(players):
-            # if i in envs[0].crash_nodes: continue
+            # For those nodes that make decision at 1st round but crash at 2nd round
+            # Should also consider them
+            if i in envs[0].crash_nodes:
+                if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
+                    for traj in trajs[i]:
+                        log(this_func, f"Store {traj} into buffer 0")
+                        observer[0](traj)
+                continue
             for traj in trajs[i]:
-                log(this_func, f"Store {traj} into buffer {i}")
+                log(this_func, f"Store {traj} into buffer 0")
                 observer[0](traj)
         num_steps += 1
 
@@ -99,6 +114,9 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
             for i in range(players):
                 action_step = policies[0].action(time_steps[i])
                 action_steps[i] = action_step
+                if i in envs[0].crash_nodes:
+                    actions.append(int(State.Lost.value))
+                    continue
                 actions.append(int(action_step.action))
             log(this_func, f"action selected: {actions}")
             step_envs(envs, actions, players)
@@ -110,7 +128,7 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
             # Keep tracking the ts
             for i in range(players):
                 traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
-                time_steps_trace[i].append(f"{time_steps[i].observation} ---> {int(action_steps[i].action)}, reward: {next_time_steps[i].reward}")
+                time_steps_trace[i].append(f"{time_steps[i].observation} ---> {actions[i]}, reward: {next_time_steps[i].reward}")
 
             if any(ts.reward < 0 for ts in next_time_steps):
                 if logging:
@@ -132,3 +150,7 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
 
     print(f"Failed case in total: {failed_case}")
     return failed_case
+
+def states_exist(states, obs):
+    condition = [np.all(obs == value) for value in states]
+    return np.logical_or.reduce(condition)

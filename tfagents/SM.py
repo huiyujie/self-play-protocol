@@ -10,6 +10,17 @@ class State(Enum):
     DoNothingAbort = 3
     LocalAbort = 5
     LocalCommit = 6
+    Dummy = 7
+
+meanings = {
+    0: "Commit",
+    1: "Abort",
+    2: "Do nothing",
+    3: "Do nothing (Should not happen)",
+    4: "Lost",
+    5: "Local abort",
+    6: "Local commit"
+}
 
 class StateMachine():
     def __init__(self):

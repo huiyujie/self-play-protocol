@@ -76,7 +76,7 @@ def insert_failure(envs, input_states, nocrash = False):
         envs[i].crash()
     for idx, env in enumerate(envs):
         if idx in new_crashed_nodes or idx in crash_nodes:
-            env.states = [State.Lost.value] * players
+            env.states = [State.Dummy.value] * players
             continue
         next_states = input_states[:]
         for i in range(players):
