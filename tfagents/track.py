@@ -60,7 +60,8 @@ class Tracker:
         self.all_next_states = defaultdict()
         self.evaluator = evaluator(players)
 
-        self.localcommits_lost_dict = dict()
+        self.localcommits_lost_typ1_dict = dict()
+        self.localcommits_lost_typ2_dict = dict()
         self.all_localcommits_dict = dict()
         self.donothing_lost_type1_dict = dict()
         self.donothing_lost_type2_dict = dict()
@@ -125,9 +126,10 @@ class Tracker:
         self.count = 0
 
     def get_action_reward_count(self, exp):
-        print(exp)
-        self.update_dicts(exp, self.evaluator.localcommits_lost_allcomb,
-                          self.localcommits_lost_dict, 1)
+        self.update_dicts(exp, self.evaluator.localcommits_lost_typ1,
+                          self.localcommits_lost_typ1_dict, 1)
+        self.update_dicts(exp, self.evaluator.localcommits_lost_typ2,
+                          self.localcommits_lost_typ2_dict, 1)
         self.update_dicts(exp, self.evaluator.all_localcommits_allcomb,
                           self.all_localcommits_dict, 1)
         self.update_dicts(exp, self.evaluator.any_localabort_type1_allcomb,
@@ -169,13 +171,18 @@ class Tracker:
                 action_cnt += track_dict[action][reward]
             print(f"action: {action} ({meanings[action]}) (cnt: {action_cnt}) sum: {sum:.4f}, mean: {sum / action_cnt:.4f}")
     def track_all_states(self):
-        print("-----------------------")
-        print("|Localcommits and Lost|")
-        print("-----------------------")
-        print(self.localcommits_lost_dict)
-        self.compute_expectation(self.localcommits_lost_dict)
-        self.track_one_state([6, 6, 4])
+        print("------------------------------")
+        print("|Localcommits and Lost (typ1)|")
+        print("------------------------------")
+        print(self.localcommits_lost_typ1_dict)
+        self.compute_expectation(self.localcommits_lost_typ1_dict)
         self.track_one_state([6, 4, 4])
+        print("------------------------------")
+        print("|Localcommits and Lost (typ2)|")
+        print("------------------------------")
+        print(self.localcommits_lost_typ2_dict)
+        self.compute_expectation(self.localcommits_lost_typ2_dict)
+        self.track_one_state([6, 6, 4])
         print("------------------")
         print("|All Localcommits|")
         print("------------------")
@@ -210,7 +217,8 @@ class Tracker:
 
     def clear_all(self):
         self.all_localcommits_dict.clear()
-        self.localcommits_lost_dict.clear()
+        self.localcommits_lost_typ1_dict.clear()
+        self.localcommits_lost_typ2_dict.clear()
         self.anylocalabort_type1_dict.clear()
         self.donothing_lost_type1_dict.clear()
         self.donothing_lost_type2_dict.clear()

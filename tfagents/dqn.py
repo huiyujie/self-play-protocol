@@ -82,7 +82,7 @@ def init_agent(py_env, tf_env):
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=0.2,
+        epsilon_greedy=0.4,
         train_step_counter=train_step_counter)
 
     agent.initialize()
@@ -129,7 +129,7 @@ def train(num_episodes, iteration, collect_iter, players):
             train_loss = agents[0].train(exp).loss
             loss += train_loss.numpy()
 
-            if (it+1) % 1 == 0:
+            if (it+1) % 50 == 0:
                 print("##################################################")
                 print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
                 print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
@@ -163,7 +163,7 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    agent = train(num_episodes=2000, iteration=4000, collect_iter=15, players=opt.players)
+    agent = train(num_episodes=400, iteration=400, collect_iter=20, players=opt.players)
 
     if opt.save_dir:
         print(f"SAVE policy to {opt.save_dir}")

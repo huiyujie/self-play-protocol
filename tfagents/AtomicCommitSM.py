@@ -70,7 +70,20 @@ def insert_failure(envs, input_states, nocrash = False):
             number_of_crashed_node = random.randint(1, len(alive_nodes) - 1)  # [start, stop] for randint
     if nocrash:
         number_of_crashed_node = 0
-    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, replace=False)
+    # construct pick probability for each node, and the node has made action will have higher probability to be picked
+    prob = [0] * len(alive_nodes)
+    idx = 0
+    for n in alive_nodes:
+        if envs[n].has_decision():
+            prob[idx] = 0.7
+        else:
+            prob[idx] = 0.3
+        idx += 1
+    prob_sum = sum(prob)
+    for i in range(len(prob)):
+        prob[i] /= prob_sum
+
+    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, p=prob, replace=False)
     log(this_func, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()

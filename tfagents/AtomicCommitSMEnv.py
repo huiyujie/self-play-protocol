@@ -73,6 +73,9 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
     def crash(self):
         self.is_crash = True
 
+    def has_decision(self):
+        return self.state_machine.final_decision is not None
+
     def transit(self, action):
         self.state_machine.transit(action)
 
