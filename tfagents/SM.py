@@ -1,13 +1,13 @@
 from enum import Enum
 
 class State(Enum):
-    Lost = 4
+    Lost_R2 = 4
     # LocalAbort = 0
     # LocalCommit = 1
     Commit = 0
     Abort = 1
     DoNothingCommit = 2
-    DoNothingAbort = 3
+    Lost_R1 = 3
     LocalAbort = 5
     LocalCommit = 6
     Dummy = 7
@@ -16,8 +16,8 @@ meanings = {
     0: "Commit",
     1: "Abort",
     2: "Do nothing",
-    3: "Do nothing (Should not happen)",
-    4: "Lost",
+    3: "Lost(R1)",
+    4: "Lost(R2)",
     5: "Local abort",
     6: "Local commit"
 }

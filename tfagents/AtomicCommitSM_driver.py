@@ -40,16 +40,41 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                 action_step = policies[0].action(time_steps[i])
                 if i in envs[0].crash_nodes:
                     # assume crash nodes' action is Lost(4)
-                    actions.append(int(State.Lost.value))
+                    actions.append(int(State.Dummy.value))
                     # dummy information
-                    action_steps.append(action_step)
+                    new_action_step = action_step.replace(action=np.array(7, dtype=np.int32))
+                    action_steps.append(new_action_step)
                     continue
-                # action_step = action_step.replace(action=np.array(2, dtype=np.int32))
-                obs_list = hash_observation(time_steps[i].observation.tolist())
+
+                # All states will do abort
+                # actions.append(int(State.Abort.value))
+                # new_action_step = action_step.replace(action=np.array(1, dtype=np.int32))
+                # action_steps.append(new_action_step)
+                # continue
+
+                # if envs[i].current_round == 1:
+                #     # assume the first round is always Do nothing(2)
+                #     actions.append(int(State.DoNothingCommit.value))
+                #     new_action_step = action_step.replace(action=np.array(2, dtype=np.int32))
+                #     action_steps.append(new_action_step)
+                #     continue
+
                 # Optinal: if the input is all local commits, then force to Commit
-                # if np.equal(time_steps[i].observation, [6, 6, 6]).all():
-                #     actions.append(int(State.Commit.value))
-                #     new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
+                if np.equal(time_steps[i].observation, [6] * players).all():
+                    actions.append(int(State.Commit.value))
+                    new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
+                    action_steps.append(new_action_step)
+                    continue
+
+                obs_list = hash_observation(time_steps[i].observation.tolist())
+                # if np.equal(time_steps[i].observation, [2, 2, 4]).all():
+                #     actions.append(int(State.DoNothingCommit.value))
+                #     new_action_step = action_step.replace(action=np.array(2, dtype=np.int32))
+                #     action_steps.append(new_action_step)
+                #     continue
+                # if np.equal(time_steps[i].observation, [2, 4, 2]).all():
+                #     actions.append(int(State.DoNothingCommit.value))
+                #     new_action_step = action_step.replace(action=np.array(2, dtype=np.int32))
                 #     action_steps.append(new_action_step)
                 #     continue
                 # have seen same observation with other agents, so they should make same decisions
@@ -84,21 +109,25 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
             # For those nodes that make decision at 1st round but crash at 2nd round
             # Should also consider them
             if i in envs[0].crash_nodes:
-                if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
-                    for traj in trajs[i]:
-                        log(this_func, f"Store {traj} into buffer 0")
-                        observer[0](traj)
+                # if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
+                #     for traj in trajs[i]:
+                #         log(this_func, f"Store {traj} into buffer 0")
+                #         observer[0](traj)
                 continue
             for traj in trajs[i]:
                 log(this_func, f"Store {traj} into buffer 0")
                 observer[0](traj)
+            # if np.all(trajs[i][1].observation == [2, 2, 4]):
+            #     for traj in trajs[i]:
+            #         log(this_func, f"Store {traj} into buffer 0")
+            #         observer[0](traj)
         num_steps += 1
 
 def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
     this_func = "EVAL"
     failed_case = 0
     # policy = agent.policy
-
+    # policies[0] = py_tf_eager_policy.PyTFEagerPolicy(policies[0], use_tf_function=True)
     for ep in range(episodes):
         reset_envs(envs, players)
         time_steps_trace = [[] for i in range(players)]
@@ -108,16 +137,22 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
             time_steps[i] = tf_envs[i].reset()
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
-            action_steps = [None] * players
+            action_steps = []
             actions = []
             # Get action of each agent/env
             for i in range(players):
                 action_step = policies[0].action(time_steps[i])
-                action_steps[i] = action_step
                 if i in envs[0].crash_nodes:
-                    actions.append(int(State.Lost.value))
+                    actions.append(int(State.Dummy.value))
+                    action_steps.append(action_step)
+                    continue
+                if np.equal(time_steps[i].observation, [6] * players).all():
+                    actions.append(int(State.Commit.value))
+                    # new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
+                    action_steps.append(action_step)
                     continue
                 actions.append(int(action_step.action))
+                action_steps.append(action_step)
             log(this_func, f"action selected: {actions}")
             step_envs(envs, actions, players)
 

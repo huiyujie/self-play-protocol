@@ -18,9 +18,9 @@ from utils import construct_bits_string, pad_input_state, map_idx_to_action, log
 from reward import Stat, validate, Act
 
 # Reward
-Bad = -1.
-Good = 0.5
-Neutral = -0.2
+Bad = -200
+Good = 10
+Neutral = -10
 
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):

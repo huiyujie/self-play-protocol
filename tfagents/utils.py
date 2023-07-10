@@ -112,8 +112,14 @@ def generate_arrays(length):
 Hash observations in order to make sure that different agents 
 make same action when see same observations during training
 '''
-def hash_observation(state):
+def hash_observation_for_embedding(state):
     return str(sorted(Counter(state).items()))
+
+'''
+Hash by input
+'''
+def hash_observation(state):
+    return str(state)
 
 if __name__ == "__main__":
     pass

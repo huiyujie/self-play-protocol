@@ -29,7 +29,7 @@ def reset_envs(envs, players):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    insert_failure(envs, initial_states, nocrash=False)
+    insert_failure(envs, initial_states, 1, nocrash=False)
 
 
 
@@ -45,7 +45,7 @@ def step_envs(envs, actions, players):
         envs[i].transit(actions[i])
 
     if current_round == 1:
-        insert_failure(envs, input_states, nocrash=False)
+        insert_failure(envs, input_states, 2, nocrash=False)
 
     elif current_round == 2:
         for env in envs:
@@ -54,7 +54,7 @@ def step_envs(envs, actions, players):
 
 
 
-def insert_failure(envs, input_states, nocrash = False):
+def insert_failure(envs, input_states, round, nocrash = False):
     this_func = "insert failure"
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
@@ -75,9 +75,9 @@ def insert_failure(envs, input_states, nocrash = False):
     idx = 0
     for n in alive_nodes:
         if envs[n].has_decision():
-            prob[idx] = 0.7
+            prob[idx] = 0.5
         else:
-            prob[idx] = 0.3
+            prob[idx] = 0.5
         idx += 1
     prob_sum = sum(prob)
     for i in range(len(prob)):
@@ -94,10 +94,13 @@ def insert_failure(envs, input_states, nocrash = False):
         next_states = input_states[:]
         for i in range(players):
             if i in crash_nodes:
-                next_states[i] = State.Lost.value
+                next_states[i] = State.Lost_R2.value
             elif i in new_crashed_nodes:
                 if random.random() < 0.5:
-                    next_states[i] = State.Lost.value
+                    if round == 1:
+                        next_states[i] = State.Lost_R1.value
+                    else:
+                        next_states[i] = State.Lost_R2.value
         env.states = next_states[:]
 
     crash_nodes.update(set(new_crashed_nodes))

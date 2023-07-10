@@ -22,7 +22,7 @@ def init_reverb_replay_buffer(agent, table_name):
 
     table = reverb.Table(
         table_name,
-        max_size=30000,
+        max_size=5000,
         sampler=reverb.selectors.Uniform(),
         remover=reverb.selectors.Fifo(),
         rate_limiter=reverb.rate_limiters.MinSize(1),

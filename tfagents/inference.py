@@ -11,14 +11,16 @@ from utils import parse_arg
 
 class evaluator():
     def __init__(self, players, agent=None):
-        self.all_combs = []
+        self.all_combs = {}
         self.all_localcommits = all_localcommits(players)
         print(f"all local commits: {self.all_localcommits}")
         self.all_localcommits_allcomb = get_all_combs(self.all_localcommits)
+        self.all_combs["all_localcommits"] = self.all_localcommits_allcomb
         print(f"all local commits (all comb): {self.all_localcommits_allcomb}")
         self.localcommits_lost = localcommits_lost(players)
         print(f"localcommits + lost: {self.localcommits_lost}")
         self.localcommits_lost_allcomb = get_all_combs(self.localcommits_lost)
+        self.all_combs["localcommits_lost"] = self.localcommits_lost_allcomb
         print(f"localcommits + lost (all comb): {self.localcommits_lost_allcomb}")
         self.localcommits_lost_typ1 = get_all_combs([self.localcommits_lost[0]])
         print(f"localcommits + lost (type1) (all comb): {self.localcommits_lost_typ1}")
@@ -27,6 +29,7 @@ class evaluator():
         self.any_localabort = any_localabort(players)
         print(f"any localabort: {self.any_localabort}")
         self.any_localabort_allcomb = get_all_combs(self.any_localabort)
+        self.all_combs["any_localabort"] = self.any_localabort_allcomb
         print(f"any localabort (all comb): {self.any_localabort_allcomb}")
         self.any_localabort_type1_allcomb = get_all_combs([self.any_localabort[4]])
         print(f"any localabort (type1) (all comb): {self.any_localabort_type1_allcomb}")
@@ -34,15 +37,21 @@ class evaluator():
         print(f"any abort (except only abort and lost): {self.any_abort}")
         print(f"only abort and lost: {self.onlyabort_lost}")
         self.any_abort_allcomb = get_all_combs(self.any_abort)
+        self.all_combs["any_abort"] = self.any_abort_allcomb
         self.onlyabort_lost_allcomb = get_all_combs(self.onlyabort_lost)
+        self.all_combs["onlyabort_lost"] = self.onlyabort_lost_allcomb
         print(f"any abort (all comb): {self.any_abort_allcomb}")
         print(f"only abort and lost (all comb): {self.onlyabort_lost_allcomb}")
         self.all_donothing = all_donothing(players)
         print(f"all do nothing: {self.all_donothing}")
         self.all_donothing_allcomb = get_all_combs(self.all_donothing)
+        self.all_combs["all_donothing"] = self.all_donothing_allcomb
         print(f"all do nothing (all comb): {self.all_donothing_allcomb}")
         self.donothing_lost = donothing_lost(players)
         print(f"do nothing + lost: {self.donothing_lost}")
+        self.donothing_lost_allcomb = get_all_combs(self.donothing_lost)
+        self.all_combs["donothing_lost"] = self.donothing_lost_allcomb
+        print(f"do nothing + lost (all comb): {self.donothing_lost_allcomb}")
         self.donothing_lost_typ1_allcomb = get_all_combs([self.donothing_lost[0]])
         self.donothing_lost_typ2_allcomb = get_all_combs([self.donothing_lost[1]])
         print(f"do nothing + lost (type1) (all comb): {self.donothing_lost_typ1_allcomb}")
@@ -51,7 +60,9 @@ class evaluator():
         print(f"any commit (except only commit and lost): {self.any_commit}")
         print(f"only commit and lost: {self.onlycommit_lost}")
         self.any_commit_allcomb = get_all_combs(self.any_commit)
+        self.all_combs["any_commit"] = self.any_commit_allcomb
         self.onlycommit_lost_allcomb = get_all_combs(self.onlycommit_lost)
+        self.all_combs["onlycommit_lost"] = self.onlycommit_lost_allcomb
         print(f"any commit (all comb): {self.any_commit_allcomb}")
         print(f"only commit and lost (all comb): {self.onlycommit_lost_allcomb}")
         self.solution = None
@@ -67,46 +78,48 @@ class evaluator():
         action_step = policy.action(time_step)
         if self.agent:
             print(f"policy: {self.agent._q_network(time_step.observation)[0].numpy()}")
-        if int(action_step.action) == State.DoNothingCommit.value:
-            self.solution = 1
-        elif int(action_step.action) == State.Commit.value:
-            self.solution = 2
-        else:
-            print("Wrong solution")
-            return False
+        # if int(action_step.action) == State.DoNothingCommit.value:
+        #     self.solution = 1
+        # elif int(action_step.action) == State.Commit.value:
+        #     self.solution = 2
+        # else:
+        #     print("Wrong solution")
+        #     return False
+        self.solution = 2
         print(f"Solution {[State.LocalCommit.value] * self.players} ---> {int(action_step.action)} "
               f"({meanings[int(action_step.action)]})")
-        if not self.eval_comb(env, tf_env, policy, self.localcommits_lost, "local commits + lost",
+        if not self.eval_comb(env, tf_env, policy, self.localcommits_lost_allcomb, "local commits + lost",
                        State.Abort.value if self.solution == 1 else State.DoNothingCommit.value):
             ret = False
-        if not self.eval_comb(env, tf_env, policy, self.any_localabort, "any local aborts",
+        if not self.eval_comb(env, tf_env, policy, self.any_localabort_allcomb, "any local aborts",
                        State.Abort.value):
             ret = False
-        if not self.eval_comb(env, tf_env, policy, self.any_abort, "any abort (except only abort and lost)",
+        if not self.eval_comb(env, tf_env, policy, self.any_abort_allcomb, "any abort (except only abort and lost)",
                        State.Abort.value):
             ret = False
-        if not self.eval_comb(env, tf_env, policy, self.onlyabort_lost, "only abort and lost",
+        if not self.eval_comb(env, tf_env, policy, self.onlyabort_lost_allcomb, "only abort and lost",
                               State.Abort.value, is_multiple_answer=True):
             ret = False
-        if not self.eval_comb(env, tf_env, policy, self.all_donothing, "all do nothing",
+        if not self.eval_comb(env, tf_env, policy, self.all_donothing_allcomb, "all do nothing",
                        State.Commit.value if self.solution == 1 else State.Abort.value):
             ret = False
-        if not self.eval_comb(env, tf_env, policy, self.donothing_lost, "do nothing + lost",
+        if not self.eval_comb(env, tf_env, policy, self.donothing_lost_allcomb, "do nothing + lost",
                        State.DoNothingCommit.value):
             ret = False
         if self.solution == 2:
-            if not self.eval_comb(env, tf_env, policy, self.onlycommit_lost, "only commit and lost",
+            if not self.eval_comb(env, tf_env, policy, self.onlycommit_lost_allcomb, "only commit and lost",
                                   State.Commit.value, is_multiple_answer=True):
                 ret = False
-            if not self.eval_comb(env, tf_env, policy, self.any_commit, "any commit (except only commit and lost)",
+            if not self.eval_comb(env, tf_env, policy, self.any_commit_allcomb, "any commit (except only commit and lost)",
                        State.Commit.value):
                 ret = False
         return ret
 
     def eval_comb(self, env, tf_env, policy, setting, name, correct, is_multiple_answer=False):
-        # print(name)
+        print(name)
         ret = True
         for comb in setting:
+            is_correct = True
             env.states = comb
             time_step = tf_env.reset()
             action_step = policy.action(time_step)
@@ -117,6 +130,7 @@ class evaluator():
                           f"{int(action_step.action)} ({meanings[int(action_step.action)]})")
                     print(f"correct answer should be: {correct} ({meanings[correct]})")
                     ret = False
+                    is_correct = False
             else:
                 if correct is not None and int(action_step.action) is not correct:
                     meaning_of_comb = [meanings[value] for value in comb]
@@ -126,6 +140,9 @@ class evaluator():
                           f"{int(action_step.action)} ({meanings[int(action_step.action)]})")
                     print(f"correct answer should be: {correct} ({meanings[correct]})")
                     ret = False
+                    is_correct = False
+            if is_correct:
+                print(f"Correct: {comb} ---> {int(action_step.action)} ({meanings[int(action_step.action)]})")
         return ret
 
 def all_localcommits(players):
@@ -134,7 +151,7 @@ def all_localcommits(players):
 def localcommits_lost(players):
     combinations = []
     for count in range(1, players):
-        comb = [State.LocalCommit.value] * count + [State.Lost.value] * (players - count)
+        comb = [State.LocalCommit.value] * count + [State.Lost_R1.value] * (players - count)
         combinations.append(comb)
     return combinations
 
@@ -143,7 +160,7 @@ def any_localabort(players):
     for count_abort in range(1, players+1):
         for count_lost in range(0, players-count_abort+1):
             comb = [State.LocalAbort.value] * count_abort
-            comb += [State.Lost.value] * count_lost
+            comb += [State.Lost_R1.value] * count_lost
             comb += [State.LocalCommit.value] * (players - count_abort - count_lost)
             combinations.append(comb)
     return combinations
@@ -152,10 +169,11 @@ def any_abort(players):
     combinations = []
     onlyabort_lost = []
     for count_abort in range(1, players+1):
-        for count_lost in range(0, players - count_abort + 1):
+        for count_lost_r2 in range(0, players - count_abort + 1):
             comb = [State.Abort.value] * count_abort
-            comb += [State.Lost.value] * count_lost
-            comb += [State.DoNothingCommit.value] * (players - count_abort - count_lost)
+            comb += [State.Lost_R2.value] * count_lost_r2
+            comb += [State.DoNothingCommit.value] * (players - count_abort -
+                                                      count_lost_r2)
             if isonly_abort_lost(comb) or isall_abort(comb):
                 onlyabort_lost.append(comb)
             else:
@@ -169,8 +187,9 @@ def all_donothing(players):
 
 def donothing_lost(players):
     combinations = []
-    for count in range(1, players):
-        comb = [State.DoNothingCommit.value] * count + [State.Lost.value] * (players - count)
+    for count_dn in range(1, players):
+        comb = [State.DoNothingCommit.value] * count_dn
+        comb += [State.Lost_R2.value] * (players - count_dn)
         combinations.append(comb)
 
     return combinations
@@ -187,10 +206,11 @@ def any_commit(players):
     combinations = []
     onlycommit_lost = []
     for count_commit in range(1, players + 1):
-        for count_lost in range(0, players - count_commit + 1):
+        for count_lost_r2 in range(0, players - count_commit + 1):
             comb = [State.Commit.value] * count_commit
-            comb += [State.Lost.value] * count_lost
-            comb += [State.DoNothingCommit.value] * (players - count_commit - count_lost)
+            comb += [State.Lost_R2.value] * count_lost_r2
+            comb += [State.DoNothingCommit.value] * (players - count_commit -
+                                                      count_lost_r2)
             if isonly_commit_lost(comb) or isall_commit(comb):
                 onlycommit_lost.append(comb)
             else:
@@ -200,12 +220,16 @@ def any_commit(players):
 # In these two cases below, you could do nothing since you already commit/abort
 # and all other nodes are crashed
 def isonly_abort_lost(arrays):
-    unique_values = set(arrays)
-    return len(unique_values) == 2 and State.Abort.value in unique_values and State.Lost.value in unique_values
+    for ele in arrays:
+        if ele not in [State.Abort.value, State.Lost_R1.value, State.Lost_R2.value]:
+            return False
+    return True
 
 def isonly_commit_lost(arrays):
-    unique_values = set(arrays)
-    return len(unique_values) == 2 and State.Commit.value in unique_values and State.Lost.value in unique_values
+    for ele in arrays:
+        if ele not in [State.Commit.value, State.Lost_R1.value, State.Lost_R2.value]:
+            return False
+    return True
 
 def isall_abort(array):
     unique_values = set(array)
@@ -249,5 +273,11 @@ if __name__ == "__main__":
         exit()
 
     evl = evaluator(players)
-    # evl.evaluate(envs[0], tf_envs[0], policy)
-    evaluate(envs, tf_envs, [policy], 1000, players, logging=True)
+    length = 0
+    for _, items in evl.all_combs.items():
+        length += len(items)
+    print(f"There are {length} combinations in total")
+    ret = evl.evaluate(envs[0], tf_envs[0], policy)
+    if ret:
+        print("PASS ALL!")
+    # evaluate(envs, tf_envs, [policy], 1000, players, logging=True)

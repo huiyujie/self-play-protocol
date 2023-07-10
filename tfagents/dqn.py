@@ -6,7 +6,6 @@ import tensorflow as tf
 import numpy as np
 
 from tf_agents.environments import tf_py_environment
-from tf_agents.agents.dqn import dqn_agent
 from tf_agents.specs import tensor_spec
 from tf_agents.utils import common
 from tf_agents.networks import sequential
@@ -19,12 +18,15 @@ from AtomicCommitSMEnv import AtomicCommitSMEnv
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
 from inference import evaluator
+from custom_dqn_agent import DqnAgent
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
-
+# num_paralle_calls should be smaller than batch_size
+batch_size = 64
+num_parallel_calls = 8
 def init_q_net(env):
-    fc_layer_params = (64, 32, )
+    fc_layer_params = (128, 64, 16, )
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
 
@@ -38,7 +40,7 @@ def init_q_net(env):
                 scale=2.0, mode='fan_in', distribution='truncated_normal'))
 
     emb = tf.keras.layers.Embedding(8, 20, input_length=env.obs_shape)
-    mean_emb = tf.keras.layers.Lambda(lambda x: tf.keras.backend.mean(x, axis=1))
+    mean_emb = tf.keras.layers.Lambda(lambda x: tf.keras.backend.max(x, axis=1))
     # QNetwork consists of a sequence of Dense layers followed by a dense layer
     # with `num_actions` units to generate one q_value per available action as
     # its output.
@@ -49,7 +51,7 @@ def init_q_net(env):
         kernel_initializer=tf.keras.initializers.RandomUniform(
             minval=-0.03, maxval=0.03),
         bias_initializer=tf.keras.initializers.Constant(-0.2))
-    q_net = sequential.Sequential([emb] + [mean_emb] + dense_layers + [q_values_layer])
+    q_net = sequential.Sequential(dense_layers + [q_values_layer])
     return q_net
 
 def init_agent(py_env, tf_env):
@@ -75,14 +77,15 @@ def init_agent(py_env, tf_env):
         power=1
     )
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=0.01)
-    agent = dqn_agent.DqnAgent(
+    optimizer = tf.keras.optimizers.Adam(learning_rate=lr)
+    agent = DqnAgent(
         tf_env.time_step_spec(),
         tf_env.action_spec(),
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=0.4,
+        epsilon_greedy=1,
+        td_errors_loss_fn=common.element_wise_squared_loss,
         train_step_counter=train_step_counter)
 
     agent.initialize()
@@ -117,8 +120,8 @@ def train(num_episodes, iteration, collect_iter, players):
         random.seed(time.perf_counter())
         collect_data(envs, tf_envs, agents, observers, num_episodes, players)
         for i in range(players):
-            datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=16,
-                                            sample_batch_size=64,
+            datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=num_parallel_calls,
+                                            sample_batch_size=batch_size,
                                             num_steps=2))
 
         loss = 0.
@@ -129,7 +132,7 @@ def train(num_episodes, iteration, collect_iter, players):
             train_loss = agents[0].train(exp).loss
             loss += train_loss.numpy()
 
-            if (it+1) % 50 == 0:
+            if (it+1) % int(iteration / 10) == 0:
                 print("##################################################")
                 print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
                 print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
@@ -147,10 +150,9 @@ def train(num_episodes, iteration, collect_iter, players):
 
         if done:
             break
-        buffers[0].clear()
 
     print("EVAL")
-    evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players, True)
+    # evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players, True)
 
     return agents[0]
 
@@ -163,7 +165,7 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    agent = train(num_episodes=400, iteration=400, collect_iter=20, players=opt.players)
+    agent = train(num_episodes=1000, iteration=30000, collect_iter=3, players=opt.players)
 
     if opt.save_dir:
         print(f"SAVE policy to {opt.save_dir}")
