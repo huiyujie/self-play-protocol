@@ -14,6 +14,9 @@ class SMVerifier():
     # Number of nodes participating in the protocol
     num_nodes = 0
 
+    # Lost type, set to z3 type if it's possible for a message to be lost
+    lost_state = None
+
     solver = z3.Solver()
 
     def __init__(self, states, num_nodes, threads=1): 
@@ -86,18 +89,19 @@ class SMVerifier():
             the states of the nodes after the transitions
         """
 
-        out_states = [z3.Const(f"p{n}s{i}", self.state_type) for i in range(self.num_nodes)]
-        for t in self.transitions:
-            self.solver.add(
-                z3.Implies(
-                    z3.And([u == v for (u, v) in zip(t[0], in_states)]),
-                    z3.And([u == t[1] for u in out_states])
+        out_states = [[z3.Const(f"p{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(n)]
+        for (in_state, out_state) in zip(in_states, out_states):
+            for t in self.transitions:
+                self.solver.add(
+                    z3.Implies(
+                        z3.And([u == v for (u, v) in zip(t[0], in_state)]),
+                        z3.And([z3.Or(u == t[1], u == self.lost_state) for u in out_state])
+                    )
                 )
-            )
 
         return out_states
 
-    def assert_protocol(self, properties, phases):
+    def assert_protocol(self, properties, phases, lost_state):
         """
         Pass in the conditions for the protocol to be correct.
 
@@ -113,12 +117,24 @@ class SMVerifier():
         returns:
             A z3 condition that needs to be true for the protocol to be correct
         """
-
-        start = [z3.Const(f"s{i}", self.state_type) for i in range(self.num_nodes)]
+        self.lost_state = lost_state
+        start = [[z3.Const(f"p0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         curr_states = start
         for pn in range(phases):
-            curr_states = self.phase(curr_states, pn)
-        self.solver.add(z3.Not(properties(start, curr_states)))
+            curr_states = self.phase(curr_states, pn+1)
+
+        # The final output state of each node based on the states in the final phase
+        end_states = [z3.Const(f"p{phases}n{i}", self.state_type) for i in range(self.num_nodes)]
+        for (curr_state, end_state) in zip(curr_states, end_states):
+            for t in self.transitions:
+                self.solver.add(
+                    z3.Implies(
+                        z3.And([u == v for (u, v) in zip(t[0], curr_state)]),
+                        z3.And([end_state == t[1]])
+                    )
+                )
+
+        self.solver.add(z3.Not(properties(start, end_states)))
 
 
     def verify(self):

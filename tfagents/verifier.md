@@ -22,4 +22,3 @@ Documentation: https://ericpony.github.io/z3py-tutorial/guide-examples.htm
 
 - Read in transitions from a file. Evaluating a NN over many inputs could take quite a long time, so we might want to save it to disk first. Then we can verify later.
 - Multithreading. there should be a rather straightforward way to implement efficient multithreading
-- Constraints for messaging. The message passing that happens to distribute state information across the nodes is not currently included. In previous implementations it was included, I just need to implement it in the new generalized form.
