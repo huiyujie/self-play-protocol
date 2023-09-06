@@ -1,25 +1,26 @@
 from enum import Enum
 
 class State(Enum):
-    Lost_R2 = 4
     # LocalAbort = 0
     # LocalCommit = 1
-    Commit = 0
-    Abort = 1
-    DoNothingCommit = 2
-    Lost_R1 = 3
-    LocalAbort = 5
-    LocalCommit = 6
-    Dummy = 7
+    Commit = 1
+    Abort = 2
+    DoNothingCommit = 3
+    Lost_R1 = 4
+    Lost_R2 = 5
+    LocalAbort = 6
+    LocalCommit = 7
+    Dummy = 0
 
 meanings = {
-    0: "Commit",
-    1: "Abort",
-    2: "Do nothing",
-    3: "Lost(R1)",
-    4: "Lost(R2)",
-    5: "Local abort",
-    6: "Local commit"
+    0: "Dummy",
+    1: "Commit",
+    2: "Abort",
+    3: "DoNothing",
+    4: "Lost(R1)",
+    5: "Lost(R2)",
+    6: "Local abort",
+    7: "Local commit",
 }
 
 class StateMachine():

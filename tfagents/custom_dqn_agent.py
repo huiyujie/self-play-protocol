@@ -42,7 +42,7 @@ from tf_agents.policies import epsilon_greedy_policy
 from tf_agents.policies import greedy_policy
 from tf_agents.policies import q_policy
 from tf_agents.specs import tensor_spec
-from tf_agents.trajectories import time_step as ts
+from tf_agents.trajectories import time_step as ts, trajectory
 from tf_agents.typing import types
 from tf_agents.utils import common
 from tf_agents.utils import eager_utils
@@ -387,6 +387,30 @@ class DqnAgent(tf_agent.TFAgent):
             tau_non_trainable=1.0)
 
       return common.Periodically(update, period, 'periodic_update_targets')
+
+
+  def my_train(self, experience, rewards):
+    with tf.GradientTape() as tape:
+        time_steps = ts.TimeStep(
+            experience.step_type,
+            reward=experience.reward,
+            discount=experience.discount,
+            observation=experience.observation
+        )
+        actions = experience.action
+        rewards = tf.convert_to_tensor(rewards, dtype=tf.float32)
+        with tf.name_scope('loss'):
+            q_values = self._compute_q_values(time_steps, actions, training=True)
+            targets = tf.stop_gradient(rewards)
+            errors = (targets - q_values)
+            loss = self._td_errors_loss_fn(targets, q_values)
+            loss = tf.reduce_mean(loss)
+            loss_info = tf_agent.LossInfo(loss, DqnLossInfo(td_loss=loss,
+                                                      td_error=errors))
+    grads = tape.gradient(loss, self._q_network.trainable_variables)
+    self._optimizer.apply_gradients(zip(grads, self._q_network.trainable_variables))
+    self.train_step_counter.assign_add(1)
+    return loss_info
 
   # Use @common.function in graph mode or for speeding up.
   def _train(self, experience, weights):

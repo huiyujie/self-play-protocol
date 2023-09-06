@@ -7,7 +7,9 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
 from AtomicCommitSM_driver import evaluate
 from SM import State, meanings
-from utils import parse_arg
+from utils import parse_arg, action_map
+
+import numpy as np
 
 class evaluator():
     def __init__(self, players, agent=None):
@@ -68,6 +70,7 @@ class evaluator():
         self.solution = None
         self.players = players
         self.agent = agent
+        self.mean_dict = {}
 
     def evaluate(self, env, tf_env, policy):
         ret = True
@@ -86,8 +89,8 @@ class evaluator():
         #     print("Wrong solution")
         #     return False
         self.solution = 2
-        print(f"Solution {[State.LocalCommit.value] * self.players} ---> {int(action_step.action)} "
-              f"({meanings[int(action_step.action)]})")
+        # print(f"Solution {[State.LocalCommit.value] * self.players} ---> {int(action_step.action)+1} "
+        #       f"({meanings[int(action_step.action)+1]})")
         if not self.eval_comb(env, tf_env, policy, self.localcommits_lost_allcomb, "local commits + lost",
                        State.Abort.value if self.solution == 1 else State.DoNothingCommit.value):
             ret = False
@@ -123,26 +126,37 @@ class evaluator():
             env.states = comb
             time_step = tf_env.reset()
             action_step = policy.action(time_step)
+            action_value = action_map(int(action_step.action))
+            if self.agent:
+                policy_output = self.agent._q_network(time_step.observation)[0].numpy()
+                print(f"policy: {policy_output}")
+                policy_max_index = np.argmax(policy_output)
+            if str(comb) in self.mean_dict:
+                print(f"E({str(comb)}): {self.mean_dict[str(comb)][0]}")
+                print(f"C({str(comb)}): {self.mean_dict[str(comb)][1]}")
+                mean_max_index = self.mean_dict[str(comb)][0].index(max(self.mean_dict[str(comb)][0]))
+                if policy_max_index != mean_max_index:
+                    print(f"training result doesn't match with mean value!")
+            else:
+                print(f"Didn't see {str(comb)} before")
             if is_multiple_answer:
-                if int(action_step.action) is not correct and int(action_step.action) is not State.DoNothingCommit.value:
+                if action_value is not correct and action_value is not State.DoNothingCommit.value:
                     meaning_of_comb = get_meanings(comb)
                     print(f"wrong answer of {comb} ({meaning_of_comb}) ---> "
-                          f"{int(action_step.action)} ({meanings[int(action_step.action)]})")
+                          f"{action_value} ({meanings[action_value]})")
                     print(f"correct answer should be: {correct} ({meanings[correct]})")
                     ret = False
                     is_correct = False
             else:
-                if correct is not None and int(action_step.action) is not correct:
+                if correct is not None and action_value is not correct:
                     meaning_of_comb = [meanings[value] for value in comb]
-                    if self.agent:
-                        print(f"policy: {self.agent._q_network(time_step.observation)[0].numpy()}")
                     print(f"wrong answer of {comb} ({meaning_of_comb}) ---> "
-                          f"{int(action_step.action)} ({meanings[int(action_step.action)]})")
+                          f"{action_value} ({meanings[action_value]})")
                     print(f"correct answer should be: {correct} ({meanings[correct]})")
                     ret = False
                     is_correct = False
             if is_correct:
-                print(f"Correct: {comb} ---> {int(action_step.action)} ({meanings[int(action_step.action)]})")
+                print(f"Correct: {comb} ---> {action_value} ({meanings[action_value]})")
         return ret
 
 def all_localcommits(players):

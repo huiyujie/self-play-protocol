@@ -24,7 +24,7 @@ from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
 batch_size = 64
-num_parallel_calls = 8
+num_parallel_calls = 16
 def init_q_net(env):
     fc_layer_params = (128, 64, 16, )
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
@@ -54,7 +54,7 @@ def init_q_net(env):
     q_net = sequential.Sequential(dense_layers + [q_values_layer])
     return q_net
 
-def init_agent(py_env, tf_env):
+def init_agent(py_env, tf_env, iteration, collect_iter):
     this_func = "init_agent"
     # q_net = q_network.QNetwork(input_tensor_spec=tf_env.observation_spec(),
     #                            action_spec=tf_env.action_spec(),
@@ -66,13 +66,13 @@ def init_agent(py_env, tf_env):
         learning_rate=0.01,
         global_step=train_step_counter,
         decay_rate=0.1,
-        decay_steps=5000,
+        decay_steps=iteration,
     )
 
     epsilon = tf.compat.v1.train.polynomial_decay(
         learning_rate=0.5,
         global_step=train_step_counter,
-        decay_steps=10000,
+        decay_steps=iteration * (collect_iter - 1),
         end_learning_rate=0.1,
         power=1
     )
@@ -84,7 +84,7 @@ def init_agent(py_env, tf_env):
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=1,
+        epsilon_greedy=epsilon,
         td_errors_loss_fn=common.element_wise_squared_loss,
         train_step_counter=train_step_counter)
 
@@ -107,11 +107,11 @@ def train(num_episodes, iteration, collect_iter, players):
     buffers = [None] * players
 
     for i in range(players):
-        agents[i] = init_agent(envs[i], tf_envs[i])
+        agents[i] = init_agent(envs[i], tf_envs[i], iteration, collect_iter)
         observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
-    tracker = Tracker(players, agents[0])
     evl = evaluator(players, agents[0])
+    tracker = Tracker(players, agents[0], evl)
     # check the initial policy
     evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
     for coll_it in range(collect_iter):
@@ -122,22 +122,23 @@ def train(num_episodes, iteration, collect_iter, players):
         for i in range(players):
             datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
-                                            num_steps=2))
+                                            num_steps=1))
 
         loss = 0.
         for it in range(iteration):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
-            tracker.get_action_reward_count(exp)
-            train_loss = agents[0].train(exp).loss
+            targets = tracker.track_all(exp)
+            # tracker.get_action_reward_count(exp)
+            train_loss = agents[0].my_train(exp, targets).loss
             loss += train_loss.numpy()
 
             if (it+1) % int(iteration / 10) == 0:
                 print("##################################################")
                 print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
                 print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
-                tracker.track_all_states()
-                tracker.clear_all()
+                # tracker.get_all_states()
+                # tracker.clear_all()
                 loss = 0.
                 print("###################")
                 print(f"EVALUATING")
@@ -165,7 +166,10 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    agent = train(num_episodes=1000, iteration=30000, collect_iter=3, players=opt.players)
+    agent = train(num_episodes=opt.num_episodes,
+                  iteration=opt.iteration,
+                  collect_iter=opt.collect_iter,
+                  players=opt.players)
 
     if opt.save_dir:
         print(f"SAVE policy to {opt.save_dir}")

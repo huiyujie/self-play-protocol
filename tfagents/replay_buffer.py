@@ -22,7 +22,7 @@ def init_reverb_replay_buffer(agent, table_name):
 
     table = reverb.Table(
         table_name,
-        max_size=5000,
+        max_size=30000,
         sampler=reverb.selectors.Uniform(),
         remover=reverb.selectors.Fifo(),
         rate_limiter=reverb.rate_limiters.MinSize(1),
@@ -33,13 +33,13 @@ def init_reverb_replay_buffer(agent, table_name):
     replay_buffer = reverb_replay_buffer.ReverbReplayBuffer(
         agent.collect_data_spec,
         table_name=table_name,
-        sequence_length=2,
+        sequence_length=1,
         local_server=reverb_server)
 
     rb_observer = reverb_utils.ReverbAddTrajectoryObserver(
         replay_buffer.py_client,
         table_name,
-        sequence_length=2)
+        sequence_length=1)
 
     return rb_observer, replay_buffer
 

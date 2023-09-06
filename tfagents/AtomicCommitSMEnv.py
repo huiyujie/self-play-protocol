@@ -18,9 +18,9 @@ from utils import construct_bits_string, pad_input_state, map_idx_to_action, log
 from reward import Stat, validate, Act
 
 # Reward
-Bad = -200
-Good = 10
-Neutral = -10
+Bad = -20000
+Good = 100
+Neutral = -1
 
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
@@ -30,10 +30,11 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.players = players
         self.obs_shape = players
         # action: transition to any states
+        #TODO: Real action space is [1,3]
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
         # Input: collect current states of all other state machines, message could be lost
         self._observation_spec = array_spec.BoundedArraySpec(shape=(self.obs_shape, ), dtype=np.int32,
-                                                             minimum=0, maximum=6, name="observation")
+                                                             minimum=0, maximum=7, name="observation")
         self._reward_spec = array_spec.ArraySpec(shape=(), dtype=np.float32, name="reward")
         # Initial input of all State Machines
         self.initial_states = [0] * self.players

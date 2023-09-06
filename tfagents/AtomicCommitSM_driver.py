@@ -26,7 +26,7 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
         reset_envs(envs, players)
         time_steps = [None] * players
         next_time_steps = [None] * players
-        trajs = [ [1] * 3 for i in range(players)]
+        trajs = [ [1] * 2 for i in range(players)]
         for i in range(players):
             time_steps[i] = envs[i].reset()
 
@@ -42,7 +42,8 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                     # assume crash nodes' action is Lost(4)
                     actions.append(int(State.Dummy.value))
                     # dummy information
-                    new_action_step = action_step.replace(action=np.array(7, dtype=np.int32))
+                    new_action_step = action_step.replace(action=np.array(int(State.Dummy.value),
+                                                                          dtype=np.int32))
                     action_steps.append(new_action_step)
                     continue
 
@@ -60,9 +61,10 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                 #     continue
 
                 # Optinal: if the input is all local commits, then force to Commit
-                if np.equal(time_steps[i].observation, [6] * players).all():
+                if np.equal(time_steps[i].observation, [int(State.LocalCommit.value)] * players).all():
                     actions.append(int(State.Commit.value))
-                    new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
+                    new_action_step = action_step.replace(action=np.array(int(State.Commit.value)-1,
+                                                                          dtype=np.int32))
                     action_steps.append(new_action_step)
                     continue
 
@@ -82,9 +84,9 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                     actions.append(sa[obs_list])
                     action_steps.append(action_dict[obs_list])
                 else:
-                    sa[obs_list] = int(action_step.action)
+                    sa[obs_list] = int(action_step.action) + 1 # +1 because the action space is [0, 2]
                     action_dict[obs_list] = action_step
-                    actions.append(int(action_step.action))
+                    actions.append(int(action_step.action) + 1) # +1 because the action space is [0, 2]
                     action_steps.append(action_step)
                 # action_steps.append(action_step)
                 # actions.append(int(action_step.action))
@@ -97,11 +99,13 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                 trajs[i][time_steps[i].step_type] = traj
             time_steps = next_time_steps[:]
 
-        if time_steps[0].step_type == ts.StepType.LAST:
-            for i in range(players):
-                next_time_steps[i] = envs[i].reset()
-                traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
-                trajs[i][time_steps[i].step_type] = traj
+        # # The Reason to do this is to make sure when fething data from dataset, the last step observation doesn't
+        # # connect to the first step observation of next episode
+        # if time_steps[0].step_type == ts.StepType.LAST:
+        #     for i in range(players):
+        #         next_time_steps[i] = envs[i].reset()
+        #         traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
+        #         trajs[i][time_steps[i].step_type] = traj
 
         for i in range(players):
             log(this_func, f"#{i} final decision: {envs[i].state_machine.final_decision}")
@@ -109,18 +113,18 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
             # For those nodes that make decision at 1st round but crash at 2nd round
             # Should also consider them
             if i in envs[0].crash_nodes:
-                # if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
-                #     for traj in trajs[i]:
-                #         log(this_func, f"Store {traj} into buffer 0")
-                #         observer[0](traj)
+                if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
+                    trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
+                    if not np.equal(trajs[i][0].observation, [int(State.LocalCommit.value)] * players).all():
+                        log(this_func, f"Store {trajs[i][0]} into buffer 0")
+                        observer[0](trajs[i][0])
                 continue
+            trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
+            trajs[i][1] = trajs[i][1].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
             for traj in trajs[i]:
-                log(this_func, f"Store {traj} into buffer 0")
-                observer[0](traj)
-            # if np.all(trajs[i][1].observation == [2, 2, 4]):
-            #     for traj in trajs[i]:
-            #         log(this_func, f"Store {traj} into buffer 0")
-            #         observer[0](traj)
+                if not np.equal(traj.observation, [int(State.LocalCommit.value)] * players).all():
+                    log(this_func, f"Store {traj} into buffer 0")
+                    observer[0](traj)
         num_steps += 1
 
 def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
@@ -146,12 +150,12 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
                     actions.append(int(State.Dummy.value))
                     action_steps.append(action_step)
                     continue
-                if np.equal(time_steps[i].observation, [6] * players).all():
+                if np.equal(time_steps[i].observation, [int(State.LocalCommit.value)] * players).all():
                     actions.append(int(State.Commit.value))
                     # new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
                     action_steps.append(action_step)
                     continue
-                actions.append(int(action_step.action))
+                actions.append(int(action_step.action) + 1) # +1 because the action space is [0, 2]
                 action_steps.append(action_step)
             log(this_func, f"action selected: {actions}")
             step_envs(envs, actions, players)

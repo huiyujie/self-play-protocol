@@ -18,6 +18,9 @@ def parse_arg():
     parser.add_argument("--players", type=int, help="number of players", required=True)
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
+    parser.add_argument("--collect_iter", type=int, default=3, help="number of iterations to collect data")
+    parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
+    parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
 
     opt = parser.parse_args()
     return opt
@@ -120,6 +123,10 @@ Hash by input
 '''
 def hash_observation(state):
     return str(state)
+
+# map action index to action value
+def action_map(act_index):
+    return act_index + 1
 
 if __name__ == "__main__":
     pass
