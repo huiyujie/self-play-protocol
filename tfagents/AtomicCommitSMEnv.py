@@ -28,7 +28,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.idx = index
         self.is_crash = False
         self.players = players
-        self.obs_shape = players
+        self.obs_shape = players + 1
         # action: transition to any states
         #TODO: Real action space is [1,3]
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")

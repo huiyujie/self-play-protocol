@@ -89,7 +89,7 @@ def insert_failure(envs, input_states, round, nocrash = False):
         envs[i].crash()
     for idx, env in enumerate(envs):
         if idx in new_crashed_nodes or idx in crash_nodes:
-            env.states = [State.Dummy.value] * players
+            env.states = [State.Dummy.value] * (players + 1)
             continue
         next_states = input_states[:]
         for i in range(players):
@@ -101,6 +101,9 @@ def insert_failure(envs, input_states, round, nocrash = False):
                         next_states[i] = State.Lost_R1.value
                     else:
                         next_states[i] = State.Lost_R2.value
+        # Get last action in the corresponding state machine as local state,
+        # put it at the fisrt position of the input state
+        next_states.insert(0, env.state_machine[-1])
         env.states = next_states[:]
 
     crash_nodes.update(set(new_crashed_nodes))

@@ -74,9 +74,9 @@ class evaluator():
 
     def evaluate(self, env, tf_env, policy):
         ret = True
-        self.eval_comb(env, tf_env, policy, self.all_localcommits, "all local commits", None)
+        # self.eval_comb(env, tf_env, policy, self.all_localcommits, "all local commits", None)
         #determine which solution it is
-        env.states = [State.LocalCommit.value] * self.players
+        env.states = [State.LocalCommit.value] * (self.players + 1)
         time_step = tf_env.reset()
         action_step = policy.action(time_step)
         if self.agent:
@@ -120,6 +120,7 @@ class evaluator():
 
     def eval_comb(self, env, tf_env, policy, setting, name, correct, is_multiple_answer=False):
         print(name)
+        setting = self.add_local_state(setting)
         ret = True
         for comb in setting:
             is_correct = True
@@ -158,6 +159,17 @@ class evaluator():
             if is_correct:
                 print(f"Correct: {comb} ---> {action_value} ({meanings[action_value]})")
         return ret
+
+    def add_local_state(self, combs):
+        new_combs = []
+        for comb in combs:
+            unique_states = list(set(comb))
+            for local_state in unique_states:
+                new_comb = comb.copy()
+                new_comb.insert(0, local_state)
+                new_combs.append(new_comb)
+        return new_combs
+
 
 def all_localcommits(players):
     return [[State.LocalCommit.value] * players]
