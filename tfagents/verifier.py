@@ -15,9 +15,10 @@ class SMVerifier():
     num_nodes = 0
 
     # Lost type, set to z3 type if it's possible for a message to be lost
-    lost_state = None
+    lost_types = None
 
     solver = z3.Solver()
+    constraints = []
 
     def __init__(self, states, num_nodes, threads=1): 
         """
@@ -62,7 +63,7 @@ class SMVerifier():
         self.transitions = list(
                 map(
                     lambda x: (
-                        map(lambda y: self.type_mapping[y], x[0]),
+                        list(map(lambda y: self.type_mapping[y], x[0])),
                         self.type_mapping[x[1]]
                     ),
                     t
@@ -77,6 +78,12 @@ class SMVerifier():
         """
         return self.type_mapping[name]
 
+    def get_lost_types(self):
+        """
+        Get the interal types that correspond to lost messages
+        """
+        return self.lost_types
+
     def phase(self, in_states, n):
         """
         A phase of transitions. For internal use.
@@ -89,19 +96,19 @@ class SMVerifier():
             the states of the nodes after the transitions
         """
 
-        out_states = [[z3.Const(f"p{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(n)]
+        out_states = [[z3.Const(f"p{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         for (in_state, out_state) in zip(in_states, out_states):
             for t in self.transitions:
-                self.solver.add(
+                self.constraints.append(
                     z3.Implies(
                         z3.And([u == v for (u, v) in zip(t[0], in_state)]),
-                        z3.And([z3.Or(u == t[1], u == self.lost_state) for u in out_state])
+                        z3.And([z3.Or(u == t[1], z3.Or([u == v for v in self.get_lost_types()])) for u in out_state])
                     )
                 )
 
         return out_states
 
-    def assert_protocol(self, properties, phases, lost_state):
+    def assert_protocol(self, properties, phases, lost_types):
         """
         Pass in the conditions for the protocol to be correct.
 
@@ -117,25 +124,30 @@ class SMVerifier():
         returns:
             A z3 condition that needs to be true for the protocol to be correct
         """
-        self.lost_state = lost_state
+        self.lost_types = lost_types
         start = [[z3.Const(f"p0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         curr_states = start
+        all_states = []
+
         for pn in range(phases):
+            all_states.append(curr_states)
             curr_states = self.phase(curr_states, pn+1)
 
         # The final output state of each node based on the states in the final phase
-        end_states = [z3.Const(f"p{phases}n{i}", self.state_type) for i in range(self.num_nodes)]
+        end_states = [z3.Const(f"f_n{i}", self.state_type) for i in range(self.num_nodes)]
+
         for (curr_state, end_state) in zip(curr_states, end_states):
             for t in self.transitions:
-                self.solver.add(
+                self.constraints.append(
                     z3.Implies(
                         z3.And([u == v for (u, v) in zip(t[0], curr_state)]),
                         z3.And([end_state == t[1]])
                     )
                 )
 
-        self.solver.add(z3.Not(properties(start, end_states)))
-
+        all_states.append(end_states) 
+        self.constraints.append(properties(start, end_states, all_states))
+        self.solver.add(z3.Not(z3.And(self.constraints)))
 
     def verify(self):
         """
@@ -150,17 +162,22 @@ class SMVerifier():
         """
 
         print("Checking model! This might take awhile...")
-
-        if self.solver.check() == z3.sat:
+        result = self.solver.check()
+        if result == z3.sat:
             print("system is sat, so there ARE inputs that violate correctness:")
             print(self.solver.model())
             print("protocol is INCORRECT")
             print("Solver statistics:")
             print(self.solver.statistics())
             return False
-        else:
+        elif result == z3.unsat:
             print("system is unsat, so there are no inputs that violate correctness")
             print("protocol is CORRECT")
             print("Solver statistics:")
             print(self.solver.statistics())
             return True
+        else:
+            print("unknown solution: couldn't identify whether there was a solution")
+            print("Solver statistics:")
+            print(self.solver.statistics())
+            return False
