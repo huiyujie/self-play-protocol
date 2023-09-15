@@ -168,7 +168,7 @@ class SMVerifier():
         
         for pn in range(phases):
             all_decisions.append(curr_decisions)
-            (curr_messages, curr_decisions) = self.phase(curr_messages, pn+1)
+            (curr_messages, curr_decisions) = self.phase(curr_messages, pn)
             all_messages.append(curr_messages)
 
         # The final output state of each node based on the states in the final phase

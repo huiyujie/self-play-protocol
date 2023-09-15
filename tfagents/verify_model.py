@@ -144,8 +144,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
 # Add the transitions to the verifer
 print("Adding transitions")
 ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
-
-#ver.add_transitions(dummy_correct_model(3))
+#ver.add_transitions(dummy_incorrect_model(3))
 
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")
