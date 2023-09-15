@@ -31,8 +31,10 @@ def dummy_correct_model(n):
             transitions.append([comb, SM.State.Commit.name])
         elif all(map(lambda x: x == SM.State.Abort.name or x == SM.State.LocalAbort.name, comb)):
             transitions.append([comb, SM.State.Abort.name])
+        elif any(map(lambda x: x == SM.State.Lost_R1.name or x == SM.State.Lost_R2.name, comb)):
+            transitions.append([comb, SM.State.DoNothingCommit.name])
         else:
-            transitions.append([comb, SM.State.Abort.name])
+            transitions.append([comb, SM.State.DoNothingCommit.name])
 
     return transitions
 
@@ -79,22 +81,37 @@ end is the list of z3 variables representing the final state of the nodes
 2. if at least one of the initial states are Abort, then all the final states should be Abort
 3. if there is a lost message in one of the phases, then both abort and commit do not show up together in the end states
 """
-def atomic_commit(start_states, end_states, all_states):
+def atomic_commit(start_states, end_states, all_decisions, all_messages):
     return z3.And(
-        z3.And(
-            [
-                z3.And(
-                    z3.Implies(
-                        z3.And([z3.Or(u == ver.get_type("LocalCommit"), u == ver.get_type("Commit")) for u in node]),
-                        z3.And([u == ver.get_type("Commit") for u in end_states])
-                    ),
-                    z3.Implies(
-                        z3.Or([z3.Or(u == ver.get_type("LocalAbort"), u == ver.get_type("Abort")) for u in node]),
-                        z3.And([u == ver.get_type("Abort") for u in end_states])
-                    )
+        z3.Implies(
+            z3.Not(
+                z3.Or(
+                    [
+                        z3.Or(
+                            [
+                                z3.Or(
+                                    [
+                                        z3.Or([state == lt for lt in ver.get_lost_types()])
+                                        for state in node
+                                    ]
+                                )
+                                for node in phase
+                            ]
+                        )
+                        for phase in all_messages
+                    ]
                 )
-                for node in start_states
-            ]
+            ),
+            z3.And(
+                z3.Implies(
+                    z3.And([u == ver.get_type("LocalCommit") for u in start_states]),
+                    z3.And([u == ver.get_type("Commit") for u in end_states])
+                ),
+                z3.Implies(
+                    z3.Or([u == ver.get_type("LocalAbort") for u in start_states]),
+                    z3.And([u == ver.get_type("Abort") for u in end_states])
+                )
+            )
         ),
         z3.And(
             [
@@ -119,7 +136,7 @@ def atomic_commit(start_states, end_states, all_states):
                         )
                     )
                 )
-                for phase in all_states[:-1]
+                for phase in all_messages
             ]
         )
     )
@@ -128,9 +145,16 @@ def atomic_commit(start_states, end_states, all_states):
 print("Adding transitions")
 ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
 
+#ver.add_transitions(dummy_correct_model(3))
+
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")
-ver.assert_protocol(atomic_commit, 1, [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")])
+ver.assert_protocol(
+        atomic_commit, # function that asserts properties of the protocol
+        2, # number of rounds
+        [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
+        [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")] # types that represent lost messages
+)
 
 # Verify the protocol, this can take awhile depending on the complexity of the protocol and number of nodes
 print("Verifying")

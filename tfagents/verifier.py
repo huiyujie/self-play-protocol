@@ -2,8 +2,7 @@ import copy
 import z3
 
 class SMVerifier():
-
-    # Define the possible transitions through the state machine
+# Define the possible transitions through the state machine
     transitions = []
     transitions_file = None
 
@@ -16,6 +15,8 @@ class SMVerifier():
 
     # Lost type, set to z3 type if it's possible for a message to be lost
     lost_types = None
+
+    # Start types, set to z3 types that it is possible for the initial nodes state to be
 
     solver = z3.Solver()
     constraints = []
@@ -84,6 +85,12 @@ class SMVerifier():
         """
         return self.lost_types
 
+    def get_start_types(self):
+        """
+        Get the interal types that correspond to the possible starting states
+        """
+        return self.start_types
+
     def phase(self, in_states, n):
         """
         A phase of transitions. For internal use.
@@ -96,19 +103,31 @@ class SMVerifier():
             the states of the nodes after the transitions
         """
 
-        out_states = [[z3.Const(f"p{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
-        for (in_state, out_state) in zip(in_states, out_states):
+        # decision portion
+        # we map [[state], [state], ..., [state]] -> [state]
+        # ie, each node makes its decision based on the transitions
+        decision_states = [z3.Const(f"d{n}n{i}", self.state_type) for i in range(self.num_nodes)]
+        for (in_state, decision_state) in zip(in_states, decision_states):
             for t in self.transitions:
                 self.constraints.append(
                     z3.Implies(
                         z3.And([u == v for (u, v) in zip(t[0], in_state)]),
-                        z3.And([z3.Or(u == t[1], z3.Or([u == v for v in self.get_lost_types()])) for u in out_state])
+                        z3.And([decision_state == t[1]])
                     )
                 )
 
-        return out_states
+        # messaging portion
+        # disperse the decisions back to all of the nodes, adding the possibility of a lost message
+        out_states = [[z3.Const(f"m{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
+        for out_state in out_states:
+            for decision_state in decision_states:
+                self.constraints.append(
+                    z3.And([z3.Or(decision_state == u, z3.Or([t == u for t in self.get_lost_types()])) for u in out_state])
+                )
 
-    def assert_protocol(self, properties, phases, lost_types):
+        return (out_states, decision_states)
+
+    def assert_protocol(self, properties, phases, start_types, lost_types):
         """
         Pass in the conditions for the protocol to be correct.
 
@@ -125,29 +144,48 @@ class SMVerifier():
             A z3 condition that needs to be true for the protocol to be correct
         """
         self.lost_types = lost_types
-        start = [[z3.Const(f"p0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
-        curr_states = start
-        all_states = []
+        self.start_types = start_types
 
+        start = [z3.Const(f"s_n{i}", self.state_type) for i in range(self.num_nodes)]
+        self.constraints.append(
+            z3.And([z3.Or([s == t for t in self.get_start_types()]) for s in start])
+        )
+
+        curr_messages = None
+        curr_decisions = start
+        all_messages = []
+        all_decisions = []
+
+        out_states = [[z3.Const(f"m{0}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
+        for out_state in out_states:
+            for decision_state in start:
+                self.constraints.append(
+                    z3.And([z3.Or(decision_state == u, z3.Or([t == u for t in self.get_lost_types()])) for u in out_state])
+                )
+
+        curr_messages = out_states
+        all_messages.append(curr_messages)
+        
         for pn in range(phases):
-            all_states.append(curr_states)
-            curr_states = self.phase(curr_states, pn+1)
+            all_decisions.append(curr_decisions)
+            (curr_messages, curr_decisions) = self.phase(curr_messages, pn+1)
+            all_messages.append(curr_messages)
 
         # The final output state of each node based on the states in the final phase
         end_states = [z3.Const(f"f_n{i}", self.state_type) for i in range(self.num_nodes)]
 
-        for (curr_state, end_state) in zip(curr_states, end_states):
+        for (curr_message, end_state) in zip(curr_messages, end_states):
             for t in self.transitions:
                 self.constraints.append(
                     z3.Implies(
-                        z3.And([u == v for (u, v) in zip(t[0], curr_state)]),
+                        z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
                         z3.And([end_state == t[1]])
                     )
                 )
 
-        all_states.append(end_states) 
-        self.constraints.append(properties(start, end_states, all_states))
-        self.solver.add(z3.Not(z3.And(self.constraints)))
+        all_decisions.append(end_states)
+        self.solver.add(z3.And(self.constraints))
+        self.solver.add(z3.Not(properties(start, end_states, all_decisions, all_messages)))
 
     def verify(self):
         """
