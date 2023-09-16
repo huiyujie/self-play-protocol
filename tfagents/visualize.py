@@ -43,6 +43,21 @@ def initial_transit(players, policy, env, tf_env):
         else:
             edges[action] = [time_step.observation.numpy()[0].tolist()]
 
+def all_transisions(players, policy, env, tf_env):
+    edges = {}
+    combinations = list(itertools.product([1,2,3,4,5,6,7], repeat=players))
+    for comb in combinations:
+        comb = list(comb)
+        env.states = comb
+        time_step = tf_env.reset()
+        action_step = policy.action(time_step)
+        action = int(action_step.action) + 1
+        print(f"{','.join(map(str, comb))}:{action}")
+        if action in edges:
+            edges[action].append(time_step.observation.numpy()[0].tolist())
+        else:
+            edges[action] = [time_step.observation.numpy()[0].tolist()]
+
 def visualize():
     pass
 
@@ -60,5 +75,6 @@ if __name__ == "__main__":
     env = AtomicCommitSMEnv(opt.players, 0, multi_sm)
     tf_env = tf_py_environment.TFPyEnvironment(env)
     player_idx = 0
-    initial_transit(opt.players, policy, env, tf_env)
-    transition(opt.players, policy, env, tf_env)
+    # initial_transit(opt.players, policy, env, tf_env)
+    # transition(opt.players, policy, env, tf_env)
+    all_transisions(opt.players, policy, env, tf_env)
