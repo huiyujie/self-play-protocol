@@ -4,6 +4,7 @@ from checkpoint import restore_policy
 from MultiSM import MultiStateMachine
 from AtomicCommitSMEnv import AtomicCommitSMEnv
 from SM import State
+from config import configuration
 from utils import parse_arg
 import itertools
 import numpy as np
@@ -72,7 +73,7 @@ if __name__ == "__main__":
         exit()
 
     multi_sm = MultiStateMachine(opt.players)
-    env = AtomicCommitSMEnv(opt.players, 0, multi_sm)
+    env = AtomicCommitSMEnv(opt.players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)
     player_idx = 0
     # initial_transit(opt.players, policy, env, tf_env)

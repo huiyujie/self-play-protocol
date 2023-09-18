@@ -22,7 +22,7 @@ DUMMY = int(State.Dummy.value)
 class Tracker:
     def __init__(self, players, agent, eval):
         multi_sm = MultiStateMachine(players)
-        self.py_env = AtomicCommitSMEnv(players, 0, multi_sm)
+        self.py_env = AtomicCommitSMEnv(players, 0, multi_sm, None)
         self.tf_env = tf_py_environment.TFPyEnvironment(self.py_env)
         self.agent = agent
         self.policy = agent.policy

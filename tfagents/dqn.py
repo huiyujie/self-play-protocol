@@ -19,6 +19,7 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
 from inference import evaluator
 from custom_dqn_agent import DqnAgent
+from config import configuration
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
@@ -93,13 +94,15 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
     return agent
 
 def train(num_episodes, iteration, collect_iter, players):
+    conf = configuration(players, collect_iter, num_episodes, iteration)
+    conf.log()
     this_func = "TRAIN"
     envs = [None] * players
     tf_envs = [None] * players
     datasets = [None] * players
     multi_sm = MultiStateMachine(players)
     for i in range(players):
-        envs[i] = AtomicCommitSMEnv(players, i, multi_sm)
+        envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     agents = [None] * players
@@ -128,7 +131,11 @@ def train(num_episodes, iteration, collect_iter, players):
         for it in range(iteration):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
-            targets = tracker.track_all(exp)
+            if conf.is_memory:
+                targets = tracker.track_all(exp)
+            else:
+                tracker.track_all(exp)
+                targets = exp.reward.numpy()
             # tracker.get_action_reward_count(exp)
             train_loss = agents[0].my_train(exp, targets).loss
             loss += train_loss.numpy()
