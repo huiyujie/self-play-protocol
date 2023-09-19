@@ -118,7 +118,7 @@ class SMVerifier():
 
         # messaging portion
         # disperse the decisions back to all of the nodes, adding the possibility of a lost message
-        out_states = [[z3.Const(f"m{n}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
+        out_states = [[z3.Const(f"m{n+1}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         for out_state in out_states:
             for decision_state in decision_states:
                 self.constraints.append(
@@ -156,7 +156,7 @@ class SMVerifier():
         all_messages = []
         all_decisions = []
 
-        out_states = [[z3.Const(f"m{0}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
+        out_states = [[z3.Const(f"m0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         for out_state in out_states:
             for decision_state in start:
                 self.constraints.append(
