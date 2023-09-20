@@ -82,42 +82,11 @@ end is the list of z3 variables representing the final state of the nodes
 3. if there is a lost message in one of the phases, then both abort and commit do not show up together in the end states
 """
 def atomic_commit(start_states, end_states, all_decisions, all_messages):
-    return z3.And(
-        z3.Implies(
-            z3.Not(
-                z3.Or(
-                    [
-                        z3.Or(
-                            [
-                                z3.Or(
-                                    [
-                                        z3.Or([state == lt for lt in ver.get_lost_types()])
-                                        for state in node
-                                    ]
-                                )
-                                for node in phase
-                            ]
-                        )
-                        for phase in all_messages
-                    ]
-                )
-            ),
-            z3.And(
-                z3.Implies(
-                    z3.And([u == ver.get_type("LocalCommit") for u in start_states]),
-                    z3.And([u == ver.get_type("Commit") for u in end_states])
-                ),
-                z3.Implies(
-                    z3.Or([u == ver.get_type("LocalAbort") for u in start_states]),
-                    z3.And([u == ver.get_type("Abort") for u in end_states])
-                )
-            )
-        ),
-        z3.And(
-            [
-                z3.Implies(
-                    # there is a lost message
-                    z3.Or(
+
+    # Does a lost message appear somewhere in the message exchange portions
+    lost_message = z3.Or(
+        [
+            z3.Or(
                         [
                             z3.Or(
                                 [
@@ -127,24 +96,48 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
                             )
                             for node in phase
                         ]
-                    ),
-                    # both abort and commit do not show up in the end states
-                    z3.Not(
-                        z3.And(
-                            z3.Or([u == ver.get_type("Commit") for u in end_states]),
-                            z3.Or([u == ver.get_type("Abort") for u in end_states]),
-                        )
-                    )
-                )
-                for phase in all_messages
-            ]
-        )
+            )
+            for phase in all_messages
+        ]
     )
+
+    prop1 = z3.Implies(
+            # if there is NOT a lost message
+            z3.Not(lost_message),
+            # then all local commits should result in all commits
+            z3.Implies(
+                z3.And([u == ver.get_type("LocalCommit") for u in start_states]),
+                z3.And([u == ver.get_type("Commit") for u in end_states])
+            )
+    )
+
+    prop2 = z3.Implies(
+            # if there is NOT a lost message
+            z3.Not(lost_message),
+            # then a single local abort should result in abort
+            z3.Implies(
+                z3.Or([u == ver.get_type("LocalAbort") for u in start_states]),
+                z3.And([u == ver.get_type("Abort") for u in end_states])
+            )
+    )
+
+    prop3 = z3.Implies(
+            # if there is a lost message
+            lost_message,
+            # then both abort and commit do not show up in the end states
+            z3.Not(
+                z3.And(
+                    z3.Or([u == ver.get_type("Commit") for u in end_states]),
+                    z3.Or([u == ver.get_type("Abort") for u in end_states]),
+                )
+            )
+    )
+    
+    return z3.And(prop1, prop2, prop3)
 
 # Add the transitions to the verifer
 print("Adding transitions")
 ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
-#ver.add_transitions(dummy_incorrect_model(3))
 
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")
