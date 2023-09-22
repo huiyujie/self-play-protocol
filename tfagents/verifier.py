@@ -44,6 +44,32 @@ class SMVerifier():
     def __repr__(self):
         return f"num_nodes: {self.num_nodes}\nstate_type: {self.state_type}\ntransitions: {self.transitions}"
 
+    def dump_variables(self, variables):
+        starting = [variables[f"s_n{i}"] for i in range(self.num_nodes)]
+        ending = [variables[f"f_n{i}"] for i in range(self.num_nodes)]
+        decisions = [[variables[f"d{p}n{n}"] for n in range(self.num_nodes)] for p in range(self.num_phases-1)]
+        messages = [[[variables[f"m{p}n{n}s{s}"] for s in range(self.num_nodes)] for n in range(self.num_nodes)] for p in range(self.num_phases)]
+
+        print("")
+        print("Starting states:")
+        print(starting)
+        print("")
+
+        for i in range(self.num_phases):
+            print("===============================")
+            print(f"        phase {i+1}")
+            print("===============================")
+            print("message exchange:")
+            print(messages[i])
+            if i+2 != self.num_nodes:
+                print("decision:")
+                print(decisions[i])
+            else:
+                print("Final decision:")
+                print(ending)
+            print("")
+
+        
     
     def add_transitions(self, transitions):
         """
@@ -118,16 +144,25 @@ class SMVerifier():
 
         # messaging portion
         # disperse the decisions back to all of the nodes, adding the possibility of a lost message
+        # for peers
         out_states = [[z3.Const(f"m{n+1}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         for out_state in out_states:
-            for decision_state in decision_states:
+            for i, decision_state in enumerate(decision_states):
                 self.constraints.append(
-                    z3.And([z3.Or(decision_state == u, z3.Or([t == u for t in self.get_lost_types()])) for u in out_state])
+                    z3.And(
+                        [
+                            (
+                                z3.Or(decision_state == u, self.get_lost_types()[0] == u)
+                                if i != j else
+                                decision_state == u
+                            )
+                            for j, u in enumerate(out_state)
+                        ]
+                    )
                 )
-
         return (out_states, decision_states)
 
-    def assert_protocol(self, properties, phases, start_types, lost_types):
+    def assert_protocol(self, properties, phases, start_types, lost_types, early_decision_types):
         """
         Pass in the conditions for the protocol to be correct.
 
@@ -145,6 +180,8 @@ class SMVerifier():
         """
         self.lost_types = lost_types
         self.start_types = start_types
+        self.early_decision_types = early_decision_types
+        self.num_phases = phases
 
         start = [z3.Const(f"s_n{i}", self.state_type) for i in range(self.num_nodes)]
         self.constraints.append(
@@ -158,27 +195,63 @@ class SMVerifier():
 
         out_states = [[z3.Const(f"m0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
         for out_state in out_states:
-            for decision_state in start:
+            for i, decision_state in enumerate(start):
                 self.constraints.append(
-                    z3.And([z3.Or(decision_state == u, z3.Or([t == u for t in self.get_lost_types()])) for u in out_state])
+                    z3.And(
+                        [
+                            (
+                                z3.Or(decision_state == u, self.get_lost_types()[0] == u)
+                                if i != j else
+                                decision_state == u
+                            )
+                            for j, u in enumerate(out_state)
+                        ]
+                    )
                 )
 
         curr_messages = out_states
         all_messages.append(curr_messages)
         
-        for pn in range(phases):
+        for pn in range(phases-1):
             all_decisions.append(curr_decisions)
             (curr_messages, curr_decisions) = self.phase(curr_messages, pn)
             all_messages.append(curr_messages)
 
+        all_decisions.append(curr_decisions)
         # The final output state of each node based on the states in the final phase
         end_states = [z3.Const(f"f_n{i}", self.state_type) for i in range(self.num_nodes)]
 
-        for (curr_message, end_state) in zip(curr_messages, end_states):
+        early_decisions_made = [
+            z3.Or(
+                [
+                    z3.Or([phase[n] == edt for edt in self.early_decision_types])
+                    for phase in all_decisions
+                ]
+            )
+            for n in range(self.num_nodes)
+        ]
+        
+        for phase in all_decisions:
+            self.constraints.append(
+                z3.And(
+                    [
+                        z3.Implies(
+                            z3.Or([node == edt for edt in self.early_decision_types]),
+                            node == es
+                        )
+                        for node, es in zip(phase, end_states)
+                    ]
+                )
+            )
+
+        for i, (curr_message, end_state) in enumerate(zip(curr_messages, end_states)):
             for t in self.transitions:
                 self.constraints.append(
                     z3.Implies(
-                        z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
+                        z3.And(
+                            z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
+                            z3.Not(early_decisions_made[i])
+                        ),
                         z3.And([end_state == t[1]])
                     )
                 )
@@ -203,7 +276,9 @@ class SMVerifier():
         result = self.solver.check()
         if result == z3.sat:
             print("system is sat, so there ARE inputs that violate correctness:")
-            print(self.solver.model())
+            m = self.solver.model()
+            ks = {d.name(): m[d] for d in m.decls()}
+            self.dump_variables(ks)
             print("protocol is INCORRECT")
             print("Solver statistics:")
             print(self.solver.statistics())

@@ -137,7 +137,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
 
 # Add the transitions to the verifer
 print("Adding transitions")
-ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
+ver.add_transitions(read_from_transitions_file("full_transitions2.txt"))
 
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")
@@ -145,7 +145,8 @@ ver.assert_protocol(
         atomic_commit, # function that asserts properties of the protocol
         2, # number of rounds
         [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
-        [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")] # types that represent lost messages
+        [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")], # types that represent lost messages
+        [ver.get_type("Commit"), ver.get_type("Abort")]
 )
 
 # Verify the protocol, this can take awhile depending on the complexity of the protocol and number of nodes
