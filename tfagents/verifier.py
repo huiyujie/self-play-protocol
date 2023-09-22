@@ -159,20 +159,21 @@ class SMVerifier():
         # disperse the decisions back to all of the nodes, adding the possibility of a lost message
         # for peers
         out_states = [[z3.Const(f"m{n+1}n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
-        for out_state in out_states:
-            for i, decision_state in enumerate(decision_states):
-                self.constraints.append(
-                    z3.And(
-                        [
-                            (
-                                z3.Or(decision_state == u, self.get_lost_types()[0] == u)
-                                if i != j else
-                                decision_state == u
-                            )
-                            for j, u in enumerate(out_state)
-                        ]
+
+        for n_i in range(self.num_nodes):
+            for n_j in range(self.num_nodes):
+                if n_i != n_j:
+                    self.constraints.append(
+                        z3.Or(
+                            out_states[n_j][n_i] == decision_states[n_i],
+                            out_states[n_j][n_i] == self.get_lost_types()[n+1]
+                        ) 
                     )
-                )
+                else:
+                    self.constraints.append(
+                        out_states[n_j][n_i] == decision_states[n_i],
+                    )
+
         return (out_states, decision_states)
 
     def assert_protocol(self, properties, phases, start_types, lost_types, early_decision_types):
@@ -207,20 +208,21 @@ class SMVerifier():
         all_decisions = []
 
         out_states = [[z3.Const(f"m0n{j}s{i}", self.state_type) for i in range(self.num_nodes)] for j in range(self.num_nodes)]
-        for out_state in out_states:
-            for i, decision_state in enumerate(start):
-                self.constraints.append(
-                    z3.And(
-                        [
-                            (
-                                z3.Or(decision_state == u, self.get_lost_types()[0] == u)
-                                if i != j else
-                                decision_state == u
-                            )
-                            for j, u in enumerate(out_state)
-                        ]
+
+        for n_i in range(self.num_nodes):
+            for n_j in range(self.num_nodes):
+                if n_i != n_j:
+                    self.constraints.append(
+                        z3.Or(
+                            out_states[n_j][n_i] == start[n_i],
+                            out_states[n_j][n_i] == self.get_lost_types()[0]
+                        ) 
                     )
-                )
+                else:
+                    self.constraints.append(
+                        out_states[n_j][n_i] == start[n_i],
+                    )
+
 
         curr_messages = out_states
         all_messages.append(curr_messages)
