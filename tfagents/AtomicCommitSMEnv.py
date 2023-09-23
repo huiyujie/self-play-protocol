@@ -156,7 +156,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 if State.Commit.value in transitions:
                     log(this_func, "any abort: Commit")
                     return self.conf.rewards["Bad"]
-                if State.Abort.value in transitions:
+                if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "any abort: Abort")
                     reward = self.conf.rewards["Good"]
 

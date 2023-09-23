@@ -49,6 +49,9 @@ def all_transisions(players, policy, env, tf_env):
     combinations = list(itertools.product([1,2,3,4,5,6,7], repeat=players))
     for comb in combinations:
         comb = list(comb)
+        if comb == [7, 7, 7]:
+            print("7,7,7:1")
+            continue
         env.states = comb
         time_step = tf_env.reset()
         action_step = policy.action(time_step)
