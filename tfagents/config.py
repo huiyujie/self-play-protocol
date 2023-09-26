@@ -27,7 +27,7 @@ class configuration():
         self.collect_episodes = collect_episodes
         self.iterations = iterations
         self.is_memory = False
-        self.is_encoded_history = False
+        self.is_encoded_history = True
 
     def log(self):
         print("rewards: ", REWARDS)
