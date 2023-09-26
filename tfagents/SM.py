@@ -14,13 +14,13 @@ class State(Enum):
 
 meanings = {
     0: "Dummy",
-    1: "Commit",
-    2: "Abort",
-    3: "DoNothing",
-    4: "Lost(R1)",
-    5: "Lost(R2)",
-    6: "Local abort",
-    7: "Local commit",
+    1: "C",
+    2: "A",
+    3: "DN",
+    4: "L(R1)",
+    5: "L(R2)",
+    6: "LA",
+    7: "LC",
 }
 
 class StateMachine():

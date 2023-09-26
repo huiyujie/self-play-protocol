@@ -1,21 +1,13 @@
-import copy
-import random
-import time
-
-import tensorflow as tf
 import numpy as np
 
 from tf_agents.environments import py_environment
-from tf_agents.environments import tf_environment
-from tf_agents.environments import tf_py_environment
-from tf_agents.environments import utils
+
 from tf_agents.specs import array_spec
-from tf_agents.specs import tensor_spec
 from tf_agents.trajectories import time_step as ts
 
-from SM import StateMachine, State
-from utils import construct_bits_string, pad_input_state, map_idx_to_action, log
-from reward import Stat, validate, Act
+from SM import State
+from config import REWARDS
+from utils import log
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
     def __init__(self, players, index, multi_sm, conf):
@@ -123,13 +115,13 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                             # print(f"other decision: {self.global_state_machine[i].final_decision}")
                             log(this_func, "conflict decision")
                             self.is_conflict = True
-                            return self.conf.rewards["Bad"]
+                            return REWARDS["Bad"]
 
             # local reward
             # Cannot change action from abort->commit or commit -> abort
             if State.Abort.value in transitions and State.Commit.value in transitions:
                 log(this_func, f"change action")
-                return self.conf.rewards["Bad"]
+                return REWARDS["Bad"]
 
             # if State.DoNothingCommit.value in transitions and State.DoNothingAbort.value in transitions:
             #     log(this_func, f"conflict do nothing")
@@ -146,19 +138,19 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             if all_commits:
                 if State.Commit.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: Commit")
-                    reward = self.conf.rewards["Good"]
+                    reward = REWARDS["Good"]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: abort")
-                    return self.conf.rewards["Bad"]
+                    return REWARDS["Bad"]
 
             # if there is abort in initial states, should not commit
             if any_abort:
                 if State.Commit.value in transitions:
                     log(this_func, "any abort: Commit")
-                    return self.conf.rewards["Bad"]
+                    return REWARDS["Bad"]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "any abort: Abort")
-                    reward = self.conf.rewards["Good"]
+                    reward = REWARDS["Good"]
 
             # do nothing at both round:
             # if transitions[-1] == State.DoNothingCommit.value and transitions[-2] == State.DoNothingCommit.value:
@@ -173,7 +165,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             # should have decision
             if self.state_machine.final_decision is None:
                 log(this_func, "no decision")
-                return self.conf.rewards["Neutral"]
+                return REWARDS["Neutral"]
             # check conflict between final decisions
 
         return reward
