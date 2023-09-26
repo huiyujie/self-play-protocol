@@ -12,31 +12,31 @@ crash_ratio: possibility that a node will crash during data collection
 receive_crash_ratio: possibility that an alive node can receive message from a crashing ndoe.
 is_memory: whether use memorized value as trainning target
 '''
+REWARDS = {
+    "Bad": -2000,
+    "Good": 100,
+    "Neutral": -1,
+}
+ALL_COMMITS_RATIO = 0.5
+CRASH_RATIO = 0.5
+RECEIVE_CRASH_RATIO = 0.5
 class configuration():
     def __init__(self, players, collect_iter, collect_episodes, iterations):
-        self.rewards = {
-            "Bad":-2000,
-            "Good":100,
-            "Neutral":-1,
-        }
         self.players = players
         self.collect_iter = collect_iter
         self.collect_episodes = collect_episodes
         self.iterations = iterations
-        self.all_commmits_ratio = 0.5
-        self.crash_ratio = 0.5
-        self.receive_crash_ratio = 0.5
         self.is_memory = False
         self.is_encoded_history = False
 
     def log(self):
-        print("rewards: ", self.rewards)
+        print("rewards: ", REWARDS)
         print("players: ", self.players)
         print("collect_iter: ", self.collect_iter)
         print("collect_episodes: ", self.collect_episodes)
         print("iterations: ", self.iterations)
-        print("all_commmits_ratio: ", self.all_commmits_ratio)
-        print("crash_ratio: ", self.crash_ratio)
-        print("receive_crash_ratio: ", self.receive_crash_ratio)
+        print("all_commmits_ratio: ", ALL_COMMITS_RATIO)
+        print("crash_ratio: ", CRASH_RATIO)
+        print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)
         print("is_memory: ", self.is_memory)
         print("is_encoded_history: ", self.is_encoded_history)

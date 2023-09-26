@@ -4,6 +4,7 @@ import time
 import numpy as np
 
 from SM import State
+from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO
 from utils import construct_bits_string, log
 
 
@@ -12,7 +13,7 @@ def reset_envs(envs, players):
         env.my_reset()
 
     s = random.randint(0, 2 ** players - 1)
-    if random.random() < 0.5:
+    if random.random() < ALL_COMMITS_RATIO:
         s = 2 ** players - 1
     # s = 2 ** players - 1
     states = list(construct_bits_string(s, players))
@@ -60,7 +61,7 @@ def insert_failure(envs, input_states, round, nocrash = False):
     crash_nodes = sample_env.crash_nodes
     players = sample_env.players
     alive_nodes = set(range(players)) - crash_nodes
-    if random.random() < 0.5:
+    if random.random() < CRASH_RATIO:
         number_of_crashed_node = 0
     else:
         if len(alive_nodes) == 1:
@@ -96,7 +97,7 @@ def insert_failure(envs, input_states, round, nocrash = False):
             if i in crash_nodes:
                 next_states[i] = State.Lost_R2.value
             elif i in new_crashed_nodes:
-                if random.random() < 0.5:
+                if random.random() < RECEIVE_CRASH_RATIO:
                     if round == 1:
                         next_states[i] = State.Lost_R1.value
                     else:
