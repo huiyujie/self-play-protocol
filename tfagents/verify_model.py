@@ -8,7 +8,7 @@ num_nodes = 3
 # Create a verifier instance, using the SM.State Enum
 # as the states in the state machine, with 5 participating
 # nodes
-ver = verifier.SMVerifier(SM.State, 3)
+ver = verifier.SMVerifier(SM.State, 3, mode="node_dependent")
 
 
 """
