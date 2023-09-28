@@ -8,7 +8,7 @@ num_nodes = 3
 # Create a verifier instance, using the SM.State Enum
 # as the states in the state machine, with 5 participating
 # nodes
-ver = verifier.SMVerifier(SM.State, 3, mode="node_dependent")
+ver = verifier.SMVerifier(SM.State, 3)
 
 
 """
@@ -128,16 +128,23 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
             z3.Not(
                 z3.And(
                     z3.Or([u == ver.get_type("Commit") for u in end_states]),
-                    z3.Or([u == ver.get_type("Abort") for u in end_states]),
+                    z3.Or([u == ver.get_type("Abort") for u in end_states])
                 )
             )
+    )
+
+    prop4 = z3.Not(
+        z3.And(
+            z3.Or([z3.Or([n == ver.get_type("Commit") for n in p]) for p in all_decisions]),
+            z3.Or([z3.Or([n == ver.get_type("Abort") for n in p]) for p in all_decisions])
+        )
     )
     
     return z3.And(prop1, prop2, prop3)
 
 # Add the transitions to the verifer
 print("Adding transitions")
-ver.add_transitions(read_from_transitions_file("full_transitions2.txt"))
+ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
 
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")
