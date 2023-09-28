@@ -140,7 +140,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
         )
     )
     
-    return z3.And(prop1, prop2, prop3)
+    return z3.And(prop1, prop2, prop3, prop4)
 
 # Add the transitions to the verifer
 print("Adding transitions")
