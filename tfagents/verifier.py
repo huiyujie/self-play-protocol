@@ -21,7 +21,9 @@ class SMVerifier():
     solver = z3.Solver()
     constraints = []
 
-    def __init__(self, states, num_nodes, threads=1): 
+    mode = 0
+
+    def __init__(self, states, num_nodes, mode="node_independent", threads=1): 
         """
         Creates a verifier instance.
 
@@ -40,6 +42,9 @@ class SMVerifier():
         State, verifier_states = z3.EnumSort("State", enum_states)
         self.state_type = State
         self.type_mapping = dict(zip(enum_states, verifier_states))
+
+        if mode != "node_independent":
+            self.mode = 1
 
     def __repr__(self):
         return f"num_nodes: {self.num_nodes}\nstate_type: {self.state_type}\ntransitions: {self.transitions}"
@@ -133,14 +138,22 @@ class SMVerifier():
         # we map [[state], [state], ..., [state]] -> [state]
         # ie, each node makes its decision based on the transitions
         decision_states = [z3.Const(f"d{n}n{i}", self.state_type) for i in range(self.num_nodes)]
-        for (in_state, decision_state) in zip(in_states, decision_states):
+        for i, (in_state, decision_state) in enumerate(zip(in_states, decision_states)):
             for t in self.transitions:
-                self.constraints.append(
-                    z3.Implies(
-                        z3.And([u == v for (u, v) in zip(t[0], in_state)]),
-                        z3.And([decision_state == t[1]])
+                if self.mode == 0:
+                    self.constraints.append(
+                        z3.Implies(
+                            z3.And([u == v for (u, v) in zip(t[0], in_state)]),
+                            z3.And([decision_state == t[1]])
+                        )
                     )
-                )
+                else:
+                    self.constraints.append(
+                        z3.Implies(
+                            z3.And([u == v for (u, v) in zip(t[0], [in_state[i]] + in_state)]),
+                            z3.And([decision_state == t[1]])
+                        )
+                    )
 
         # messaging portion
         # disperse the decisions back to all of the nodes, adding the possibility of a lost message
@@ -248,15 +261,26 @@ class SMVerifier():
 
         for i, (curr_message, end_state) in enumerate(zip(curr_messages, end_states)):
             for t in self.transitions:
-                self.constraints.append(
-                    z3.Implies(
-                        z3.And(
-                            z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
-                            z3.Not(early_decisions_made[i])
-                        ),
-                        z3.And([end_state == t[1]])
+                if self.mode == 0:
+                    self.constraints.append(
+                        z3.Implies(
+                            z3.And(
+                                z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
+                                z3.Not(early_decisions_made[i])
+                            ),
+                            z3.And([end_state == t[1]])
+                        )
                     )
-                )
+                else:
+                    self.constraints.append(
+                        z3.Implies(
+                            z3.And(
+                                z3.And([u == v for (u, v) in zip(t[0], [curr_message[i]] + curr_message)]),
+                                z3.Not(early_decisions_made[i])
+                            ),
+                            z3.And([end_state == t[1]])
+                        )
+                    )
 
         all_decisions.append(end_states)
         self.solver.add(z3.And(self.constraints))
