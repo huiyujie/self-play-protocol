@@ -139,8 +139,22 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
             z3.Or([z3.Or([n == ver.get_type("Abort") for n in p]) for p in all_decisions])
         )
     )
-    
-    return z3.And(prop1, prop2, prop3, prop4)
+
+    # if the start state is LocalAbort, not of the decisions should be Commit
+    prop5 = z3.And(
+            [
+                z3.Implies(
+                    start == ver.get_type("LocalAbort"),
+                    z3.Not(
+                        z3.Or([d[n] == ver.get_type("Commit") for d in all_decisions])
+                    )
+                )
+                for n, start in enumerate(start_states)
+            ]
+
+    )
+
+    return z3.And(prop1, prop2, prop3, prop4, prop5)
 
 # Add the transitions to the verifer
 print("Adding transitions")
