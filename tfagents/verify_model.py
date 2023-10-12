@@ -107,7 +107,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
             # then all local commits should result in all commits
             z3.Implies(
                 z3.And([u == ver.get_type("LocalCommit") for u in start_states]),
-                z3.And([u == ver.get_type("Commit") for u in end_states])
+                z3.And([z3.Or([d[n] == ver.get_type("Commit") for d in all_decisions]) for n in range(ver.num_nodes)])
             )
     )
 
@@ -117,7 +117,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
             # then a single local abort should result in abort
             z3.Implies(
                 z3.Or([u == ver.get_type("LocalAbort") for u in start_states]),
-                z3.And([u == ver.get_type("Abort") for u in end_states])
+                z3.And([z3.Or([d[n] == ver.get_type("Abort") for d in all_decisions]) for n in range(ver.num_nodes)])
             )
     )
 
@@ -127,8 +127,8 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
             # then both abort and commit do not show up in the end states
             z3.Not(
                 z3.And(
-                    z3.Or([u == ver.get_type("Commit") for u in end_states]),
-                    z3.Or([u == ver.get_type("Abort") for u in end_states])
+                    z3.Or([z3.Or([d[n] == ver.get_type("Commit") for d in all_decisions]) for n in range(ver.num_nodes)]),
+                    z3.Or([z3.Or([d[n] == ver.get_type("Abort") for d in all_decisions]) for n in range(ver.num_nodes)])
                 )
             )
     )
@@ -151,14 +151,21 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
                 )
                 for n, start in enumerate(start_states)
             ]
-
     )
 
-    return z3.And(prop1, prop2, prop3, prop4, prop5)
+    # each nodes comes to a maximum of one decision
+    prop6 = z3.And(
+        [
+            z3.Sum([z3.If(z3.Or(d[n] == ver.get_type("Abort"), d[n] == ver.get_type("Commit")), 1, 0) for d in all_decisions]) < 2
+            for n in range(ver.num_nodes)
+        ]
+    )
+
+    return z3.And(prop1, prop2, prop3, prop4, prop5, prop6)
 
 # Add the transitions to the verifer
 print("Adding transitions")
-ver.add_transitions(read_from_transitions_file("full_transitions.txt"))
+ver.add_transitions(read_from_transitions_file("transitions_strict.txt"))
 
 # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
 print("Asserting protocol")

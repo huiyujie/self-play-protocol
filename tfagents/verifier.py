@@ -45,6 +45,7 @@ class SMVerifier():
 
         if mode != "node_independent":
             self.mode = 1
+            print("using node dependent mode")
 
     def __repr__(self):
         return f"num_nodes: {self.num_nodes}\nstate_type: {self.state_type}\ntransitions: {self.transitions}"
@@ -148,6 +149,7 @@ class SMVerifier():
                         )
                     )
                 else:
+                    print("node depnd constraint")
                     self.constraints.append(
                         z3.Implies(
                             z3.And([u == v for (u, v) in zip(t[0], [in_state[i]] + in_state)]),
@@ -236,48 +238,19 @@ class SMVerifier():
         # The final output state of each node based on the states in the final phase
         end_states = [z3.Const(f"f_n{i}", self.state_type) for i in range(self.num_nodes)]
 
-        early_decisions_made = [
-            z3.Or(
-                [
-                    z3.Or([phase[n] == edt for edt in self.early_decision_types])
-                    for phase in all_decisions
-                ]
-            )
-            for n in range(self.num_nodes)
-        ]
-        
-        for phase in all_decisions:
-            self.constraints.append(
-                z3.And(
-                    [
-                        z3.Implies(
-                            z3.Or([node == edt for edt in self.early_decision_types]),
-                            node == es
-                        )
-                        for node, es in zip(phase, end_states)
-                    ]
-                )
-            )
-
         for i, (curr_message, end_state) in enumerate(zip(curr_messages, end_states)):
             for t in self.transitions:
                 if self.mode == 0:
                     self.constraints.append(
                         z3.Implies(
-                            z3.And(
-                                z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
-                                z3.Not(early_decisions_made[i])
-                            ),
+                            z3.And([u == v for (u, v) in zip(t[0], curr_message)]),
                             z3.And([end_state == t[1]])
                         )
                     )
                 else:
                     self.constraints.append(
                         z3.Implies(
-                            z3.And(
-                                z3.And([u == v for (u, v) in zip(t[0], [curr_message[i]] + curr_message)]),
-                                z3.Not(early_decisions_made[i])
-                            ),
+                            z3.And([u == v for (u, v) in zip(t[0], [curr_message[i]] + curr_message)]),
                             z3.And([end_state == t[1]])
                         )
                     )
