@@ -67,7 +67,7 @@ class SMVerifier():
             print("===============================")
             print("message exchange:")
             print(messages[i])
-            if i+2 != self.num_nodes:
+            if i < len(decisions):
                 print("decision:")
                 print(decisions[i])
             else:
