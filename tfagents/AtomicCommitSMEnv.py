@@ -123,6 +123,14 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 log(this_func, f"change action")
                 return REWARDS["Bad"]
 
+            if transitions.count(State.Abort.value) > 1:
+                log(this_func, f"Abort twice")
+                return REWARDS["Bad"]
+
+            if transitions.count(State.Commit.value) > 1:
+                log(this_func, f"Commit twice")
+                return REWARDS["Bad"]
+
             # if State.DoNothingCommit.value in transitions and State.DoNothingAbort.value in transitions:
             #     log(this_func, f"conflict do nothing")
             #     return -1
