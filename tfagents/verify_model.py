@@ -112,6 +112,35 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
 
     return z3.And(prop1, prop2, prop3, prop4, prop5, prop6)
 
+def extra_constraints(all_decisions, all_messages):
+    print(all_messages)
+    # No Recover
+    # if a node losses a message, all messages after that must be lost
+    no_recover = z3.And(
+        [
+            z3.Implies(
+                z3.Or([all_messages[0][m][n] == ver.get_type("Lost_R1") for m in range(ver.num_nodes)]),
+                z3.And([all_messages[1][m][n] == ver.get_type("Lost_R2") for m in range(ver.num_nodes)]),
+            )
+            for n in range(ver.num_nodes)
+        ]
+    )
+
+
+    # Exceptions for impossible states
+    # Decision states and DoNothing cannot be mixed
+    impossible = z3.And(
+        [
+            z3.Implies(
+                z3.Or([z3.Or(phase[n] == ver.get_type("Commit"), phase[n] == ver.get_type("Abort")) for n in range(ver.num_nodes)]),
+                z3.And([phase[n] != ver.get_type("DoNothingCommit") for n in range(ver.num_nodes)])
+            )
+            for phase in all_decisions[1:]
+        ]
+    )
+
+    # TODO: every node must should receive the lost messages for no recovery!
+    return z3.And(no_recover, impossible)
 
 if __name__ == "__main__":
     
@@ -128,7 +157,6 @@ if __name__ == "__main__":
     # Add the transitions to the verifer
     print("Adding transitions")
     ver.add_transitions(read_from_transitions_file(args.t))
-
     # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
     print("Asserting protocol")
     ver.assert_protocol(
@@ -136,7 +164,8 @@ if __name__ == "__main__":
             args.r, # number of rounds
             [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
             [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")], # types that represent lost messages
-            [ver.get_type("Commit"), ver.get_type("Abort")]
+            [ver.get_type("Commit"), ver.get_type("Abort")],
+            protocol_constraints=extra_constraints
     )
 
     # Verify the protocol, this can take awhile depending on the complexity of the protocol and number of nodes
