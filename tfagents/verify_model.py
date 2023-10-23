@@ -1,58 +1,7 @@
 import z3
 import itertools
-
+import argparse
 import SM, verifier
-
-num_nodes = 3
-
-# Create a verifier instance, using the SM.State Enum
-# as the states in the state machine, with 5 participating
-# nodes
-ver = verifier.SMVerifier(SM.State, 3)
-
-
-"""
-Purely for example
-Defines a set of transitions that is trivially correct for
-the atomic commmit protocol. This would be replaced with an
-exaustive list of evaluations of the model.
-Returns an exhaustive list of possible transitions of the form
-[
-    [["LocalCommit", ..., "LocalCommit"], "Commit"],
-    ...
-]
-"""
-def dummy_correct_model(n):
-    transitions = []
-    node_states = [list(map(lambda x: x.name, SM.State))] * n
-    for t in itertools.product(*node_states):
-        comb = list(t)
-        if all(map(lambda x: x == SM.State.Commit.name or x == SM.State.LocalCommit.name, comb)):
-            transitions.append([comb, SM.State.Commit.name])
-        elif all(map(lambda x: x == SM.State.Abort.name or x == SM.State.LocalAbort.name, comb)):
-            transitions.append([comb, SM.State.Abort.name])
-        elif any(map(lambda x: x == SM.State.Lost_R1.name or x == SM.State.Lost_R2.name, comb)):
-            transitions.append([comb, SM.State.DoNothingCommit.name])
-        else:
-            transitions.append([comb, SM.State.DoNothingCommit.name])
-
-    return transitions
-
-# Inverse of the dummy correct model, always wrong
-def dummy_incorrect_model(n):
-    transitions = []
-    node_states = [list(map(lambda x: x.name, SM.State))] * n
-    for t in itertools.product(*node_states):
-        comb = list(t)
-        if all(map(lambda x: x == SM.State.Commit.name or x == SM.State.LocalCommit.name, comb)):
-            transitions.append([comb, SM.State.Abort.name])
-        elif all(map(lambda x: x == SM.State.Abort.name or x == SM.State.LocalAbort.name, comb)):
-            transitions.append([comb, SM.State.Commit.name])
-        else:
-            transitions.append([comb, SM.State.Abort.name])
-
-    return transitions
-
 
 
 def read_from_transitions_file(path):
@@ -163,20 +112,33 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
 
     return z3.And(prop1, prop2, prop3, prop4, prop5, prop6)
 
-# Add the transitions to the verifer
-print("Adding transitions")
-ver.add_transitions(read_from_transitions_file("transitions_strict.txt"))
 
-# Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
-print("Asserting protocol")
-ver.assert_protocol(
-        atomic_commit, # function that asserts properties of the protocol
-        2, # number of rounds
-        [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
-        [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")], # types that represent lost messages
-        [ver.get_type("Commit"), ver.get_type("Abort")]
-)
+if __name__ == "__main__":
+    
+    parser = argparse.ArgumentParser(description="Verify the learned model")
+    parser.add_argument("-t", default="transitions.txt", type=str, help="path to the transitions list")
+    parser.add_argument("-n", default=3, type=int, help="number of nodes the model was trained for")
+    parser.add_argument("-r", default=2, type=int, help="how many rounds does the model use")
+    args = parser.parse_args()
 
-# Verify the protocol, this can take awhile depending on the complexity of the protocol and number of nodes
-print("Verifying")
-ver.verify()
+    # Create a verifier instance, using the SM.State Enum
+    # as the states in the state machine, with 5 participating
+    # nodes
+    ver = verifier.SMVerifier(SM.State, args.n)
+    # Add the transitions to the verifer
+    print("Adding transitions")
+    ver.add_transitions(read_from_transitions_file(args.t))
+
+    # Add the properties of the protocol we want to ensure are satisfied, and how many phases will take place
+    print("Asserting protocol")
+    ver.assert_protocol(
+            atomic_commit, # function that asserts properties of the protocol
+            args.r, # number of rounds
+            [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
+            [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")], # types that represent lost messages
+            [ver.get_type("Commit"), ver.get_type("Abort")]
+    )
+
+    # Verify the protocol, this can take awhile depending on the complexity of the protocol and number of nodes
+    print("Verifying")
+    ver.verify()
