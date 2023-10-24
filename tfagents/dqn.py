@@ -93,7 +93,7 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
     log(this_func, f"{agent.collect_data_spec}")
     return agent
 
-def train(num_episodes, iteration, collect_iter, players):
+def train(num_episodes, iteration, collect_iter, players, save_dir):
     conf = configuration(players, collect_iter, num_episodes, iteration)
     conf.log()
     this_func = "TRAIN"
@@ -117,6 +117,7 @@ def train(num_episodes, iteration, collect_iter, players):
     tracker = Tracker(players, agents[0], evl)
     # check the initial policy
     evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
+    model_idx = 0
     for coll_it in range(collect_iter):
         print(f"COLLECT ITERATION: {coll_it+1}")
         done = False
@@ -150,6 +151,8 @@ def train(num_episodes, iteration, collect_iter, players):
                 print("###################")
                 print(f"EVALUATING")
                 pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
+                save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
+                model_idx += 1
                 # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
                 if pass_all:
                     print(f"PASS ALL")
@@ -176,7 +179,8 @@ if __name__ == "__main__":
     agent = train(num_episodes=opt.num_episodes,
                   iteration=opt.iteration,
                   collect_iter=opt.collect_iter,
-                  players=opt.players)
+                  players=opt.players,
+                  save_dir=opt.save_dir)
 
     if opt.save_dir:
         print(f"SAVE policy to {opt.save_dir}")
