@@ -156,7 +156,6 @@ class SMVerifier():
                         )
                     )
                 else:
-                    print("node depnd constraint")
                     self.constraints.append(
                         z3.Implies(
                             z3.And([u == v for (u, v) in zip(t[0], [in_state[i]] + in_state)]),

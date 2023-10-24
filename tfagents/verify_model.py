@@ -113,14 +113,14 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
     return z3.And(prop1, prop2, prop3, prop4, prop5, prop6)
 
 def extra_constraints(all_decisions, all_messages):
-    print(all_messages)
+
     # No Recover
     # if a node losses a message, all messages after that must be lost
     no_recover = z3.And(
         [
             z3.Implies(
                 z3.Or([all_messages[0][m][n] == ver.get_type("Lost_R1") for m in range(ver.num_nodes)]),
-                z3.And([all_messages[1][m][n] == ver.get_type("Lost_R2") for m in range(ver.num_nodes)]),
+                z3.And([all_messages[1][m][n] == ver.get_type("Lost_R2") if m != n else True for m in range(ver.num_nodes)]),
             )
             for n in range(ver.num_nodes)
         ]
@@ -139,7 +139,6 @@ def extra_constraints(all_decisions, all_messages):
         ]
     )
 
-    # TODO: every node must should receive the lost messages for no recovery!
     return z3.And(no_recover, impossible)
 
 if __name__ == "__main__":
