@@ -20,6 +20,7 @@ class SMVerifier():
 
     solver = z3.Solver()
     constraints = []
+    pc = None
 
     mode = 0
 
@@ -123,6 +124,12 @@ class SMVerifier():
         """
         return self.start_types
 
+    def protocol_constraints(self, pc):
+        """
+        Pass in any extra constraints to assert behavior of the protocol
+        """
+        self.pc = pc
+
     def phase(self, in_states, n):
         """
         A phase of transitions. For internal use.
@@ -149,7 +156,6 @@ class SMVerifier():
                         )
                     )
                 else:
-                    print("node depnd constraint")
                     self.constraints.append(
                         z3.Implies(
                             z3.And([u == v for (u, v) in zip(t[0], [in_state[i]] + in_state)]),
@@ -178,7 +184,7 @@ class SMVerifier():
 
         return (out_states, decision_states)
 
-    def assert_protocol(self, properties, phases, start_types, lost_types, early_decision_types):
+    def assert_protocol(self, properties, phases, start_types, lost_types, early_decision_types, protocol_constraints=None):
         """
         Pass in the conditions for the protocol to be correct.
 
@@ -254,9 +260,11 @@ class SMVerifier():
                             z3.And([end_state == t[1]])
                         )
                     )
-
+        
         all_decisions.append(end_states)
         self.solver.add(z3.And(self.constraints))
+        if protocol_constraints is not None:
+            self.solver.add(protocol_constraints(all_decisions, all_messages))
         self.solver.add(z3.Not(properties(start, end_states, all_decisions, all_messages)))
 
     def verify(self):
