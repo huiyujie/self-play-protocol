@@ -30,7 +30,7 @@ end is the list of z3 variables representing the final state of the nodes
 2. if at least one of the initial states are Abort, then all the final states should be Abort
 3. if there is a lost message in one of the phases, then both abort and commit do not show up together in the end states
 """
-def atomic_commit(start_states, end_states, all_decisions, all_messages):
+def atomic_commit(start_states, end_states, all_decisions, all_messages, ver):
 
     # Does a lost message appear somewhere in the message exchange portions
     lost_message = z3.Or(
@@ -112,7 +112,7 @@ def atomic_commit(start_states, end_states, all_decisions, all_messages):
 
     return z3.And(prop1, prop2, prop3, prop4, prop5, prop6)
 
-def extra_constraints(all_decisions, all_messages):
+def extra_constraints(all_decisions, all_messages, ver):
 
     # No Recover
     # if a node losses a message, all messages after that must be lost

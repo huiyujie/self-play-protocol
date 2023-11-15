@@ -1,5 +1,9 @@
 import copy
 import z3
+import SM
+
+enum_states = list(map(lambda s: s.name, SM.State))
+State, verifier_states = z3.EnumSort("State", enum_states)
 
 class SMVerifier():
 # Define the possible transitions through the state machine
@@ -38,9 +42,7 @@ class SMVerifier():
         """
 
         self.num_nodes = num_nodes
-        
-        enum_states = list(map(lambda s: s.name, states))
-        State, verifier_states = z3.EnumSort("State", enum_states)
+
         self.state_type = State
         self.type_mapping = dict(zip(enum_states, verifier_states))
 
@@ -264,8 +266,8 @@ class SMVerifier():
         all_decisions.append(end_states)
         self.solver.add(z3.And(self.constraints))
         if protocol_constraints is not None:
-            self.solver.add(protocol_constraints(all_decisions, all_messages))
-        self.solver.add(z3.Not(properties(start, end_states, all_decisions, all_messages)))
+            self.solver.add(protocol_constraints(all_decisions, all_messages, self))
+        self.solver.add(z3.Not(properties(start, end_states, all_decisions, all_messages, self)))
 
     def verify(self):
         """
@@ -295,6 +297,18 @@ class SMVerifier():
             print("protocol is CORRECT")
             print("Solver statistics:")
             print(self.solver.statistics())
+            return True
+        else:
+            print("unknown solution: couldn't identify whether there was a solution")
+            print("Solver statistics:")
+            print(self.solver.statistics())
+            return False
+
+    def verify_nolog(self):
+        result = self.solver.check()
+        if result == z3.sat:
+            return False
+        elif result == z3.unsat:
             return True
         else:
             print("unknown solution: couldn't identify whether there was a solution")
