@@ -132,10 +132,13 @@ def extra_constraints(all_decisions, all_messages, ver):
     impossible = z3.And(
         [
             z3.Implies(
-                z3.Or([z3.Or(phase[n] == ver.get_type("Commit"), phase[n] == ver.get_type("Abort")) for n in range(ver.num_nodes)]),
+                z3.And(
+                    z3.Or([z3.Or(phase[n] == ver.get_type("Commit"), phase[n] == ver.get_type("Abort")) for n in range(ver.num_nodes)]),
+                    z3.Or([phase[n] == ver.get_type("Lost_R1") for n in range(ver.num_nodes)])
+                ),
                 z3.And([phase[n] != ver.get_type("DoNothingCommit") for n in range(ver.num_nodes)])
             )
-            for phase in all_decisions[1:]
+            for phase in all_decisions[1:1] # just the first round
         ]
     )
 
