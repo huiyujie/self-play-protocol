@@ -1,10 +1,11 @@
 
 from tf_agents.trajectories import trajectory
 
+import verifier, SM
+from verify_model import atomic_commit, extra_constraints
+from visualize import get_transitions
 from utils import map_idx_to_action, log
 from AtomicCommit import reset_envs, step_envs
-from tf_agents.policies import py_tf_eager_policy
-from tf_agents.trajectories import time_step as ts
 
 
 def compute_avg_reward(envs, tf_envs, agents, episodes, players):
@@ -50,3 +51,20 @@ def compute_avg_reward(envs, tf_envs, agents, episodes, players):
 
     print(f"Failed case in total: {failed_case}")
         # print(f"{[ts.reward for ts in time_steps]}")
+
+def verify(load_dir, players):
+    print("Verifying...")
+    ver = verifier.SMVerifier(SM.State, players)
+    ver.add_transitions(get_transitions(players, load_dir))
+    ver.assert_protocol(
+            atomic_commit, # function that asserts properties of the protocol
+            2, # number of rounds
+            [ver.get_type("LocalCommit"), ver.get_type("LocalAbort")], # possible states for nodes to start in
+            [ver.get_type("Lost_R1"), ver.get_type("Lost_R2")], # types that represent lost messages
+            [ver.get_type("Commit"), ver.get_type("Abort")],
+            protocol_constraints=extra_constraints
+    )
+    return ver.verify_nolog()
+
+if __name__ == "__main__":
+    ret = verify("chkpt/dqn_5p_strict_v1.0_3", 5)

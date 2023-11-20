@@ -68,23 +68,37 @@ def round1_transition(players, policy, env, tf_env):
                 if state in edge:
                     print(edge)
 
-def all_transisions(players, policy, env, tf_env):
+def all_transisions(players, policy, env, tf_env, log=False):
+    transitions = []
+    state_mapping = {s.value: s.name for s in State}
     edges = {}
     combinations = list(itertools.product([1,2,3,4,5,6,7], repeat=players))
     for comb in combinations:
         comb = list(comb)
-        if comb == [7, 7, 7]:
-            print("7,7,7:1")
+        if all(e == 7 for e in comb):#TODO: don't hard code 7 and "Commit"
+            transitions.append([list(map(lambda x: state_mapping[x], comb)), "Commit"])
+            if log:
+                print(f"{','.join(map(str, comb))}:1")
             continue
         env.states = comb
         time_step = tf_env.reset()
         action_step = policy.action(time_step)
         action = int(action_step.action) + 1
-        print(f"{','.join(map(str, comb))}:{action}")
+        transitions.append([list(map(lambda x: state_mapping[x], comb)), state_mapping[action]])
+        if log:
+            print(f"{','.join(map(str, comb))}:{action}")
         if action in edges:
             edges[action].append(time_step.observation.numpy()[0].tolist())
         else:
             edges[action] = [time_step.observation.numpy()[0].tolist()]
+    return transitions
+
+def get_transitions(players, load_dir):
+    policy = restore_policy(load_dir)
+    multi_sm = MultiStateMachine(players)
+    env = AtomicCommitSMEnv(players, 0, multi_sm, None)
+    tf_env = tf_py_environment.TFPyEnvironment(env)
+    return all_transisions(players, policy, env, tf_env, False)
 
 def visualize():
     pass
@@ -103,6 +117,6 @@ if __name__ == "__main__":
     env = AtomicCommitSMEnv(opt.players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)
     player_idx = 0
-    round1_transition(opt.players, policy, env, tf_env)
-    round2_transition(opt.players, policy, env, tf_env)
-    # all_transisions(opt.players, policy, env, tf_env)
+    # round1_transition(opt.players, policy, env, tf_env)
+    # round2_transition(opt.players, policy, env, tf_env)
+    all_transisions(opt.players, policy, env, tf_env, log=True)

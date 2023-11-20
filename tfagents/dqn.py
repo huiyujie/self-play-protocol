@@ -13,7 +13,7 @@ from tf_agents.networks import sequential
 from AtomicCommitEnvSingle import AtomicCommitEnvSingle
 from replay_buffer import init_reverb_replay_buffer
 from AtomicCommitSM_driver import collect_data, evaluate
-from eval import compute_avg_reward
+from eval import verify
 from AtomicCommitSMEnv import AtomicCommitSMEnv
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
@@ -152,6 +152,7 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
                 print(f"EVALUATING")
                 pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
                 save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
+                pass_all = verify(f"{save_dir}_{model_idx}", players)
                 model_idx += 1
                 # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
                 if pass_all:
