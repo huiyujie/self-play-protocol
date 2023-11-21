@@ -40,7 +40,7 @@ class SMVerifier():
 
         threads is not yet implemented!
         """
-
+        self.constraints = []
         self.num_nodes = num_nodes
 
         self.state_type = State
