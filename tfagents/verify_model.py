@@ -128,13 +128,13 @@ def extra_constraints(all_decisions, all_messages, ver):
 
 
     # Exceptions for impossible states
-    # Decision states and DoNothing cannot be mixed
+    # Decision states and DoNothing cannot be mixed (unless there is a lost message)
     impossible = z3.And(
         [
             z3.Implies(
                 z3.And(
                     z3.Or([z3.Or(phase[n] == ver.get_type("Commit"), phase[n] == ver.get_type("Abort")) for n in range(ver.num_nodes)]),
-                    z3.Or([phase[n] == ver.get_type("Lost_R1") for n in range(ver.num_nodes)])
+                    z3.And([phase[n] != ver.get_type("Lost_R1") for n in range(ver.num_nodes)])
                 ),
                 z3.And([phase[n] != ver.get_type("DoNothingCommit") for n in range(ver.num_nodes)])
             )
