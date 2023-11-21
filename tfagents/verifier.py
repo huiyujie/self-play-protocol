@@ -46,6 +46,11 @@ class SMVerifier():
         self.state_type = State
         self.type_mapping = dict(zip(enum_states, verifier_states))
 
+        self.lost_types = None
+        self.solver = z3.Solver()
+        self.pc = None
+
+        self.mode = 0
         if mode != "node_independent":
             self.mode = 1
             print("using node dependent mode")
