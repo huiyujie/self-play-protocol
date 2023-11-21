@@ -92,19 +92,19 @@ class evaluator():
         # print(f"Solution {[State.LocalCommit.value] * self.players} ---> {int(action_step.action)+1} "
         #       f"({meanings[int(action_step.action)+1]})")
         if not self.eval_comb(env, tf_env, policy, self.localcommits_lost_allcomb, "local commits + lost",
-                       State.Abort.value if self.solution == 1 else State.DoNothingCommit.value):
+                       State.Abort.value, is_multiple_answer=True):
             ret = False
         if not self.eval_comb(env, tf_env, policy, self.any_localabort_allcomb, "any local aborts",
-                       State.Abort.value):
+                       State.Abort.value, is_multiple_answer=True):
             ret = False
         if not self.eval_comb(env, tf_env, policy, self.any_abort_allcomb, "any abort (except only abort and lost)",
-                       State.Abort.value):
+                       State.Abort.value, is_multiple_answer=True):
             ret = False
         if not self.eval_comb(env, tf_env, policy, self.onlyabort_lost_allcomb, "only abort and lost",
                               State.Abort.value, is_multiple_answer=True):
             ret = False
         if not self.eval_comb(env, tf_env, policy, self.all_donothing_allcomb, "all do nothing",
-                       State.Commit.value if self.solution == 1 else State.Abort.value):
+                       State.Abort.value):
             ret = False
         if not self.eval_comb(env, tf_env, policy, self.donothing_lost_allcomb, "do nothing + lost",
                        State.DoNothingCommit.value):
@@ -114,7 +114,7 @@ class evaluator():
                                   State.Commit.value, is_multiple_answer=True):
                 ret = False
             if not self.eval_comb(env, tf_env, policy, self.any_commit_allcomb, "any commit (except only commit and lost)",
-                       State.Commit.value):
+                       State.Commit.value, is_multiple_answer=True):
                 ret = False
         return ret
 
