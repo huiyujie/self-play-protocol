@@ -20,31 +20,32 @@ never_seen_list = [
     [3,2,3], [3,3,2], [2,3,3],
 
 ]
-def round2_transition(players, policy, env, tf_env):
-    edges = {}
-    combinations = list(itertools.product(round2, repeat=players))
-    for comb in combinations:
+
+def traverse_combs(combs, policy, env, tf_env, log=False):
+    transitions = []
+    state_mapping = {s.value: s.name for s in State}
+    for comb in combs:
         comb = list(comb)
+        if all(e == 7 for e in comb):#TODO: don't hard code 7 and "Commit"
+            transitions.append([list(map(lambda x: state_mapping[x], comb)), "Commit"])
+            if log:
+                print(f"{','.join(map(str, comb))}:1")
+            continue
         env.states = comb
         time_step = tf_env.reset()
         action_step = policy.action(time_step)
         action = int(action_step.action) + 1
-        print(f"{','.join(map(str, comb))}:{action}")
-        if action in edges:
-            edges[action].append(time_step.observation.numpy()[0].tolist())
-        else:
-            edges[action] = [time_step.observation.numpy()[0].tolist()]
+        transitions.append([list(map(lambda x: state_mapping[x], comb)), state_mapping[action]])
+    return transitions
 
-    for key in edges:
-        for state in [State.Commit.value, State.Abort.value, State.DoNothingCommit.value]:
-            print(f"{meanings[state]} --> {meanings[key]}")
-            for edge in edges[key]:
-                if edge in never_seen_list:
-                    continue
-                if State.Commit.value in edge and State.Abort.value in edge:
-                    continue
-                if state in edge:
-                    print(edge)
+def get_transitions_by_round(players, policy, env, tf_env, log=False):
+    transitions = []
+    round1_comb = list(itertools.product(round1, repeat=players))
+    transitions.extend(traverse_combs(round1_comb, policy, env, tf_env, log))
+    round2_comb = list(itertools.product(round2, repeat=players))
+    transitions.extend(traverse_combs(round2_comb, policy, env, tf_env, log))
+
+    return transitions
 
 def round1_transition(players, policy, env, tf_env):
     edges = {}
@@ -98,7 +99,7 @@ def get_transitions(players, load_dir):
     multi_sm = MultiStateMachine(players)
     env = AtomicCommitSMEnv(players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)
-    return all_transisions(players, policy, env, tf_env, False)
+    return get_transitions_by_round(players, policy, env, tf_env, False)
 
 def visualize():
     pass
