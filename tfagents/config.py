@@ -20,6 +20,7 @@ REWARDS = {
 ALL_COMMITS_RATIO = 0.5
 CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
+IS_ENCODED_HISTORY = False
 class configuration():
     def __init__(self, players, collect_iter, collect_episodes, iterations):
         self.players = players
@@ -27,7 +28,6 @@ class configuration():
         self.collect_episodes = collect_episodes
         self.iterations = iterations
         self.is_memory = False
-        self.is_encoded_history = False
 
     def log(self):
         print("rewards: ", REWARDS)
@@ -39,4 +39,4 @@ class configuration():
         print("crash_ratio: ", CRASH_RATIO)
         print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)
         print("is_memory: ", self.is_memory)
-        print("is_encoded_history: ", self.is_encoded_history)
+        print("is_encoded_history: ", IS_ENCODED_HISTORY)

@@ -67,4 +67,5 @@ def verify(load_dir, players):
     return ver.verify_nolog()
 
 if __name__ == "__main__":
-    ret = verify("chkpt/dqn_5p_strict_v1.0_3", 5)
+    ret = verify("chkpt/dqn_5p_strict_v1.0", 5)
+    print(ret)

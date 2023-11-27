@@ -35,6 +35,8 @@ def traverse_combs(combs, policy, env, tf_env, log=False):
         time_step = tf_env.reset()
         action_step = policy.action(time_step)
         action = int(action_step.action) + 1
+        if log:
+            print(f"{','.join(map(str, comb))}:{action}")
         transitions.append([list(map(lambda x: state_mapping[x], comb)), state_mapping[action]])
     return transitions
 
@@ -120,4 +122,4 @@ if __name__ == "__main__":
     player_idx = 0
     # round1_transition(opt.players, policy, env, tf_env)
     # round2_transition(opt.players, policy, env, tf_env)
-    all_transisions(opt.players, policy, env, tf_env, log=True)
+    get_transitions_by_round(opt.players, policy, env, tf_env, log=True)
