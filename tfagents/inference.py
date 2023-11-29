@@ -7,6 +7,7 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
 from AtomicCommitSM_driver import evaluate
 from SM import State, meanings
+from config import IS_ENCODED_HISTORY
 from utils import parse_arg, action_map
 
 import numpy as np
@@ -120,6 +121,8 @@ class evaluator():
 
     def eval_comb(self, env, tf_env, policy, setting, name, correct, is_multiple_answer=False):
         print(name)
+        if IS_ENCODED_HISTORY:
+            setting = add_local_state(setting)
         ret = True
         for comb in setting:
             is_correct = True
@@ -158,6 +161,22 @@ class evaluator():
             if is_correct:
                 print(f"Correct: {comb} ---> {action_value} ({meanings[action_value]})")
         return ret
+
+'''
+    Generate new combs with all possible encoded history
+    Should call this function before every **eval_comb** function
+'''
+def add_local_state(combs):
+    new_combs = []
+    for comb in combs:
+        unique_states = list(set(comb))
+        for l in unique_states:
+            if l == int(State.Lost_R1.value) or l == int(State.Lost_R2.value):
+                continue
+            new_comb = comb.copy()
+            new_comb.insert(0, l)
+            new_combs.append(new_comb)
+    return new_combs
 
 def all_localcommits(players):
     return [[State.LocalCommit.value] * players]

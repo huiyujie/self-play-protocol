@@ -4,7 +4,7 @@ import time
 import numpy as np
 
 from SM import State
-from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO
+from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO, IS_ENCODED_HISTORY
 from utils import construct_bits_string, log
 
 
@@ -90,7 +90,10 @@ def insert_failure(envs, input_states, round, nocrash = False):
         envs[i].crash()
     for idx, env in enumerate(envs):
         if idx in new_crashed_nodes or idx in crash_nodes:
-            env.states = [State.Dummy.value] * players
+            if IS_ENCODED_HISTORY:
+                env.states = [State.Dummy.value] * (players + 1)
+            else:
+                env.states = [State.Dummy.value] * players
             continue
         next_states = input_states[:]
         for i in range(players):
@@ -102,6 +105,8 @@ def insert_failure(envs, input_states, round, nocrash = False):
                         next_states[i] = State.Lost_R1.value
                     else:
                         next_states[i] = State.Lost_R2.value
+        if IS_ENCODED_HISTORY:
+            next_states.insert(0, env.state_machine[-1])
         env.states = next_states[:]
 
     crash_nodes.update(set(new_crashed_nodes))

@@ -6,7 +6,7 @@ from tf_agents.specs import array_spec
 from tf_agents.trajectories import time_step as ts
 
 from SM import State
-from config import REWARDS
+from config import REWARDS, IS_ENCODED_HISTORY
 from utils import log
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
@@ -14,7 +14,10 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.idx = index
         self.is_crash = False
         self.players = players
-        self.obs_shape = players
+        if IS_ENCODED_HISTORY:
+            self.obs_shape = players + 1
+        else:
+            self.obs_shape = players
         self.conf = conf
         # action: transition to any states
         #TODO: Real action space is [1,3]

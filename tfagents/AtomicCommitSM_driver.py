@@ -61,7 +61,7 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
                 #     continue
 
                 # Optinal: if the input is all local commits, then force to Commit
-                if np.equal(time_steps[i].observation, [int(State.LocalCommit.value)] * players).all():
+                if np.all(time_steps[i].observation == int(State.LocalCommit.value)):
                     actions.append(int(State.Commit.value))
                     new_action_step = action_step.replace(action=np.array(int(State.Commit.value)-1,
                                                                           dtype=np.int32))
@@ -115,14 +115,14 @@ def collect_data(envs, tf_envs, agent, observer, steps, players):
             if i in envs[0].crash_nodes:
                 if envs[i].state_machine.final_decision is not None and envs[i].is_conflict:
                     trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
-                    if not np.equal(trajs[i][0].observation, [int(State.LocalCommit.value)] * players).all():
+                    if not np.all(time_steps[i].observation == int(State.LocalCommit.value)):
                         log(this_func, f"Store {trajs[i][0]} into buffer 0")
                         observer[0](trajs[i][0])
                 continue
             trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
             trajs[i][1] = trajs[i][1].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
             for traj in trajs[i]:
-                if not np.equal(traj.observation, [int(State.LocalCommit.value)] * players).all():
+                if not np.all(traj.observation == int(State.LocalCommit.value)):
                     log(this_func, f"Store {traj} into buffer 0")
                     observer[0](traj)
         num_steps += 1
@@ -150,7 +150,7 @@ def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
                     actions.append(int(State.Dummy.value))
                     action_steps.append(action_step)
                     continue
-                if np.equal(time_steps[i].observation, [int(State.LocalCommit.value)] * players).all():
+                if np.all(time_steps[i].observation == int(State.LocalCommit.value)):
                     actions.append(int(State.Commit.value))
                     # new_action_step = action_step.replace(action=np.array(0, dtype=np.int32))
                     action_steps.append(action_step)

@@ -2,6 +2,7 @@
 from tf_agents.trajectories import trajectory
 
 import verifier, SM
+from config import IS_ENCODED_HISTORY
 from verify_model import atomic_commit, extra_constraints
 from visualize import get_transitions
 from utils import map_idx_to_action, log
@@ -52,9 +53,12 @@ def compute_avg_reward(envs, tf_envs, agents, episodes, players):
     print(f"Failed case in total: {failed_case}")
         # print(f"{[ts.reward for ts in time_steps]}")
 
-def verify(load_dir, players):
+def verify(load_dir, players, log=False):
     print("Verifying...")
-    ver = verifier.SMVerifier(SM.State, players)
+    if IS_ENCODED_HISTORY:
+        ver = verifier.SMVerifier(SM.State, players, mode="encoded")
+    else:
+        ver = verifier.SMVerifier(SM.State, players)
     ver.add_transitions(get_transitions(players, load_dir))
     ver.assert_protocol(
             atomic_commit, # function that asserts properties of the protocol
@@ -64,8 +68,10 @@ def verify(load_dir, players):
             [ver.get_type("Commit"), ver.get_type("Abort")],
             protocol_constraints=extra_constraints
     )
+    if log:
+        return ver.verify()
     return ver.verify_nolog()
 
 if __name__ == "__main__":
-    ret = verify("chkpt/dqn_5p_strict_v1.0", 5)
+    ret = verify("chkpt/dqn_5p_strict_encode_v0.0", 5, True)
     print(ret)

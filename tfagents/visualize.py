@@ -4,7 +4,7 @@ from checkpoint import restore_policy
 from MultiSM import MultiStateMachine
 from AtomicCommitSMEnv import AtomicCommitSMEnv
 from SM import State, meanings
-from config import configuration
+from config import configuration, IS_ENCODED_HISTORY
 from utils import parse_arg
 import itertools
 import numpy as np
@@ -43,8 +43,12 @@ def traverse_combs(combs, policy, env, tf_env, log=False):
 def get_transitions_by_round(players, policy, env, tf_env, log=False):
     transitions = []
     round1_comb = list(itertools.product(round1, repeat=players))
+    if IS_ENCODED_HISTORY:
+        round1_comb = add_local(round1_comb)
     transitions.extend(traverse_combs(round1_comb, policy, env, tf_env, log))
     round2_comb = list(itertools.product(round2, repeat=players))
+    if IS_ENCODED_HISTORY:
+        round2_comb = add_local(round2_comb)
     transitions.extend(traverse_combs(round2_comb, policy, env, tf_env, log))
 
     return transitions
@@ -105,6 +109,18 @@ def get_transitions(players, load_dir):
 
 def visualize():
     pass
+
+def add_local(combs):
+    new_combs = []
+    for comb in combs:
+        unique_state = list(set(comb))
+        for u in unique_state:
+            if u == int(State.Lost_R1.value) or u == int(State.Lost_R2.value):
+                continue
+            new_comb = list(comb).copy()
+            new_comb.insert(0, u)
+            new_combs.append(new_comb)
+    return new_combs
 
 
 if __name__ == "__main__":
