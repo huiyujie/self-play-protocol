@@ -21,6 +21,7 @@ ALL_COMMITS_RATIO = 0.5
 CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
+FC_LAYER_PARAMS = (128, 64, 16, )
 class configuration():
     def __init__(self, players, collect_iter, collect_episodes, iterations):
         self.players = players
@@ -40,3 +41,4 @@ class configuration():
         print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)
         print("is_memory: ", self.is_memory)
         print("is_encoded_history: ", IS_ENCODED_HISTORY)
+        print("fc_layer_params: ", FC_LAYER_PARAMS)

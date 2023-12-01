@@ -19,7 +19,7 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
 from inference import evaluator
 from custom_dqn_agent import DqnAgent
-from config import configuration
+from config import configuration, FC_LAYER_PARAMS
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
@@ -27,7 +27,6 @@ from utils import print_digit_information, log, parse_arg
 batch_size = 64
 num_parallel_calls = 16
 def init_q_net(env):
-    fc_layer_params = (128, 64, 16, )
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
 
@@ -45,7 +44,7 @@ def init_q_net(env):
     # QNetwork consists of a sequence of Dense layers followed by a dense layer
     # with `num_actions` units to generate one q_value per available action as
     # its output.
-    dense_layers = [dense_layer(num_units) for num_units in fc_layer_params]
+    dense_layers = [dense_layer(num_units) for num_units in FC_LAYER_PARAMS]
     q_values_layer = tf.keras.layers.Dense(
         num_actions,
         activation=None,
