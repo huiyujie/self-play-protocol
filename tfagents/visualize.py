@@ -100,8 +100,7 @@ def all_transisions(players, policy, env, tf_env, log=False):
             edges[action] = [time_step.observation.numpy()[0].tolist()]
     return transitions
 
-def get_transitions(players, load_dir):
-    policy = restore_policy(load_dir)
+def get_transitions(players, policy):
     multi_sm = MultiStateMachine(players)
     env = AtomicCommitSMEnv(players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)

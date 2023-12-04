@@ -140,7 +140,7 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
             train_loss = agents[0].my_train(exp, targets).loss
             loss += train_loss.numpy()
 
-            if (it+1) % int(iteration / 10) == 0:
+            if (it+1) % int(iteration / 100) == 0:
                 print("##################################################")
                 print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
                 print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
@@ -150,11 +150,12 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
                 print("###################")
                 print(f"EVALUATING")
                 # pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
-                save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
-                pass_all = verify(f"{save_dir}_{model_idx}", players)
+                # save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
+                pass_all = verify(agents[0].policy, players)
                 model_idx += 1
                 # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
                 if pass_all:
+                    save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
                     print(f"PASS ALL")
                     done = True
                     break
