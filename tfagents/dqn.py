@@ -112,8 +112,8 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
         agents[i] = init_agent(envs[i], tf_envs[i], iteration, collect_iter)
         observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
-    evl = evaluator(players, agents[0])
-    tracker = Tracker(players, agents[0], evl)
+    # evl = evaluator(players, agents[0])
+    # tracker = Tracker(players, agents[0], evl)
     # check the initial policy
     # evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
     model_idx = 0
@@ -131,11 +131,12 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
         for it in range(iteration):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
-            if conf.is_memory:
-                targets = tracker.track_all(exp)
-            else:
-                tracker.track_all(exp)
-                targets = exp.reward.numpy()
+            # if conf.is_memory:
+            #     targets = tracker.track_all(exp)
+            # else:
+            #     tracker.track_all(exp)
+            #     targets = exp.reward.numpy()
+            targets = exp.reward.numpy()
             # tracker.get_action_reward_count(exp)
             train_loss = agents[0].my_train(exp, targets).loss
             loss += train_loss.numpy()
