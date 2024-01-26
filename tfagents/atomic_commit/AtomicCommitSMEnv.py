@@ -5,8 +5,8 @@ from tf_agents.environments import py_environment
 from tf_agents.specs import array_spec
 from tf_agents.trajectories import time_step as ts
 
-from SM import State
 from config import REWARDS, IS_ENCODED_HISTORY
+from atomic_commit.State import State
 from utils import log
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):

@@ -12,7 +12,7 @@ import numpy as np
 from utils import log, hash_observation
 from SM import State
 
-def collect_data(envs, tf_envs, agent, observer, steps, players):
+def collect_data(envs, agent, observer, steps, players):
     this_func = "collect_data"
 
     num_steps = 0

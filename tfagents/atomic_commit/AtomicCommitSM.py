@@ -3,8 +3,8 @@ import time
 
 import numpy as np
 
-from SM import State
 from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO, IS_ENCODED_HISTORY
+from atomic_commit.State import State
 from utils import construct_bits_string, log
 
 

@@ -2,8 +2,6 @@ import copy
 import z3
 import SM
 
-enum_states = list(map(lambda s: s.name, SM.State))
-State, verifier_states = z3.EnumSort("State", enum_states)
 
 class SMVerifier():
 # Define the possible transitions through the state machine
@@ -40,6 +38,9 @@ class SMVerifier():
 
         threads is not yet implemented!
         """
+        enum_states = list(map(lambda s: s.name, SM.State))
+        State, verifier_states = z3.EnumSort("State", enum_states)
+
         self.constraints = []
         self.num_nodes = num_nodes
 
