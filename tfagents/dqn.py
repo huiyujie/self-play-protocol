@@ -1,4 +1,3 @@
-import copy
 import random
 import time
 
@@ -10,17 +9,14 @@ from tf_agents.specs import tensor_spec
 from tf_agents.utils import common
 from tf_agents.networks import sequential
 
-from AtomicCommitEnvSingle import AtomicCommitEnvSingle
 from replay_buffer import init_reverb_replay_buffer
-from AtomicCommitSM_driver import collect_data, evaluate
-from eval import verify
-from AtomicCommitSMEnv import AtomicCommitSMEnv
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
-from inference import evaluator
 from custom_dqn_agent import DqnAgent
 from config import configuration, FC_LAYER_PARAMS
-from track import Tracker
+from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
+from import_functions import import_driver, import_verifier
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
@@ -92,16 +88,23 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
     log(this_func, f"{agent.collect_data_spec}")
     return agent
 
-def train(num_episodes, iteration, collect_iter, players, save_dir):
-    conf = configuration(players, collect_iter, num_episodes, iteration)
+def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
+    conf = configuration(players, protocol, collect_iter, num_episodes, iteration)
+    # import functions based on protocol
+    collect_data = import_driver(protocol)
+    verify = import_verifier(protocol)
+
     conf.log()
     this_func = "TRAIN"
     envs = [None] * players
     tf_envs = [None] * players
     datasets = [None] * players
-    multi_sm = MultiStateMachine(players)
+    multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
+        if protocol == "atomic_commit":
+            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
+        elif protocol == "distributed_locking":
+            envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     agents = [None] * players
@@ -121,13 +124,14 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
         print(f"COLLECT ITERATION: {coll_it+1}")
         done = False
         random.seed(time.perf_counter())
-        collect_data(envs, tf_envs, agents, observers, num_episodes, players)
+        collect_data(envs, agents, observers, num_episodes, players)
         for i in range(players):
             datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
 
         loss = 0.
+        s = time.time()
         for it in range(iteration):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
@@ -142,9 +146,13 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
             loss += train_loss.numpy()
 
             if (it+1) % int(iteration / 100) == 0:
+                e = time.time()
+                elapse = e - s
+                s = time.time()
                 print("##################################################")
                 print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
                 print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
+                print(f"Profile: elapse {elapse} seconds for training")
                 # tracker.get_all_states()
                 # tracker.clear_all()
                 loss = 0.
@@ -152,7 +160,10 @@ def train(num_episodes, iteration, collect_iter, players, save_dir):
                 print(f"EVALUATING")
                 # pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
                 # save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
-                pass_all = verify(agents[0].policy, players)
+                s_v = time.time()
+                pass_all = verify(agents[0].policy, players, protocol)
+                e_v = time.time()
+                print(f"Profile: elapse {e_v - s_v} seconds for verifying")
                 model_idx += 1
                 # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
                 if pass_all:
@@ -182,6 +193,7 @@ if __name__ == "__main__":
                   iteration=opt.iteration,
                   collect_iter=opt.collect_iter,
                   players=opt.players,
+                  protocol=opt.protocol,
                   save_dir=opt.save_dir)
 
     if opt.save_dir:

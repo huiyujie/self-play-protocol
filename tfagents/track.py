@@ -1,14 +1,13 @@
 from tf_agents.environments import tf_py_environment
-from tf_agents.trajectories import time_step as ts
 
 from MultiSM import MultiStateMachine
-from AtomicCommitSMEnv import AtomicCommitSMEnv
+from tfagents.atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from collections import defaultdict
 
 import numpy as np
 
-from inference import evaluator, get_meanings
-from SM import meanings, State
+from inference import get_meanings
+from atomic_commit.State import State, meanings
 
 LA = int(State.LocalAbort.value)
 LC = int(State.LocalCommit.value)

@@ -1,0 +1,17 @@
+
+
+
+def import_driver(protocol):
+    if protocol == "atomic_commit":
+        from tfagents.atomic_commit.AtomicCommitSM_driver import collect_data
+    if protocol == "distributed_locking":
+        from distributed_locking.DistributedLocking_driver import collect_data
+    return collect_data
+
+def import_verifier(protocol):
+    if protocol == "atomic_commit":
+        from tfagents.atomic_commit.eval import verify
+    if protocol == "distributed_locking":
+        from distributed_locking.eval import verify
+    return verify
+

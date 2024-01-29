@@ -2,14 +2,11 @@ from tf_agents.environments import tf_py_environment
 
 from checkpoint import restore_policy
 from MultiSM import MultiStateMachine
-from AtomicCommitSMEnv import AtomicCommitSMEnv
-from SM import State, meanings
-from config import configuration, IS_ENCODED_HISTORY
+from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from config import IS_ENCODED_HISTORY
+from atomic_commit.State import State, meanings
 from utils import parse_arg
 import itertools
-import numpy as np
-
-from tf_agents.trajectories import time_step as ts
 
 round2 = [State.Commit.value, State.Abort.value, State.DoNothingCommit.value, State.Lost_R2.value]
 round1 = [State.Lost_R1.value, State.LocalCommit.value, State.LocalAbort.value]
@@ -100,8 +97,8 @@ def all_transisions(players, policy, env, tf_env, log=False):
             edges[action] = [time_step.observation.numpy()[0].tolist()]
     return transitions
 
-def get_transitions(players, policy):
-    multi_sm = MultiStateMachine(players)
+def get_transitions(players, policy, protocol):
+    multi_sm = MultiStateMachine(players, protocol)
     env = AtomicCommitSMEnv(players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)
     return get_transitions_by_round(players, policy, env, tf_env, False)

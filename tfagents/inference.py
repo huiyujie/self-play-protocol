@@ -2,11 +2,10 @@ import itertools
 
 from tf_agents.environments import tf_py_environment
 
-from AtomicCommitSMEnv import AtomicCommitSMEnv
+from tfagents.atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
-from AtomicCommitSM_driver import evaluate
-from SM import State, meanings
+from atomic_commit.State import State, meanings
 from config import IS_ENCODED_HISTORY
 from utils import parse_arg, action_map
 

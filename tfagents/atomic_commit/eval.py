@@ -1,9 +1,8 @@
-
-from tf_agents.trajectories import trajectory
-
+import sys
+sys.path.append("../")
 import verifier, SM
-from config import IS_ENCODED_HISTORY
 from checkpoint import restore_policy
+from config import IS_ENCODED_HISTORY
 from verify_model import atomic_commit, extra_constraints
 from visualize import get_transitions
 
@@ -27,6 +26,6 @@ def verify(policy, players, protocol, log=False):
     return ver.verify_nolog()
 
 if __name__ == "__main__":
-    policy = restore_policy("chkpt/dqn_7p_strict_v0.1")
-    ret = verify(policy, 7, True)
+    policy = restore_policy("../chkpt/test")
+    ret = verify(policy, 3, "atomic_commit", True)
     print(ret)

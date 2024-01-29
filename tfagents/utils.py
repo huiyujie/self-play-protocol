@@ -21,6 +21,9 @@ def parse_arg():
     parser.add_argument("--collect_iter", type=int, default=3, help="number of iterations to collect data")
     parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
     parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
+    parser.add_argument("--protocol", type=str, help="protocol type",
+                        choices=["atomic_commit", "distributed_locking"],
+                        required=True)
 
     opt = parser.parse_args()
     return opt
