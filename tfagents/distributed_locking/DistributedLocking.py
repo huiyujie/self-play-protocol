@@ -8,7 +8,7 @@ def reset_envs(envs, players, input=None):
     for env in envs:
         env.my_reset()
 
-    if not input:
+    if input is None:
         s = random.randint(0, 2 ** players - 1)
     else:
         s = input

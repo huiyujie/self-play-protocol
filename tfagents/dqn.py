@@ -161,7 +161,7 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
                 # pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
                 # save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
                 s_v = time.time()
-                pass_all = verify(agents[0].policy, players, protocol)
+                pass_all = verify(agents[0].policy, players, protocol, False)
                 e_v = time.time()
                 print(f"Profile: elapse {e_v - s_v} seconds for verifying")
                 model_idx += 1

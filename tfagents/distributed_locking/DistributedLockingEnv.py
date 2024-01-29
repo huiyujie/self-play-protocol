@@ -90,6 +90,7 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             log(this_func, f"Multiple nodes ({enter_cs_str}) enter CS, negative reward")
             return REWARDS["Bad"]
 
+        #TODO: it should be any one want a lock or I want a lock?
         if global_need_lock.count(int(State.Need.value)) > 0:
 
             # r3: If some node wants to enter cs but no one entered cs, negative rewards

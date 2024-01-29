@@ -8,6 +8,7 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
 from distributed_locking.DistributedLocking import reset_envs, step_envs
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
+from distributed_locking.State import meaning_mapping
 from utils import log
 
 
@@ -24,25 +25,30 @@ def verify(policy, players, protocol, is_log=False):
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # traverse all possible input space
 
-    for i in range(2**players - 1):
+    for i in range(2**players):
         reset_envs(envs, players, input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
-        for i in range(players):
-            time_steps[i] = tf_envs[i].reset()
+        for p_idx in range(players):
+            time_steps[p_idx] = tf_envs[p_idx].reset()
 
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
             action_steps = []
             actions = []
-            for i in range(players):
-                action_step = policy.action(time_steps[i])
+            for p_idx in range(players):
+                action_step = policy.action(time_steps[p_idx])
                 action_steps.append(action_step)
                 actions.append(int(action_step.action))
+                if is_log:
+                    # print(policy.wrapped_policy._q_network(time_steps[p_idx].observation))
+
+                    print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
+                          f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
             step_envs(envs, actions, players)
-            for i in range(players):
-                next_time_steps[i] = tf_envs[i].step(action_steps[i])
+            for p_idx in range(players):
+                next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
             time_steps = next_time_steps[:]
 
@@ -54,6 +60,6 @@ def verify(policy, players, protocol, is_log=False):
     return True
 
 if __name__ == "__main__":
-    policy = restore_policy("../chkpt/test")
+    policy = restore_policy("../chkpt/dl_3p_v0.1")
     ret = verify(policy, 3, "distributed_locking", True)
     print(ret)
