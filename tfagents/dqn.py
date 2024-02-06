@@ -17,10 +17,12 @@ from config import configuration, FC_LAYER_PARAMS
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier
+from inference import evaluator
+from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
-batch_size = 64
+batch_size = 50
 num_parallel_calls = 16
 def init_q_net(env):
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
@@ -73,14 +75,14 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
         power=1
     )
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=lr)
+    optimizer = tf.keras.optimizers.Adam(learning_rate=0.001)
     agent = DqnAgent(
         tf_env.time_step_spec(),
         tf_env.action_spec(),
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=epsilon,
+        epsilon_greedy=0.3,
         td_errors_loss_fn=common.element_wise_squared_loss,
         train_step_counter=train_step_counter)
 
@@ -116,68 +118,35 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
         observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
     # evl = evaluator(players, agents[0])
-    # tracker = Tracker(players, agents[0], evl)
+    tracker = Tracker(players, agents[0], None, protocol)
     # check the initial policy
     # evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
-    model_idx = 0
     for coll_it in range(collect_iter):
-        print(f"COLLECT ITERATION: {coll_it+1}")
-        done = False
         random.seed(time.perf_counter())
-        collect_data(envs, agents, observers, num_episodes, players)
-        for i in range(players):
-            datasets[i] = iter(buffers[i].as_dataset(num_parallel_calls=num_parallel_calls,
+        collect_data(envs, agents, observers, 10, players)
+        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
-
-        loss = 0.
-        s = time.time()
-        for it in range(iteration):
-            exp, unused_info = next(datasets[0])
-            log(this_func, f"exp: {exp}")
-            # if conf.is_memory:
-            #     targets = tracker.track_all(exp)
-            # else:
-            #     tracker.track_all(exp)
-            #     targets = exp.reward.numpy()
-            targets = exp.reward.numpy()
-            # tracker.get_action_reward_count(exp)
-            train_loss = agents[0].my_train(exp, targets).loss
-            loss += train_loss.numpy()
-
-            if (it+1) % int(iteration / 100) == 0:
-                e = time.time()
-                elapse = e - s
-                s = time.time()
-                print("##################################################")
-                print(f"Current Epsilon: {agents[0].collect_policy._get_epsilon()}")
-                print(f"COLLECT ITER: {coll_it+1}, ITER {it+1}: avg_loss: {np.round(loss / 100, 5)}")
-                print(f"Profile: elapse {elapse} seconds for training")
-                # tracker.get_all_states()
-                # tracker.clear_all()
-                loss = 0.
-                print("###################")
-                print(f"EVALUATING")
-                # pass_all = evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
-                # save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
-                s_v = time.time()
-                pass_all = verify(agents[0].policy, players, protocol, False)
-                e_v = time.time()
-                print(f"Profile: elapse {e_v - s_v} seconds for verifying")
-                model_idx += 1
-                # failed_case = evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players)
-                if pass_all:
-                    save_policy(f"{save_dir}_{model_idx}", agents[0].policy)
-                    print(f"PASS ALL")
-                    done = True
-                    break
-
-        if done:
+        exp, unused_info = next(datasets[0])
+        log(this_func, f"exp: {exp}")
+        tracker.track_all(exp)
+        targets = exp.reward.numpy()
+        train_loss = agents[0].my_train(exp, targets).loss
+        # print("###################")
+        # print(f"EVALUATING")
+        s_v = time.time()
+        pass_all = verify(agents[0].policy, envs, tf_envs, players, protocol, False)
+        e_v = time.time()
+        # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
+        if pass_all:
+            save_policy(f"{save_dir}_{coll_it}", agents[0].policy)
+            print(f"PASS ALL")
             break
-
-    print("EVAL")
-    # evaluate(envs, tf_envs, [a.policy for a in agents], 1000, players, True)
-
+        if coll_it % (collect_iter / 50) == 0:
+            print(f"COLLECT ITERATION: {coll_it}")
+            tracker.get_all_states()
+        buffers[0].clear()
+    tracker.get_all_states()
     return agents[0]
 
 

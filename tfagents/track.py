@@ -5,9 +5,12 @@ from tfagents.atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from collections import defaultdict
 
 import numpy as np
+import tensorflow as tf
 
 from inference import get_meanings
 from atomic_commit.State import State, meanings
+from utils import construct_bits_string
+import distributed_locking.State as dl_state
 
 LA = int(State.LocalAbort.value)
 LC = int(State.LocalCommit.value)
@@ -19,8 +22,8 @@ ABORT = int(State.Abort.value)
 DUMMY = int(State.Dummy.value)
 
 class Tracker:
-    def __init__(self, players, agent, eval):
-        multi_sm = MultiStateMachine(players)
+    def __init__(self, players, agent, eval, protocol):
+        multi_sm = MultiStateMachine(players, protocol)
         self.py_env = AtomicCommitSMEnv(players, 0, multi_sm, None)
         self.tf_env = tf_py_environment.TFPyEnvironment(self.py_env)
         self.agent = agent
@@ -42,7 +45,7 @@ class Tracker:
         self.all_donothing_dict = dict()
         self.track_all_dict = dict()
 
-        self.evaluator.mean_dict = self.track_all_dict
+        # self.evaluator.mean_dict = self.track_all_dict
 
     def track_one_state(self, state):
         self.py_env.states = state
@@ -207,6 +210,7 @@ class Tracker:
         self.donothing_lost_type1_dict.clear()
         self.donothing_lost_type2_dict.clear()
         self.all_donothing_dict.clear()
+        self.track_all_dict.clear()
         for d in self.all_dicts:
             d.clear()
 
@@ -239,6 +243,28 @@ class Tracker:
 
     # Get dict of all states and their mean rewards
     def get_all_states(self):
-        for state in self.track_all_dict.keys():
-            print(f"E({state}): {self.track_all_dict[state][0]}")
-            print(f"C({state}): {self.track_all_dict[state][1]}")
+        print(f"Size of states: {len(self.track_all_dict)}")
+        for i in range(2 ** self.players):
+            states = list(construct_bits_string(i, self.players))
+            initial_states = [0] * self.players
+            for j in range(self.players):
+                if int(states[j]) == 0:
+                    # no need lock
+                    initial_states[j] = dl_state.State.NoNeed.value
+                if int(states[j]) == 1:
+                    # need lock
+                    initial_states[j] = dl_state.State.Need.value
+            for j in range(self.players):
+                states = str([j] + initial_states[:])
+                if str(states) in self.track_all_dict.keys():
+                    observation = self.construct_input_from_str(states)
+                    print(self.policy.wrapped_policy._q_network(observation)[0].numpy())
+                    print(f"E({states}): {self.track_all_dict[states][0]}")
+                    print(f"C({states}): {self.track_all_dict[states][1]}")
+    def construct_input_from_str(self, input):
+        input = input.replace("[", "").replace("]", "").replace(" ", "")
+        input = input.split(",")
+        input = [[int(i) for i in input]]
+        # construct tensorflow Tensor
+        input = tf.constant(input, dtype=tf.int32)
+        return input

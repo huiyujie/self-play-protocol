@@ -76,8 +76,9 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
         enter_cs = self.state_machine[1] == int(State.Enter.value)
         global_need_lock = list(map(lambda x: x[0], self.global_state_machine))
         global_enter_cs = list(map(lambda x: x[1], self.global_state_machine))
-        need_lock_str = self.find_all_index(global_need_lock, int(State.Need.value))
-        enter_cs_str = self.find_all_index(global_enter_cs, int(State.Enter.value))
+        need_lock_list = self.find_all_index(global_need_lock, int(State.Need.value))
+        enter_cs_list = self.find_all_index(global_enter_cs, int(State.Enter.value))
+        need_and_enter_list = [ele for ele in need_lock_list if ele in enter_cs_list]
         log(this_func, f"node {self.idx} transitions: {transitions}")
 
         # r1: Doesn't need lock, but enter CS, negative reward
@@ -86,24 +87,33 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             return REWARDS["Bad"]
 
         # r2: Multiple nodes enter CS, negative reward
-        if global_enter_cs.count(int(State.Enter.value)) > 1:
-            log(this_func, f"Multiple nodes ({enter_cs_str}) enter CS, negative reward")
+        ## Try to penalize only when multiple nodes need CS and entered CS??
+        if self.idx in need_and_enter_list and len(need_and_enter_list) > 1:
+            ## if entered CS is a subset of the nodes that need CS, then penalize
+            log(this_func, f"Multiple nodes ({enter_cs_list}) enter CS, negative reward")
             return REWARDS["Bad"]
 
         #TODO: it should be any one want a lock or I want a lock?
-        if global_need_lock.count(int(State.Need.value)) > 0:
+        if need_lock:
 
             # r3: If some node wants to enter cs but no one entered cs, negative rewards
-            if global_enter_cs.count(int(State.Enter.value)) == 0:
-                log(this_func, f"node {need_lock_str} wants the lock "
+            # if some node doesn't need lock, but enter, we should still penalize those nodes
+            # who need lock but no one enter
+            if len(need_and_enter_list) == 0:
+                log(this_func, f"node {need_lock_list} wants the lock "
                                f"but no one entered cs")
                 return REWARDS["Bad"]
 
-            # r4: If some node wants to enter cs and one node entered cs, positive rewards
-            if global_enter_cs.count(int(State.Enter.value)) == 1:
-                log(this_func, f"node {need_lock_str} wants the lock and "
-                               f"node {enter_cs_str} entered the cs")
-                return REWARDS["Good"]
+        # r4: If some node wants to enter cs and one node entered cs, positive rewards
+        # if need_lock and enter_cs:
+        #     log(this_func, f"node {self.idx} wants the lock and "
+        #                    f"node {self.idx} entered the cs")
+        #     return REWARDS["Good"][self.idx]
+            # if 2 nodes need lock, and only one entered, should reward both
+            if len(need_and_enter_list) == 1:
+                log(this_func, f"node {need_lock_list} wants the lock and "
+                               f"node {need_and_enter_list} entered the cs")
+                return REWARDS["Good"][self.idx]
 
         return 0
 

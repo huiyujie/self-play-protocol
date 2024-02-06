@@ -11,8 +11,12 @@ def parse_file(filename, state):
     for i, line in enumerate(lines):
         if line.startswith("COLLECT ITER"):
             print(line)
-        if line.startswith(f'[{state}] ('):
-            print("\n".join(lines[i-6:i+1]))
+        if line.startswith(f'E([{state}]'):
+            print(lines[i-1])
+            print(lines[i])
+            print(lines[i+1])
+        if line.startswith("Current E"):
+            print(line)
 
 def get_selection(filename, iter, states):
     with open(filename, 'r') as f:
@@ -43,6 +47,6 @@ def get_allstates_to_action(filename, action):
                 idx -= 1
 
 if __name__ == "__main__":
-    parse_file(f"logs/dqn_3p_v{sys.argv[1]}.log", sys.argv[2])
+    parse_file(f"logs/dl_5p_v{sys.argv[1]}.log", sys.argv[2])
     # get_selection("logs/dqn_3p_v6.14.log", 500, ["5, 5, 3", "5, 5, 5", "5, 5, 6", "2, 2, 4", "6, 6, 3"])
     # get_allstates_to_action("logs/dqn_3p_v6.14.log", 1)

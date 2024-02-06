@@ -13,16 +13,18 @@ from utils import log
 
 
 ## NOT use z3 solver to verify the model for now
-def verify(policy, players, protocol, is_log=False):
+def verify(policy, envs, tf_envs, players, protocol, is_log=False):
     this_func = "distributed_locking/eval.py: informal verify"
-    print(f"Verifying {protocol}")
+    if is_log:
+        print(f"Verifying {protocol}")
     #TODO: pass existing envs into this function so that we don't need to create new envs
-    envs = [None] * players
-    tf_envs = [None] * players
-    multi_sm = MultiStateMachine(players, protocol)
-    for i in range(players):
-        envs[i] = DistributedLockingEnv(players, i, multi_sm, conf=None)
-        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+    if envs is None:
+        envs = [None] * players
+        tf_envs = [None] * players
+        multi_sm = MultiStateMachine(players, protocol)
+        for i in range(players):
+            envs[i] = DistributedLockingEnv(players, i, multi_sm, conf=None)
+            tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # traverse all possible input space
 
     for i in range(2**players):
@@ -42,9 +44,9 @@ def verify(policy, players, protocol, is_log=False):
                 actions.append(int(action_step.action))
                 if is_log:
                     # print(policy.wrapped_policy._q_network(time_steps[p_idx].observation))
-
-                    print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
-                          f"{meaning_mapping[int(action_step.action)]}")
+                    print(f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}")
+                    # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
+                    #       f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
             step_envs(envs, actions, players)
             for p_idx in range(players):
@@ -53,13 +55,15 @@ def verify(policy, players, protocol, is_log=False):
             time_steps = next_time_steps[:]
 
         # check final time_steps to check if the model is correct
-        for ts in time_steps:
-            if ts.reward < 0:
-                return False
+        if not is_log:
+            for ts in time_steps:
+                if ts.reward < 0:
+                    return False
 
     return True
 
 if __name__ == "__main__":
-    policy = restore_policy("../chkpt/dl_3p_v0.1")
-    ret = verify(policy, 3, "distributed_locking", True)
+    file = f"../chkpt/dl_5p_v{sys.argv[1]}"
+    policy = restore_policy(file)
+    ret = verify(policy, None, None, 5, "distributed_locking", True)
     print(ret)
