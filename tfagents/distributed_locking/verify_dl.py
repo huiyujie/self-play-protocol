@@ -47,7 +47,16 @@ def distributed_locking(start_states, end_states, all_decisions, all_messages, v
                 prop1_constr.append(z3.Implies(end_states[i] == ver.get_type("Enter"), end_states[j] != ver.get_type("Enter")))
     prop1 = z3.And(prop1_constr)
 
-    return z3.And(prop1)
+    prop2_constr = []
+    for i in range(ver.num_nodes):
+        prop2_constr.append(z3.Implies(start_states[i] == ver.get_type("NoEnter"), end_states[i] != ver.get_type("Enter")))
+    prop2 = z3.And(prop2_constr)
+
+    lock_is_not_needed = z3.Not(z3.Or([start_states[i] == ver.get_type("Need") for i in range(ver.num_nodes)]))
+    lock_is_not_acquired = z3.Not(z3.Or([end_states[i] == ver.get_type("Enter") for i in range(ver.num_nodes)]))
+    prop3 = z3.Implies(lock_is_not_needed, lock_is_not_acquired)
+
+    return z3.And(prop1, prop2, prop3)
 
 if __name__ == "__main__":
     
