@@ -245,6 +245,7 @@ class Tracker:
     def get_all_states(self):
         print(f"Size of states: {len(self.track_all_dict)}")
         for i in range(2 ** self.players):
+            print("----------------------------")
             states = list(construct_bits_string(i, self.players))
             initial_states = [0] * self.players
             for j in range(self.players):
@@ -257,10 +258,10 @@ class Tracker:
             for j in range(self.players):
                 states = str([j] + initial_states[:])
                 if str(states) in self.track_all_dict.keys():
-                    observation = self.construct_input_from_str(states)
-                    print(self.policy.wrapped_policy._q_network(observation)[0].numpy())
                     print(f"E({states}): {self.track_all_dict[states][0]}")
                     print(f"C({states}): {self.track_all_dict[states][1]}")
+                    observation = self.construct_input_from_str(states)
+                    print(self.policy.wrapped_policy._q_network(observation)[0].numpy())
     def construct_input_from_str(self, input):
         input = input.replace("[", "").replace("]", "").replace(" ", "")
         input = input.split(",")

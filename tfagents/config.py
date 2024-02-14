@@ -13,8 +13,8 @@ receive_crash_ratio: possibility that an alive node can receive message from a c
 is_memory: whether use memorized value as trainning target
 '''
 REWARDS = {
-    "Bad": -200,
-    "Good": [20, 20, 20, 20, 20],
+    "Bad": -2,
+    "Good": 1,
     "Neutral": -1,
 }
 ALL_COMMITS_RATIO = 0.5
@@ -22,6 +22,9 @@ CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
 FC_LAYER_PARAMS = (64, 32, 8, )
+EPSILON = 0.3
+LEARNING_RATE = 0.001
+LOSS_FN = "element_wise_squared_loss"
 SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking"]
 class configuration():
     def __init__(self, players, protocol, collect_iter, collect_episodes, iterations):
@@ -40,6 +43,9 @@ class configuration():
         print("collect_episodes: ", self.collect_episodes)
         print("iterations: ", self.iterations)
         print("fc_layer_params: ", FC_LAYER_PARAMS)
+        print("epsilon: ", EPSILON)
+        print("learning_rate: ", LEARNING_RATE)
+        print("loss_fn: ", LOSS_FN)
         if self.protocol == "atomic_commit":
             print("all_commmits_ratio: ", ALL_COMMITS_RATIO)
             print("crash_ratio: ", CRASH_RATIO)

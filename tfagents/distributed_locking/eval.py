@@ -33,7 +33,8 @@ def verify(policy, envs, tf_envs, players, protocol, is_log=False):
         next_time_steps = [None] * players
         for p_idx in range(players):
             time_steps[p_idx] = tf_envs[p_idx].reset()
-
+        if is_log:
+            print("----------------")
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
             action_steps = []

@@ -13,7 +13,7 @@ from replay_buffer import init_reverb_replay_buffer
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy, save_policy
 from custom_dqn_agent import DqnAgent
-from config import configuration, FC_LAYER_PARAMS
+from config import configuration, FC_LAYER_PARAMS, EPSILON, LEARNING_RATE, LOSS_FN
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier
@@ -75,15 +75,19 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
         power=1
     )
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=0.001)
+    optimizer = tf.keras.optimizers.Adam(learning_rate=LEARNING_RATE)
+    if LOSS_FN == "element_wise_squared_loss":
+        loss_fn = common.element_wise_squared_loss
+    elif LOSS_FN == "element_wise_huber_loss":
+        loss_fn = common.element_wise_huber_loss
     agent = DqnAgent(
         tf_env.time_step_spec(),
         tf_env.action_spec(),
         q_network=q_net,
         optimizer=optimizer,
         target_update_period=10,
-        epsilon_greedy=0.3,
-        td_errors_loss_fn=common.element_wise_squared_loss,
+        epsilon_greedy=EPSILON,
+        td_errors_loss_fn=loss_fn,
         train_step_counter=train_step_counter)
 
     agent.initialize()
