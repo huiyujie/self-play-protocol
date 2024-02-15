@@ -1,9 +1,12 @@
+import itertools
+
 from tf_agents.environments import tf_py_environment
 import sys
 
-from tf_agents.policies import py_tf_eager_policy
-
 sys.path.append("../")
+from distributed_locking.verifier import SMVerifier
+from distributed_locking.verifier import distributed_locking
+from distributed_locking.State import State
 from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
 from distributed_locking.DistributedLocking import reset_envs, step_envs
@@ -13,7 +16,7 @@ from utils import log
 
 
 ## NOT use z3 solver to verify the model for now
-def verify(policy, envs, tf_envs, players, protocol, is_log=False):
+def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
     this_func = "distributed_locking/eval.py: informal verify"
     if is_log:
         print(f"Verifying {protocol}")
@@ -61,7 +64,40 @@ def verify(policy, envs, tf_envs, players, protocol, is_log=False):
                 if ts.reward < 0:
                     return False
 
-    return True
+def generate_transitions(players, policy, env, tf_env):
+    input = [State.NoNeed.value, State.Need.value]
+    state_mapping = {s.value: s.name for s in State}
+    combs = itertools.product(input, repeat=players)
+    transitions = []
+    for comb in combs:
+        for p in range(players):
+            env.states = [p] + list(comb)
+            time_step = tf_env.reset()
+            action_step = policy.action(time_step)
+            action = int(action_step.action)
+            transitions.extend([[[p] + list(map(lambda x : state_mapping[x], comb)), state_mapping[action]]])
+    return transitions
+def verify(policy, envs, tf_envs, players, protocol, is_log=False):
+    if envs is None:
+        envs = [None] * players
+        tf_envs = [None] * players
+        multi_sm = MultiStateMachine(players, protocol)
+        for i in range(players):
+            envs[i] = DistributedLockingEnv(players, i, multi_sm, conf=None)
+            tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+
+    ver = SMVerifier(State, players, mode="node_dependent")
+    ver.add_transitions(generate_transitions(players, policy, envs[0], tf_envs[0]))
+    ver.assert_protocol(
+            distributed_locking, # function that asserts properties of the protocol
+            1, # number of rounds
+            [ver.get_type("Need"), ver.get_type("NoNeed")], # possible states for nodes to start in
+            None, # types that represent lost messages
+            [ver.get_type("Enter"), ver.get_type("NoEnter")]
+    )
+    if is_log:
+        return ver.verify()
+    return ver.verify_nolog()
 
 if __name__ == "__main__":
     file = f"../chkpt/dl_5p_v{sys.argv[1]}"

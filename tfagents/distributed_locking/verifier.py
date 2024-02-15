@@ -4,6 +4,27 @@ import State
 
 enum_states = list(map(lambda s: s.name, State.State))
 State, verifier_states = z3.EnumSort("State", enum_states)
+
+def distributed_locking(start_states, end_states, all_decisions, all_messages, ver):
+
+    prop1_constr = []
+    for i in range(ver.num_nodes):
+        for j in range(ver.num_nodes):
+            if i != j:
+                prop1_constr.append(z3.Implies(end_states[i] == ver.get_type("Enter"), end_states[j] != ver.get_type("Enter")))
+    prop1 = z3.And(prop1_constr)
+
+    prop2_constr = []
+    for i in range(ver.num_nodes):
+        prop2_constr.append(z3.Implies(start_states[i] == ver.get_type("NoNeed"), end_states[i] != ver.get_type("Enter")))
+    prop2 = z3.And(prop2_constr)
+
+    lock_is_needed = z3.Or([start_states[i] == ver.get_type("Need") for i in range(ver.num_nodes)])
+    lock_is_acquired = z3.Or([end_states[i] == ver.get_type("Enter") for i in range(ver.num_nodes)])
+    prop3 = z3.Implies(lock_is_needed, lock_is_acquired)
+
+    return z3.And(prop1, prop2, prop3)
+
 class SMVerifier():
 # Define the possible transitions through the state machine
     transitions = []
@@ -288,7 +309,7 @@ class SMVerifier():
                             z3.And([end_state == t[1]])
                         )
                     )
-        
+
         all_decisions.append(end_states)
         self.solver.add(z3.And(self.constraints))
         if protocol_constraints is not None:

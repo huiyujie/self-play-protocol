@@ -49,12 +49,12 @@ def distributed_locking(start_states, end_states, all_decisions, all_messages, v
 
     prop2_constr = []
     for i in range(ver.num_nodes):
-        prop2_constr.append(z3.Implies(start_states[i] == ver.get_type("NoEnter"), end_states[i] != ver.get_type("Enter")))
+        prop2_constr.append(z3.Implies(start_states[i] == ver.get_type("NoNeed"), end_states[i] != ver.get_type("Enter")))
     prop2 = z3.And(prop2_constr)
 
-    lock_is_not_needed = z3.Not(z3.Or([start_states[i] == ver.get_type("Need") for i in range(ver.num_nodes)]))
-    lock_is_not_acquired = z3.Not(z3.Or([end_states[i] == ver.get_type("Enter") for i in range(ver.num_nodes)]))
-    prop3 = z3.Implies(lock_is_not_needed, lock_is_not_acquired)
+    lock_is_needed = z3.Or([start_states[i] == ver.get_type("Need") for i in range(ver.num_nodes)])
+    lock_is_acquired = z3.Or([end_states[i] == ver.get_type("Enter") for i in range(ver.num_nodes)])
+    prop3 = z3.Implies(lock_is_needed, lock_is_acquired)
 
     return z3.And(prop1, prop2, prop3)
 
