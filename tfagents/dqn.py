@@ -1,5 +1,8 @@
+import queue
 import random
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import tensorflow as tf
 import numpy as np
@@ -22,8 +25,12 @@ from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
-batch_size = 50
+batch_size = 60
 num_parallel_calls = 16
+
+queue_lock = threading.Lock()
+model_queue = queue.Queue(10)
+terminate_event = threading.Event()
 def init_q_net(env):
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
@@ -94,6 +101,35 @@ def init_agent(py_env, tf_env, iteration, collect_iter):
     log(this_func, f"{agent.collect_data_spec}")
     return agent
 
+def consumer(verify, players, protocol, conf, save_dir):
+    envs = [None] * players
+    tf_envs = [None] * players
+    multi_sm = MultiStateMachine(players, protocol)
+    for i in range(players):
+        if protocol == "atomic_commit":
+            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
+        elif protocol == "distributed_locking":
+            envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
+        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+    while True:
+        if terminate_event.is_set():
+            break
+        try:
+            (iter, policy) = model_queue.get(timeout=5)
+            print(f"Consume model: {iter}")
+            s_v = time.time()
+            pass_all = verify(policy, envs, tf_envs, players, protocol, False)
+            e_v = time.time()
+            # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
+            model_queue.task_done()
+            if pass_all:
+                save_policy(f"{save_dir}_{iter}", policy)
+                print("PASS ALL")
+                terminate_event.set()
+                break
+        except queue.Empty:
+            pass
+
 def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
     conf = configuration(players, protocol, collect_iter, num_episodes, iteration)
     # import functions based on protocol
@@ -119,38 +155,51 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
 
     for i in range(players):
         agents[i] = init_agent(envs[i], tf_envs[i], iteration, collect_iter)
-        observers[i], buffers[i] = init_reverb_replay_buffer(agents[i], f"uniform_table_{i}")
 
-    # evl = evaluator(players, agents[0])
-    tracker = Tracker(players, agents[0], None, protocol)
-    # check the initial policy
-    # evl.evaluate(envs[0], tf_envs[0], agents[0].policy)
+    observers[0], buffers[0] = init_reverb_replay_buffer(agents[0], f"uniform_table_{0}")
+
+    workers = 4
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = []
+    for i in range(workers):
+        f = pool.submit(consumer, verify, players, protocol, conf, save_dir)
+        futures.append(f)
+
     for coll_it in range(collect_iter):
+        print(f"COLLECTING DATA {coll_it}")
+        s = time.time()
         random.seed(time.perf_counter())
-        collect_data(envs, agents, observers, 10, players)
-        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
+        collect_data(envs, agents, observers, 20, players)
+        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=16,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
-        exp, unused_info = next(datasets[0])
-        log(this_func, f"exp: {exp}")
-        tracker.track_all(exp)
-        targets = exp.reward.numpy()
-        train_loss = agents[0].my_train(exp, targets).loss
-        # print("###################")
-        # print(f"EVALUATING")
-        s_v = time.time()
-        pass_all = verify(agents[0].policy, envs, tf_envs, players, protocol, False)
-        e_v = time.time()
-        # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
-        if pass_all:
-            save_policy(f"{save_dir}_{coll_it}", agents[0].policy)
-            print(f"PASS ALL")
+
+        for _ in range(3):
+            exp, unused_info = next(datasets[0])
+            log(this_func, f"exp: {exp}")
+            # tracker.track_all(exp)
+            targets = exp.reward.numpy()
+            train_loss = agents[0].my_train(exp, targets).loss
+        e = time.time()
+        # print(f"Profile: elapse {e - s} seconds for training")
+        if coll_it % 2 == 0:
+            with queue_lock:
+                log(this_func, f"model queue size: {model_queue.qsize()}")
+                if model_queue.full():
+                    log(this_func, "model queue is full")
+                    model_queue.join()
+                model_queue.put((coll_it, agents[0].policy))
+        if terminate_event.is_set():
             break
-        if coll_it % (collect_iter / 50) == 0:
-            print(f"COLLECT ITERATION: {coll_it}")
-            tracker.get_all_states()
         buffers[0].clear()
-    tracker.get_all_states()
+
+    print("singal the terminate event")
+    terminate_event.set()
+    print("join the model queue")
+    model_queue.join()
+    print("Shutdown the pool")
+    pool.shutdown(wait=False)
+    # tracker.get_all_states()
     return agents[0]
 
 

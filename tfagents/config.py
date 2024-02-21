@@ -13,16 +13,16 @@ receive_crash_ratio: possibility that an alive node can receive message from a c
 is_memory: whether use memorized value as trainning target
 '''
 REWARDS = {
-    "Bad": -2,
-    "Good": 1,
+    "Bad": -20,
+    "Good": [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
     "Neutral": -1,
 }
 ALL_COMMITS_RATIO = 0.5
 CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
-FC_LAYER_PARAMS = (64, 32, 8, )
-EPSILON = 0.3
+FC_LAYER_PARAMS = (128, 32, 8, )
+EPSILON = 0.2
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking"]

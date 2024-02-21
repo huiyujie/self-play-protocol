@@ -1,8 +1,8 @@
 import copy
 import z3
-import State
+from distributed_locking.State import State
 
-enum_states = list(map(lambda s: s.name, State.State))
+enum_states = list(map(lambda s: s.name, State))
 State, verifier_states = z3.EnumSort("State", enum_states)
 
 def distributed_locking(start_states, end_states, all_decisions, all_messages, ver):

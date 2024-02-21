@@ -1,4 +1,5 @@
 import itertools
+import time
 
 from tf_agents.environments import tf_py_environment
 import sys
@@ -63,6 +64,7 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
             for ts in time_steps:
                 if ts.reward < 0:
                     return False
+    return True
 
 def generate_transitions(players, policy, env, tf_env):
     input = [State.NoNeed.value, State.Need.value]
@@ -100,7 +102,10 @@ def verify(policy, envs, tf_envs, players, protocol, is_log=False):
     return ver.verify_nolog()
 
 if __name__ == "__main__":
-    file = f"../chkpt/dl_5p_v{sys.argv[1]}"
+    file = f"../chkpt/dl_9p_v{sys.argv[1]}"
     policy = restore_policy(file)
-    ret = verify(policy, None, None, 5, "distributed_locking", True)
+    s = time.time()
+    ret = informal_verify(policy, None, None, 9, "distributed_locking", True)
+    e = time.time()
+    print(f"elapsed time: {e-s} seconds")
     print(ret)

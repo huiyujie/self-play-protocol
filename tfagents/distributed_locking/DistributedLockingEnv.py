@@ -113,7 +113,7 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             if len(need_and_enter_list) == 1:
                 log(this_func, f"node {need_lock_list} wants the lock and "
                                f"node {need_and_enter_list} entered the cs")
-                return REWARDS["Good"]
+                return REWARDS["Good"][need_and_enter_list[0]]
 
         return 0
 
