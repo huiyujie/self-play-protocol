@@ -6,6 +6,7 @@ import argparse
 from collections import Counter
 
 from reward import Stat, Act
+from config import SUPPORT_PROTOCOLS
 
 if os.getenv("LOG") == "1":
     ENABLE = True
@@ -22,7 +23,7 @@ def parse_arg():
     parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
     parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
     parser.add_argument("--protocol", type=str, help="protocol type",
-                        choices=["atomic_commit", "distributed_locking"],
+                        choices=SUPPORT_PROTOCOLS,
                         required=True)
 
     opt = parser.parse_args()

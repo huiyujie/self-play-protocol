@@ -21,6 +21,7 @@ from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier
 from inference import evaluator
+from simple_counter.CounterEnv import CounterEnv
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
@@ -147,6 +148,8 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
             envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
         elif protocol == "distributed_locking":
             envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
+        elif protocol == "counter":
+            envs[i] = CounterEnv(players, i, multi_sm, conf)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     agents = [None] * players
@@ -158,19 +161,19 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
 
     observers[0], buffers[0] = init_reverb_replay_buffer(agents[0], f"uniform_table_{0}")
 
-    workers = 4
-    pool = ThreadPoolExecutor(max_workers=workers)
-    futures = []
-    for i in range(workers):
-        f = pool.submit(consumer, verify, players, protocol, conf, save_dir)
-        futures.append(f)
+    # workers = 4
+    # pool = ThreadPoolExecutor(max_workers=workers)
+    # futures = []
+    # for i in range(workers):
+    #     f = pool.submit(consumer, verify, players, protocol, conf, save_dir)
+    #     futures.append(f)
 
     for coll_it in range(collect_iter):
         print(f"COLLECTING DATA {coll_it}")
         s = time.time()
         random.seed(time.perf_counter())
         collect_data(envs, agents, observers, 20, players)
-        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=16,
+        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
 
@@ -183,12 +186,15 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
         e = time.time()
         # print(f"Profile: elapse {e - s} seconds for training")
         if coll_it % 2 == 0:
-            with queue_lock:
-                log(this_func, f"model queue size: {model_queue.qsize()}")
-                if model_queue.full():
-                    log(this_func, "model queue is full")
-                    model_queue.join()
-                model_queue.put((coll_it, agents[0].policy))
+            s_v = time.time()
+            pass_all = verify(agents[0].policy, envs, tf_envs, players, protocol, False)
+            e_v = time.time()
+            # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
+            if pass_all:
+                save_policy(f"{save_dir}_{coll_it}", agents[0].policy)
+                print("PASS ALL")
+                terminate_event.set()
+                break
         if terminate_event.is_set():
             break
         buffers[0].clear()
@@ -198,7 +204,7 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
     print("join the model queue")
     model_queue.join()
     print("Shutdown the pool")
-    pool.shutdown(wait=False)
+    # pool.shutdown(wait=False)
     # tracker.get_all_states()
     return agents[0]
 

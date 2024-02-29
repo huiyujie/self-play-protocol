@@ -4,6 +4,8 @@ def import_driver(protocol):
         from tfagents.atomic_commit.AtomicCommitSM_driver import collect_data
     if protocol == "distributed_locking":
         from distributed_locking.DistributedLocking_driver import collect_data
+    if protocol == "counter":
+        from simple_counter.Counter_driver import collect_data
     return collect_data
 
 def import_verifier(protocol):
@@ -11,5 +13,7 @@ def import_verifier(protocol):
         from tfagents.atomic_commit.eval import verify as verify
     if protocol == "distributed_locking":
         from distributed_locking.eval import informal_verify as verify
+    if protocol == "counter":
+        from simple_counter.eval import informal_verify as verify
     return verify
 

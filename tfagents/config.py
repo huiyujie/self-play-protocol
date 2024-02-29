@@ -14,7 +14,7 @@ is_memory: whether use memorized value as trainning target
 '''
 REWARDS = {
     "Bad": -20,
-    "Good": [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+    "Good": [1] * 10,
     "Neutral": -1,
 }
 ALL_COMMITS_RATIO = 0.5
@@ -25,7 +25,7 @@ FC_LAYER_PARAMS = (128, 32, 8, )
 EPSILON = 0.2
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
-SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking"]
+SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter"]
 class configuration():
     def __init__(self, players, protocol, collect_iter, collect_episodes, iterations):
         self.players = players
