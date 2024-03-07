@@ -22,6 +22,7 @@ from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier
 from inference import evaluator
 from simple_counter.CounterEnv import CounterEnv
+from simple_counter.ComplexCounterEnv import ComplexCounterEnv
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
@@ -149,7 +150,7 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
         elif protocol == "distributed_locking":
             envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
         elif protocol == "counter":
-            envs[i] = CounterEnv(players, i, multi_sm, conf)
+            envs[i] = ComplexCounterEnv(players, i, multi_sm, conf)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     agents = [None] * players

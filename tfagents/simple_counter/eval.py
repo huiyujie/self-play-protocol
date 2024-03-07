@@ -7,6 +7,7 @@ from MultiSM import MultiStateMachine
 from checkpoint import restore_policy
 from simple_counter.Counter import reset_envs, step_envs
 from simple_counter.CounterEnv import CounterEnv
+from simple_counter.ComplexCounterEnv import ComplexCounterEnv
 from utils import log
 
 
@@ -21,7 +22,7 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
         tf_envs = [None] * players
         multi_sm = MultiStateMachine(players, protocol)
         for i in range(players):
-            envs[i] = CounterEnv(players, i, multi_sm, conf=None)
+            envs[i] = ComplexCounterEnv(players, i, multi_sm, conf=None)
             tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # traverse all possible input space
 
@@ -65,11 +66,11 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
     return ret
 
 if __name__ == "__main__":
-    players = 9
-    file = f"../chkpt/counter_{players}p_v{sys.argv[1]}"
+    players = 7
+    file = f"../chkpt/complex_counter_{players}p_v{sys.argv[1]}"
     policy = restore_policy(file)
     s = time.time()
-    ret = informal_verify(policy, None, None, players, "distributed_locking", True)
+    ret = informal_verify(policy, None, None, players, "counter", True)
     e = time.time()
     print(f"elapsed time: {e-s} seconds")
     print(ret)
