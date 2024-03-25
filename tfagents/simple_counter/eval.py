@@ -11,9 +11,11 @@ from simple_counter.ComplexCounterEnv import ComplexCounterEnv
 from utils import log
 
 
-def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
+def informal_verify(policy, envs, tf_envs, players, protocol, is_testall, failed_thresh, is_log=False):
     this_func = "distributed_locking/eval.py: informal verify"
     ret = True
+    failed_cnt = 0
+    failed_cases = set()
     if is_log:
         print(f"Verifying {protocol}")
     # TODO: pass existing envs into this function so that we don't need to create new envs
@@ -59,18 +61,28 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
         # check final time_steps to check if the model is correct
         for ts in time_steps:
             if ts.reward < 0:
-                ret = False
-                if not is_log:
-                    return False
+                if not is_testall:
+                    return False, None
+                else:
+                    ret = False
+                    failed_cnt += 1
+                    failed_cases.add(i)
+                    break
 
-    return ret
+        if is_testall and failed_cnt == failed_thresh:
+            break
+
+    if is_testall:
+        assert (failed_cnt == len(failed_cases))
+        print(f"failed at least {failed_cnt} cases")
+    return ret, failed_cases
 
 if __name__ == "__main__":
-    players = 7
-    file = f"../chkpt/complex_counter_{players}p_v{sys.argv[1]}"
+    players = 3
+    file = f"../chkpt/complex_counter_transformer_{players}p_v{sys.argv[1]}_policy"
     policy = restore_policy(file)
     s = time.time()
-    ret = informal_verify(policy, None, None, players, "counter", True)
+    ret = informal_verify(policy, None, None, players, "counter", "test_all", -1, True)
     e = time.time()
     print(f"elapsed time: {e-s} seconds")
     print(ret)

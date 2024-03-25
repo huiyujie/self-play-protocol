@@ -1,3 +1,4 @@
+import random
 from tf_agents.environments import tf_py_environment
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.trajectories import trajectory
@@ -6,7 +7,7 @@ from tfagents.distributed_locking.DistributedLocking import reset_envs, step_env
 from tfagents.utils import log
 
 
-def collect_data(envs, agent, observer, steps, players):
+def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases):
     this_func = "DistributedLocking_driver: collect_data"
     num_steps = 0
     policies = [None] * players
@@ -15,7 +16,13 @@ def collect_data(envs, agent, observer, steps, players):
         policies[i] = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
 
     while num_steps < steps:
-        reset_envs(envs, players)
+        if is_refine:
+            if num_steps < steps / 2 or failed_cases is None:
+                reset_envs(envs, players)
+            else:
+                reset_envs(envs, players, input=random.choice(list(failed_cases)))
+        else:
+            reset_envs(envs, players)
 
         time_steps = [None] * players
         next_time_steps = [None] * players

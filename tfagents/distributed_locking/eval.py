@@ -17,8 +17,11 @@ from utils import log
 
 
 ## NOT use z3 solver to verify the model for now
-def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
+def informal_verify(policy, envs, tf_envs, players, protocol, is_testall, failed_thresh, is_log=False):
     this_func = "distributed_locking/eval.py: informal verify"
+    ret = True
+    failed_cnt = 0
+    failed_cases = set()
     if is_log:
         print(f"Verifying {protocol}")
     #TODO: pass existing envs into this function so that we don't need to create new envs
@@ -60,11 +63,23 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_log=False):
             time_steps = next_time_steps[:]
 
         # check final time_steps to check if the model is correct
-        if not is_log:
-            for ts in time_steps:
-                if ts.reward < 0:
-                    return False
-    return True
+        for ts in time_steps:
+            if ts.reward < 0:
+                if not is_testall:
+                    return False, None
+                else:
+                    ret = False
+                    failed_cnt += 1
+                    failed_cases.add(i)
+                    break
+
+        if is_testall and failed_cnt == failed_thresh:
+            break
+
+    if is_testall:
+        assert(failed_cnt == len(failed_cases))
+        print(f"failed at least {failed_cnt} cases")
+    return ret, failed_cases
 
 def generate_transitions(players, policy, env, tf_env):
     input = [State.NoNeed.value, State.Need.value]
@@ -102,10 +117,11 @@ def verify(policy, envs, tf_envs, players, protocol, is_log=False):
     return ver.verify_nolog()
 
 if __name__ == "__main__":
-    file = f"../chkpt/dl_9p_v{sys.argv[1]}"
+    players = 9
+    file = f"../chkpt/dl_{players}p_min_v{sys.argv[1]}_policy"
     policy = restore_policy(file)
     s = time.time()
-    ret = informal_verify(policy, None, None, 9, "distributed_locking", True)
+    ret = informal_verify(policy, None, None, players, "distributed_locking", "test_all", -1, True)
     e = time.time()
     print(f"elapsed time: {e-s} seconds")
     print(ret)

@@ -79,6 +79,8 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
         need_lock_list = self.find_all_index(global_need_lock, int(State.Need.value))
         enter_cs_list = self.find_all_index(global_enter_cs, int(State.Enter.value))
         need_and_enter_list = [ele for ele in need_lock_list if ele in enter_cs_list]
+        min_need = need_lock_list[0] if len(need_lock_list) >= 1 else -1  # idx of 1st node need lock
+        log(this_func, f"Node {min_need} is the minimum node that needs lock")
         log(this_func, f"node {self.idx} transitions: {transitions}")
 
         # r1: Doesn't need lock, but enter CS, negative reward
@@ -94,8 +96,22 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             return REWARDS["Bad"]
 
         #TODO: it should be any one want a lock or I want a lock?
+        # if min_need != -1 and need_lock:
+        #     if self.idx == min_need:
+        #         if enter_cs:
+        #             log(this_func, f"I'm the min need, and I got it, positive reward")
+        #             return REWARDS["Good"][0]
+        #         else:
+        #             log(this_func, f"I'm the min need, but I didn't get it, negative reward")
+        #             return REWARDS["Bad"]
+        #     else:
+        #         if enter_cs:
+        #             log(this_func, f"I'm not the min need, but I got it, negative reward")
+        #             return REWARDS["Bad"]
+        #         else:
+        #             log(this_func, f"I'm not the min need, and I didn't get it, positive reward")
+        #             return REWARDS["Good"][0]
         if need_lock:
-
             # r3: If some node wants to enter cs but no one entered cs, negative rewards
             # if some node doesn't need lock, but enter, we should still penalize those nodes
             # who need lock but no one enter
@@ -113,7 +129,7 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             if len(need_and_enter_list) == 1:
                 log(this_func, f"node {need_lock_list} wants the lock and "
                                f"node {need_and_enter_list} entered the cs")
-                return REWARDS["Good"][need_and_enter_list[0]]
+                return REWARDS["Good"][0]
 
         return 0
 

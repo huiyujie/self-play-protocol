@@ -14,21 +14,22 @@ from tf_agents.networks import sequential
 
 from replay_buffer import init_reverb_replay_buffer
 from MultiSM import MultiStateMachine
-from checkpoint import restore_policy, save_policy
+from checkpoint import restore_policy, save_policy, save_checkpointer, load_checkpointer
 from custom_dqn_agent import DqnAgent
-from config import configuration, FC_LAYER_PARAMS, EPSILON, LEARNING_RATE, LOSS_FN
+from config import configuration, FC_LAYER_PARAMS, EPSILON, LEARNING_RATE, LOSS_FN, REFINE_THRESH
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier
 from inference import evaluator
 from simple_counter.CounterEnv import CounterEnv
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
+from transformer_network import init_transformer_network
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
 batch_size = 60
-num_parallel_calls = 16
+num_parallel_calls = 16 if batch_size >= 16 else 1
 
 queue_lock = threading.Lock()
 model_queue = queue.Queue(10)
@@ -61,12 +62,11 @@ def init_q_net(env):
     q_net = sequential.Sequential(dense_layers + [q_values_layer])
     return q_net
 
-def init_agent(py_env, tf_env, iteration, collect_iter):
+def init_agent(py_env, tf_env, q_net, iteration, collect_iter):
     this_func = "init_agent"
     # q_net = q_network.QNetwork(input_tensor_spec=tf_env.observation_spec(),
     #                            action_spec=tf_env.action_spec(),
     #                            fc_layer_params=(64, 32))
-    q_net = init_q_net(py_env)
 
     train_step_counter = tf.Variable(0)
     lr = tf.compat.v1.train.exponential_decay(
@@ -125,20 +125,20 @@ def consumer(verify, players, protocol, conf, save_dir):
             # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
             model_queue.task_done()
             if pass_all:
-                save_policy(f"{save_dir}_{iter}", policy)
+                save_policy(f"{save_dir}_policy_{iter}", policy)
                 print("PASS ALL")
                 terminate_event.set()
                 break
         except queue.Empty:
             pass
 
-def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
+def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_dir, load_dir=None):
     conf = configuration(players, protocol, collect_iter, num_episodes, iteration)
     # import functions based on protocol
     collect_data = import_driver(protocol)
     verify = import_verifier(protocol)
 
-    conf.log()
+    conf.log(opt)
     this_func = "TRAIN"
     envs = [None] * players
     tf_envs = [None] * players
@@ -157,10 +157,17 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
     observers = [None] * players
     buffers = [None] * players
 
+    q_net = init_q_net(envs[0]) if opt.model == "mlp" else init_transformer_network(envs[0])
     for i in range(players):
-        agents[i] = init_agent(envs[i], tf_envs[i], iteration, collect_iter)
+        agents[i] = init_agent(envs[i], tf_envs[i], q_net, iteration, collect_iter)
 
     observers[0], buffers[0] = init_reverb_replay_buffer(agents[0], f"uniform_table_{0}")
+
+    # Load saved checkpointer from <load_dir> to agents[0]
+    if load_dir:
+        load_checkpointer(load_dir, agents[0])
+    # create another checkpointer incase we want to save model to another directory
+    train_checkpointer = save_checkpointer(save_dir, agents[0])
 
     # workers = 4
     # pool = ThreadPoolExecutor(max_workers=workers)
@@ -169,11 +176,14 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
     #     f = pool.submit(consumer, verify, players, protocol, conf, save_dir)
     #     futures.append(f)
 
+    failed_cases = None
+    failed_thresh = 2**players
     for coll_it in range(collect_iter):
         print(f"COLLECTING DATA {coll_it}")
         s = time.time()
         random.seed(time.perf_counter())
-        collect_data(envs, agents, observers, 20, players)
+        collect_data(envs, agents, observers, 20, players,
+                     coll_it >= REFINE_THRESH, failed_cases)
         datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
@@ -185,14 +195,18 @@ def train(num_episodes, iteration, collect_iter, players, protocol, save_dir):
             targets = exp.reward.numpy()
             train_loss = agents[0].my_train(exp, targets).loss
         e = time.time()
-        # print(f"Profile: elapse {e - s} seconds for training")
+        print(f"Profile: elapse {e - s} seconds for training")
         if coll_it % 2 == 0:
             s_v = time.time()
-            pass_all = verify(agents[0].policy, envs, tf_envs, players, protocol, False)
+            # failed_case can be NONE if coll_it is smaller than REFINE_THRESH
+            pass_all, failed_cases = verify(agents[0].policy, envs, tf_envs, players, protocol,
+                                            coll_it >= REFINE_THRESH, failed_thresh, False)
+            failed_thresh = len(failed_cases) if failed_cases is not None else 2**players
             e_v = time.time()
-            # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
+            print(f"Profile: elapse {e_v - s_v} seconds for verifying")
             if pass_all:
-                save_policy(f"{save_dir}_{coll_it}", agents[0].policy)
+                save_policy(f"{save_dir}_policy_{coll_it}", agents[0].policy)
+                train_checkpointer.save(agents[0].train_step_counter)
                 print("PASS ALL")
                 terminate_event.set()
                 break
@@ -218,22 +232,17 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    agent = train(num_episodes=opt.num_episodes,
+    agent = train(opt,
+                  num_episodes=opt.num_episodes,
                   iteration=opt.iteration,
                   collect_iter=opt.collect_iter,
                   players=opt.players,
                   protocol=opt.protocol,
-                  save_dir=opt.save_dir)
+                  save_dir=opt.save_dir,
+                  load_dir=opt.load_dir)
 
     if opt.save_dir:
-        print(f"SAVE policy to {opt.save_dir}")
-        save_policy(opt.save_dir, agent.policy)
-
-    if opt.load_dir:
-        print(f"LOAD policy from {opt.load_dir}")
-        policy = restore_policy(opt.load_dir)
-    else:
-        policy = agent.policy
+        save_policy(f"{opt.save_dir}_policy", agent.policy)
 
 
 

@@ -583,6 +583,8 @@ class DqnAgent(tf_agent.TFAgent):
     q_values, _ = self._q_network(network_observation,
                                   step_type=time_steps.step_type,
                                   training=training)
+    if len(q_values.shape) < 3:
+        q_values = tf.expand_dims(q_values, axis=1)
     # Handle action_spec.shape=(), and shape=(1,) by using the multi_dim_actions
     # param. Note: assumes len(tf.nest.flatten(action_spec)) == 1.
     action_spec = cast(tensor_spec.BoundedTensorSpec, self._action_spec)

@@ -25,6 +25,8 @@ def parse_arg():
     parser.add_argument("--protocol", type=str, help="protocol type",
                         choices=SUPPORT_PROTOCOLS,
                         required=True)
+    parser.add_argument("--model", type=str, help="choose model (MLP or Transformer)",
+                        choices=["mlp", "transformer"], default="mlp")
 
     opt = parser.parse_args()
     return opt
