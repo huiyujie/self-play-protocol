@@ -19,12 +19,14 @@ def parse_arg():
     parser.add_argument("--players", type=int, help="number of players", required=True)
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
-    parser.add_argument("--collect_iter", type=int, default=3, help="number of iterations to collect data")
+    parser.add_argument("--collect_iter", type=int, default=10000, help="number of iterations to collect data")
     parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
     parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
     parser.add_argument("--protocol", type=str, help="protocol type",
                         choices=SUPPORT_PROTOCOLS,
                         required=True)
+    parser.add_argument("--math_fn", type=str, help="math function to learn (only valid when --protocol == math",
+                        choices=["sum", "min_idx", "max_idx"])
     parser.add_argument("--model", type=str, help="choose model (MLP or Transformer)",
                         choices=["mlp", "transformer"], default="mlp")
 

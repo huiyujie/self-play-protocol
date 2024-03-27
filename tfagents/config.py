@@ -1,5 +1,3 @@
-
-
 '''
 Store all the configuration here
 rewards
@@ -21,20 +19,22 @@ ALL_COMMITS_RATIO = 0.5
 CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
-FC_LAYER_PARAMS = (128, 32, 8, )
+FC_LAYER_PARAMS = (128, 32, 8,)
 EPSILON = 0.2
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
 REFINE_THRESH = 5000
-SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter"]
+SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math"]
 class configuration():
-    def __init__(self, players, protocol, collect_iter, collect_episodes, iterations):
-        self.players = players
-        self.protocol = protocol
-        self.collect_iter = collect_iter
-        self.collect_episodes = collect_episodes
-        self.iterations = iterations
+    def __init__(self, opt):
+        self.players = opt.players
+        self.protocol = opt.protocol
+        self.collect_iter = opt.collect_iter
+        self.collect_episodes = opt.num_episodes
+        self.iterations = opt.iteration
+        if self.protocol == "math":
+            self.math_fn = opt.math_fn
         self.is_memory = False
 
     def log(self, opt):
@@ -59,3 +59,5 @@ class configuration():
             print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)
             print("is_memory: ", self.is_memory)
             print("is_encoded_history: ", IS_ENCODED_HISTORY)
+        if self.protocol == "math":
+            print("math function to learn: ", opt.math_fn)

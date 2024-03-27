@@ -34,7 +34,7 @@ def step_envs(envs, actions, players):
         # update state machine
         # action = map_action_idx_to_value(actions[i])
         #BECAREFUL!: MAY need to map action idx to value
-        env.transit(actions[0])
+        env.transit(actions[0]) #FIXME!: Don't use actions[0] but use actions[i]
         env.states = actions[:] # Doesn't matter since we don't use it
         env._done = True
 

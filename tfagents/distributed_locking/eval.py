@@ -17,8 +17,10 @@ from utils import log
 
 
 ## NOT use z3 solver to verify the model for now
-def informal_verify(policy, envs, tf_envs, players, protocol, is_testall, failed_thresh, is_log=False):
+def informal_verify(policy, envs, tf_envs, combs, players, protocol, is_testall, failed_thresh, is_log=False):
     this_func = "distributed_locking/eval.py: informal verify"
+    if combs is None:
+        return True, set()
     ret = True
     failed_cnt = 0
     failed_cases = set()
@@ -34,7 +36,7 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_testall, failed
             tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # traverse all possible input space
 
-    for i in range(2**players):
+    for i in combs:
         reset_envs(envs, players, input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
@@ -78,7 +80,6 @@ def informal_verify(policy, envs, tf_envs, players, protocol, is_testall, failed
 
     if is_testall:
         assert(failed_cnt == len(failed_cases))
-        print(f"failed at least {failed_cnt} cases")
     return ret, failed_cases
 
 def generate_transitions(players, policy, env, tf_env):
@@ -118,10 +119,10 @@ def verify(policy, envs, tf_envs, players, protocol, is_log=False):
 
 if __name__ == "__main__":
     players = 9
-    file = f"../chkpt/dl_{players}p_min_v{sys.argv[1]}_policy"
+    file = f"../chkpt/dl_{players}p_v{sys.argv[1]}_policy"
     policy = restore_policy(file)
     s = time.time()
-    ret = informal_verify(policy, None, None, players, "distributed_locking", "test_all", -1, True)
+    ret = informal_verify(policy, None, None, players, "distributed_locking", True, -1, True)
     e = time.time()
     print(f"elapsed time: {e-s} seconds")
     print(ret)
