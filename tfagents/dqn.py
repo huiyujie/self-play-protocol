@@ -23,6 +23,8 @@ from import_functions import import_driver, import_verifier
 from inference import evaluator
 from simple_counter.CounterEnv import CounterEnv
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
+from math_func.MathEnv import MathEnv
+from tfagents.informal_verifier import informal_verifier
 from transformer_network import init_transformer_network
 from track import Tracker
 from utils import print_digit_information, log, parse_arg
@@ -34,6 +36,8 @@ num_parallel_calls = 16 if batch_size >= 16 else 1
 queue_lock = threading.Lock()
 model_queue = queue.Queue(10)
 terminate_event = threading.Event()
+# Set CPU as available physical device
+# tf.config.set_visible_devices([], 'GPU')
 def init_q_net(env):
     action_tensor_spec = tensor_spec.from_spec(env.action_spec())
     num_actions = action_tensor_spec.maximum - action_tensor_spec.minimum + 1
@@ -133,7 +137,7 @@ def consumer(verify, players, protocol, conf, save_dir):
             pass
 
 def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_dir, load_dir=None):
-    conf = configuration(players, protocol, collect_iter, num_episodes, iteration)
+    conf = configuration(opt)
     # import functions based on protocol
     collect_data = import_driver(protocol)
     verify = import_verifier(protocol)
@@ -151,8 +155,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
         elif protocol == "counter":
             envs[i] = ComplexCounterEnv(players, i, multi_sm, conf)
+        elif protocol == "math":
+            envs[i] = MathEnv(players, i, multi_sm, conf)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
-
+    all_combs = range(2**players) #TODO: this should be case-wise
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
@@ -179,15 +185,16 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     failed_cases = None
     failed_thresh = 2**players
     for coll_it in range(collect_iter):
-        print(f"COLLECTING DATA {coll_it}")
-        s = time.time()
+        if coll_it % 500 == 0:
+            print(f"COLLECTING DATA {coll_it}")
+
         random.seed(time.perf_counter())
         collect_data(envs, agents, observers, 20, players,
                      coll_it >= REFINE_THRESH, failed_cases)
         datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                             sample_batch_size=batch_size,
                                             num_steps=1))
-
+        s = time.time()
         for _ in range(3):
             exp, unused_info = next(datasets[0])
             log(this_func, f"exp: {exp}")
@@ -195,21 +202,30 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             targets = exp.reward.numpy()
             train_loss = agents[0].my_train(exp, targets).loss
         e = time.time()
-        print(f"Profile: elapse {e - s} seconds for training")
+        # print(f"Profile: elapse {e - s} seconds for training")
         if coll_it % 2 == 0:
             s_v = time.time()
             # failed_case can be NONE if coll_it is smaller than REFINE_THRESH
-            pass_all, failed_cases = verify(agents[0].policy, envs, tf_envs, players, protocol,
-                                            coll_it >= REFINE_THRESH, failed_thresh, False)
-            failed_thresh = len(failed_cases) if failed_cases is not None else 2**players
+            pass_failed_case, failed_cases = informal_verifier(agents[0].policy, conf,
+                                                    envs, tf_envs,
+                                                    failed_cases,
+                                                    players, protocol,
+                                                    coll_it >= REFINE_THRESH, failed_thresh, False)
+            if pass_failed_case:
+                pass_all, failed_cases = informal_verifier(agents[0].policy, conf,
+                                                envs, tf_envs,
+                                                all_combs,
+                                                players, protocol,
+                                                coll_it >= REFINE_THRESH, failed_thresh, False)
+                if pass_all:
+                    save_policy(f"{save_dir}_policy_{coll_it}", agents[0].policy)
+                    train_checkpointer.save(agents[0].train_step_counter)
+                    print("PASS ALL")
+                    terminate_event.set()
+                    break
             e_v = time.time()
-            print(f"Profile: elapse {e_v - s_v} seconds for verifying")
-            if pass_all:
-                save_policy(f"{save_dir}_policy_{coll_it}", agents[0].policy)
-                train_checkpointer.save(agents[0].train_step_counter)
-                print("PASS ALL")
-                terminate_event.set()
-                break
+            # print(f"Profile: elapse {e_v - s_v} seconds for verifying")
+
         if terminate_event.is_set():
             break
         buffers[0].clear()
