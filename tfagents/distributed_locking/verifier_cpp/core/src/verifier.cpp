@@ -4,9 +4,13 @@
 
 namespace
 {
-    std::pair<z3::sort, z3::expr_vector> make_enum_sort(z3::context &ctx, const std::string &name)
+    std::pair<z3::sort, z3::expr_vector> make_enum_sort(const std::vector<std::string> &states, z3::context &ctx, const std::string &name)
     {
-        const char *enum_names[] = {"Enter", "NoEnter", "Need", "NoNeed"};
+        const char *enum_names[states.size()];
+        for (size_t i = 0; i < states.size(); i++)
+        {
+            enum_names[i] = states[i].c_str();
+        }
         z3::func_decl_vector enum_consts(ctx);
         z3::func_decl_vector enum_testers(ctx);
         z3::sort s = ctx.enumeration_sort(name.c_str(), 4, enum_names, enum_consts, enum_testers);
@@ -23,6 +27,60 @@ namespace
     {
         return ctx.constant(ctx.int_symbol(n), ctx.int_sort());
     }
+
+    //==============================Callback function for properties=================
+    z3::expr distributed_locking(z3::expr_vector startStates,
+                                 z3::expr_vector endStates,
+                                 std::vector<z3::expr_vector> allDecisions,
+                                 std::vector<std::vector<z3::expr_vector>> allMessages,
+                                 SelfppCore::SMVerifier &ver)
+    {
+        z3::expr_vector final_ret(ver.get_context());
+        int numNode = ver.get_num_nodes();
+        z3::expr_vector prop1_constr(ver.get_context());
+        for (int i = 0; i< numNode; i++)
+        {
+            for (int j = 0; j< numNode; j++)
+            {
+                if (i != j)
+                {
+                    prop1_constr.push_back( z3::implies(endStates[i] == ver.get_type("Enter"), endStates[j] != ver.get_type("Enter")));
+                }
+            }
+        }
+        auto prop1 = z3::mk_and(prop1_constr);
+        final_ret.push_back(prop1);
+
+        z3::expr_vector prop2_constr(ver.get_context());
+        for (int i = 0; i < numNode; i++)
+        {
+            prop2_constr.push_back(z3::implies(startStates[i] == ver.get_type("NoNeed"), endStates[i] != ver.get_type("Enter")));
+        }
+        auto prop2 = z3::mk_and(prop2_constr);
+        final_ret.push_back(prop2);
+
+        z3::expr_vector zOr1(ver.get_context());
+        for (int i = 0; i < numNode; i++)
+        {
+            zOr1.push_back(startStates[i] == ver.get_type("Need"));
+        }
+        auto lock_is_needed = z3::mk_or(zOr1);
+
+        z3::expr_vector zOr2(ver.get_context());
+        for (int i = 0; i < numNode; i++)
+        {
+            zOr2.push_back(endStates[i] == ver.get_type("Enter"));
+        }
+        auto lock_is_acquired = z3::mk_or(zOr2);
+        auto prop3 = z3::implies(lock_is_needed, lock_is_acquired);
+        final_ret.push_back(prop3);
+
+        return z3::mk_and(final_ret);
+    }
+    //==============================================================================
+
+    std::unordered_map<std::string, SelfppCore::PropertyFn> g_propertyFnMapping{{"distributed_locking", distributed_locking}};
+    std::unordered_map<std::string, SelfppCore::ProtocolConstraintFn> g_protoContraintFnMapping{};
 }
 
 namespace SelfppCore
@@ -34,7 +92,7 @@ namespace SelfppCore
     {
     }
 
-    SMVerifier::SMVerifier(int numNode, const std::string &mode)
+    SMVerifier::SMVerifier(std::vector<std::string> states, int numNode, const std::string &mode)
         : mNumNode(numNode)
         , mMode(mode != "node_independent" ? 1 : 0)
         , mContext(z3::context())
@@ -47,9 +105,11 @@ namespace SelfppCore
         , mEarlyDecisionTypes(z3::expr_vector(mContext))
         , mNumPhases(0)
     {
-        auto e = make_enum_sort(mContext, "State");
-        mStateType = e.first;
-        mVerifierStates = e.second;
+        auto p = make_enum_sort(states, mContext, "State");
+        mStateType = p.first;
+        mVerifierStates = p.second;
+
+        build_state_mapping(states);
     }
 
     SMVerifier::~SMVerifier()
@@ -98,17 +158,19 @@ namespace SelfppCore
         mTransitions.clear();
     }
 
-    void SMVerifier::assert_protocol(PropertyFn properties,
+    void SMVerifier::assert_protocol(const std::string &propertyFnName,
                                      int phases,
-                                     z3::expr_vector startTypes,
-                                     z3::expr_vector lostTypes,
-                                     z3::expr_vector earlyDecisionTypes,
-                                     ProtocolConstraintFn protocolConstraints)
+                                     std::vector<std::string> startTypes,
+                                     std::vector<std::string> lostTypes,
+                                     std::vector<std::string> earlyDecisionTypes,
+                                     const std::string &protoConstraintFnName)
     {
+        PropertyFn properties = get_property_fn(propertyFnName);
         mNumPhases = phases;
-        mStartTypes = startTypes;
-        mLostTypes = lostTypes;
-        mEarlyDecisionTypes = earlyDecisionTypes;
+        mStartTypes = convert_to_z3vector(startTypes);
+        mLostTypes = convert_to_z3vector(lostTypes);
+        mEarlyDecisionTypes = convert_to_z3vector(earlyDecisionTypes);
+        ProtocolConstraintFn protocolConstraints = get_proto_contraint_fn(protoConstraintFnName);
 
         z3::expr_vector start(mContext);
         for (int i = 0; i < mNumNode; i++)
@@ -252,11 +314,14 @@ namespace SelfppCore
 
         allDecisions.push_back(end_states);
         mSolver.add(z3::mk_and(mConstrains));
-        if (protocolConstraints != nullptr)
+        if (protocolConstraints)
         {
             mSolver.add(protocolConstraints(allDecisions, allMessages, *this));
         }
-        mSolver.add(!properties(start, end_states, allDecisions, allMessages, *this));
+        if (properties)
+        {
+            mSolver.add(!properties(start, end_states, allDecisions, allMessages, *this));
+        }
     }
 
     bool SMVerifier::verify()
@@ -312,27 +377,21 @@ namespace SelfppCore
 
     z3::expr SMVerifier::get_type(const std::string &name)
     {
-        if (name == "Enter")
+        if (mNameValueMapping.find(name) != mNameValueMapping.end())
         {
-            return mVerifierStates[0];
-        }
-        else if (name == "NoEnter")
-        {
-            return mVerifierStates[1];
-        }
-        else if (name == "Need")
-        {
-            return mVerifierStates[2];
-        }
-        else if (name == "NoNeed")
-        {
-            return mVerifierStates[3];
+            int index = mNameValueMapping[name];
+            return mVerifierStates[index];
         }
         else
         {
             std::cerr << "Unknown name: " << name << std::endl;
             return z3::expr(mContext);
         }
+    }
+
+    std::unordered_map<std::string, std::string>& SMVerifier::get_value_name_mapping()
+    {
+        return mValueNameMapping;
     }
 
     z3::context& SMVerifier::get_context()
@@ -559,5 +618,43 @@ namespace SelfppCore
         }
         std::cout << "]";
         std::cout << std::endl;
+    }
+
+    void SMVerifier::build_state_mapping(const std::vector<std::string> &states)
+    {
+        for (int i = 0; i < states.size(); i++)
+        {
+            const std::string &name = states[i];
+            mNameValueMapping[name] = i;
+            mValueNameMapping[std::to_string(i)] = name;
+        }
+    }
+
+    z3::expr_vector SMVerifier::convert_to_z3vector(const std::vector<std::string> &v)
+    {
+        z3::expr_vector z3v(mContext);
+        for (const auto &it : v)
+        {
+            z3v.push_back(get_type(it));
+        }
+        return z3v;
+    }
+
+    PropertyFn SMVerifier::get_property_fn(const std::string &funcName)
+    {
+        if (g_propertyFnMapping.find(funcName) != g_propertyFnMapping.end())
+        {
+            return g_propertyFnMapping[funcName];
+        }
+        return nullptr;
+    }
+
+    ProtocolConstraintFn SMVerifier::get_proto_contraint_fn(const std::string &funcName)
+    {
+        if (g_protoContraintFnMapping.find(funcName) != g_protoContraintFnMapping.end())
+        {
+            return g_protoContraintFnMapping[funcName];
+        }
+        return nullptr;
     }
 } // namespace SelfppCore
