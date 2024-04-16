@@ -65,10 +65,12 @@ namespace SelfppCore
         z3::expr_vector mStartTypes;
         z3::expr_vector mEarlyDecisionTypes;
         int mNumPhases;
+        std::unordered_map<std::string, int> mNameValueMapping;
+        std::unordered_map<std::string, std::string> mValueNameMapping;
 
     public:
         SMVerifier() = delete;
-        explicit SMVerifier(int numNode, const std::string &mode="node_independent");
+        explicit SMVerifier(std::vector<std::string> states, int numNode, const std::string &mode="node_independent");
         ~SMVerifier();
 
         /* Adds the transition list into the verifier.
@@ -94,20 +96,19 @@ namespace SelfppCore
          * into the first parameter, and the final states will be passed
          * into the second parameter.
          *
-         * properties: [z3 variables for states] x [z3 variables for states]
-         * -> A z3 condition
+         * propertyFnName: Callback function name to use
          * 
          * phases: how many phases to use, 2pc would be 2
          * 
          * returns:
          *  A z3 condition that needs to be true for the protocol to be correct
          */
-        void assert_protocol(PropertyFn properties,
+        void assert_protocol(const std::string &propertyFnName,
                              int phases,
-                             z3::expr_vector startTypes,
-                             z3::expr_vector lostTypes,
-                             z3::expr_vector earlyDecisionTypes,
-                             ProtocolConstraintFn protocolConstraints = nullptr);
+                             std::vector<std::string> startTypes,
+                             std::vector<std::string> lostTypes,
+                             std::vector<std::string> earlyDecisionTypes,
+                             const std::string &protoConstraintFnName = "");
 
         /* Check the model created using z3.
          *
@@ -126,6 +127,8 @@ namespace SelfppCore
          */
         z3::expr get_type(const std::string &name);
 
+        std::unordered_map<std::string, std::string>& get_value_name_mapping();
+
         z3::context& get_context();
 
         int get_num_nodes() const;
@@ -134,5 +137,10 @@ namespace SelfppCore
         std::pair<std::vector<z3::expr_vector>, z3::expr_vector> phase(std::vector<z3::expr_vector> inStates, int n);
         void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs);
         void dump_vector(z3::expr_vector vs);
+        void build_state_mapping(const std::vector<std::string> &states);
+        z3::expr_vector convert_to_z3vector(const std::vector<std::string> &v);
+        PropertyFn get_property_fn(const std::string &funcName);
+        ProtocolConstraintFn get_proto_contraint_fn(const std::string &funcName);
     };
 } // namespace SelfppCore
+ 
