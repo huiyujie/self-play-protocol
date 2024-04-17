@@ -1,6 +1,6 @@
 import copy
 import z3
-from distributed_locking.State import State
+from State import State
 
 enum_states = list(map(lambda s: s.name, State))
 State, verifier_states = z3.EnumSort("State", enum_states)
