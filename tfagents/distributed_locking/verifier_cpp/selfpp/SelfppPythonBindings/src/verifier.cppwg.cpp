@@ -37,5 +37,9 @@ py::class_<SMVerifier, std::shared_ptr<SMVerifier>>(m, "SMVerifier")
             "verify",
             (bool(SMVerifier::*)()) &SMVerifier::verify,
             " " )
+        .def(
+            "verify_nolog",
+            (bool(SMVerifier::*)()) &SMVerifier::verify_nolog,
+            " " )
         ;
 }

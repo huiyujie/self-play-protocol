@@ -1,0 +1,7 @@
+setup.py
+python/selfpp/__init__.py
+selfpp.egg-info/PKG-INFO
+selfpp.egg-info/SOURCES.txt
+selfpp.egg-info/dependency_links.txt
+selfpp.egg-info/not-zip-safe
+selfpp.egg-info/top_level.txt

@@ -136,6 +136,8 @@ namespace SelfppCore
          *      false if the model is incorrect
         */
         SELFPPCORE_API bool verify();
+
+        SELFPPCORE_API bool verify_nolog();
         
         /* Get the internal z3 type representing the state with name
          * name is the string representation of the Enum value you created the verifier with.

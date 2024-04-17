@@ -416,6 +416,26 @@ namespace SelfppCore
         }
     }
 
+    bool SMVerifier::verify_nolog()
+    {
+        auto result = mSolver.check();
+        if (result == z3::sat)
+        {
+            return false;
+        }
+        else if (result == z3::unsat)
+        {
+            return true;
+        }
+        else
+        {
+            std::cout << "unknown solution: couldn't identify whether there was a solution" << std::endl;
+            std::cout << "Solver statistics:" << std::endl;
+            std::cout << mSolver.statistics() << std::endl;
+            return false;
+        }
+    }
+
     z3::expr SMVerifier::get_type(const std::string &name)
     {
         if (mNameValueMapping.find(name) != mNameValueMapping.end())

@@ -5,8 +5,8 @@ Require Ubuntu 20.04 or higher.
 # Set up environment for development
 
 ~~~~{.bash}
-$ apt-get update -o Acquire::Check-Valid-Until=false && \
-    apt-get --no-install-recommends install -y \
+$ sudo apt-get update -o Acquire::Check-Valid-Until=false && \
+    sudo apt-get --no-install-recommends install -y \
     -o Acquire::Check-Valid-Until=false \
     apt-transport-https \
     apt-utils \
@@ -64,7 +64,6 @@ $ pip3 install delocate
 Following up [z3 repository](https://github.com/Z3Prover/z3/blob/master/README-CMake.md) to build and install the `z3 solver`.
 
 # To build the Python extension
-
 
 - Windows
 ~~~~{.bash}
