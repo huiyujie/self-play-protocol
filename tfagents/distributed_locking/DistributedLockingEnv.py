@@ -96,40 +96,40 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
             return REWARDS["Bad"]
 
         #TODO: it should be any one want a lock or I want a lock?
-        # if min_need != -1 and need_lock:
-        #     if self.idx == min_need:
-        #         if enter_cs:
-        #             log(this_func, f"I'm the min need, and I got it, positive reward")
-        #             return REWARDS["Good"][0]
-        #         else:
-        #             log(this_func, f"I'm the min need, but I didn't get it, negative reward")
-        #             return REWARDS["Bad"]
-        #     else:
-        #         if enter_cs:
-        #             log(this_func, f"I'm not the min need, but I got it, negative reward")
-        #             return REWARDS["Bad"]
-        #         else:
-        #             log(this_func, f"I'm not the min need, and I didn't get it, positive reward")
-        #             return REWARDS["Good"][0]
-        if need_lock:
-            # r3: If some node wants to enter cs but no one entered cs, negative rewards
-            # if some node doesn't need lock, but enter, we should still penalize those nodes
-            # who need lock but no one enter
-            if len(need_and_enter_list) == 0:
-                log(this_func, f"node {need_lock_list} wants the lock "
-                               f"but no one entered cs")
-                return REWARDS["Bad"]
-
-        # r4: If some node wants to enter cs and one node entered cs, positive rewards
-        # if need_lock and enter_cs:
-        #     log(this_func, f"node {self.idx} wants the lock and "
-        #                    f"node {self.idx} entered the cs")
-        #     return REWARDS["Good"][self.idx]
-            # if 2 nodes need lock, and only one entered, should reward both
-            if len(need_and_enter_list) == 1:
-                log(this_func, f"node {need_lock_list} wants the lock and "
-                               f"node {need_and_enter_list} entered the cs")
-                return REWARDS["Good"][0]
+        if min_need != -1 and need_lock:
+            if self.idx == min_need:
+                if enter_cs:
+                    log(this_func, f"I'm the min need, and I got it, positive reward")
+                    return REWARDS["Good"][0]
+                else:
+                    log(this_func, f"I'm the min need, but I didn't get it, negative reward")
+                    return REWARDS["Bad"]
+            else:
+                if enter_cs:
+                    log(this_func, f"I'm not the min need, but I got it, negative reward")
+                    return REWARDS["Bad"]
+                else:
+                    log(this_func, f"I'm not the min need, and I didn't get it, positive reward")
+                    return REWARDS["Good"][0]
+        # if need_lock:
+        #     # r3: If some node wants to enter cs but no one entered cs, negative rewards
+        #     # if some node doesn't need lock, but enter, we should still penalize those nodes
+        #     # who need lock but no one enter
+        #     if len(need_and_enter_list) == 0:
+        #         log(this_func, f"node {need_lock_list} wants the lock "
+        #                        f"but no one entered cs")
+        #         return REWARDS["Bad"]
+        #
+        # # r4: If some node wants to enter cs and one node entered cs, positive rewards
+        # # if need_lock and enter_cs:
+        # #     log(this_func, f"node {self.idx} wants the lock and "
+        # #                    f"node {self.idx} entered the cs")
+        # #     return REWARDS["Good"][self.idx]
+        #     # if 2 nodes need lock, and only one entered, should reward both
+        #     if len(need_and_enter_list) == 1:
+        #         log(this_func, f"node {need_lock_list} wants the lock and "
+        #                        f"node {need_and_enter_list} entered the cs")
+        #         return REWARDS["Good"][0]
 
         return 0
 

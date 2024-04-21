@@ -1,47 +1,45 @@
 import sys
-import time
+from multiprocessing import Pool
 
+import tensorflow as tf
+import time
 from tf_agents.environments import tf_py_environment
+from tf_agents.trajectories import policy_step
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
 from math_func.MathEnv import MathEnv
 from math_func import Math
 from MultiSM import MultiStateMachine
-from tfagents.checkpoint import restore_policy
-from tfagents.config import configuration
-from utils import log, parse_arg
+from tfagents.checkpoint import restore_policy, load_checkpointer
+from tfagents.config import configuration, LEARNING_RATE, LOSS_FN, EPSILON
+from tfagents.custom_dqn_agent import DqnAgent
+from tfagents.init_agent import init_agent
+from tfagents.init_network import init_q_net, init_transformer_network
+from utils import log, parse_arg, divide_list
 
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
 }
 
-def informal_verifier(policy, conf,
-                      envs, tf_envs,
-                      combs,
-                      players,
-                      protocol,
-                      is_testall, failed_thresh, is_log=False):
-    this_func = "informal_verify.py"
+def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=True, is_log=False):
+    this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
-    if combs is None:
-        return True, set()
-    ret = True
-    failed_cnt = 0
-    failed_cases = set()
-    if is_log:
-        print(f"Verifying {protocol}")
-    # TODO: pass existing envs into this function so that we don't need to create new envs
-    if envs is None:
-        envs = [None] * players
-        tf_envs = [None] * players
-        multi_sm = MultiStateMachine(players, protocol)
-        for i in range(players):
-            envs[i] = ProtocolEnv(players, i, multi_sm, conf)
-            tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
-    # traverse all possible input space
+    envs = [None] * players
+    tf_envs = [None] * players
+    multi_sm = MultiStateMachine(players, protocol)
+    for i in range(players):
+        envs[i] = ProtocolEnv(players, i, multi_sm, conf)
+        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
+    q_net = init_q_net(envs[0]) if model == "mlp" else init_transformer_network(envs[0])
+    agent = init_agent(tf_envs[0], q_net)
+    load_checkpointer(load_dir, agent)
+    failed_cnt = 0
+    failed_cases = []
+    # traverse all possible input space
+    print(f"Verify range: {combs}")
     for i in list(combs):
         Protocol.reset_envs(envs, players, input=i)
         time_steps = [None] * players
@@ -55,7 +53,7 @@ def informal_verifier(policy, conf,
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action_step = policy.action(time_steps[p_idx])
+                action_step = agent.policy.action(time_steps[p_idx])
                 action_steps.append(action_step)
                 actions.append(int(action_step.action))
             # ONLY need to print one combination becasue they are all same
@@ -76,11 +74,11 @@ def informal_verifier(policy, conf,
         for ts in time_steps:
             if ts.reward < 0:
                 if not is_testall:
-                    return False, None
+                    return [i]
                 else:
                     ret = False
                     failed_cnt += 1
-                    failed_cases.add(i)
+                    failed_cases.extend(i)
                     break
 
         # if is_testall and failed_cnt == failed_thresh:
@@ -88,16 +86,52 @@ def informal_verifier(policy, conf,
 
     if is_testall:
         assert (failed_cnt == len(failed_cases))
-    return ret, failed_cases
+    return failed_cases
+
+class Verifier():
+    def __init__(self, num_process):
+        self.num_process = num_process
+        self.pool = Pool(num_process)
+
+    def finish(self):
+        self.pool.close()
+        self.pool.join()
+
+def informal_verify(opt, load_dir, verifier, combs, is_testall, is_log):
+    this_func = "informal_verify"
+    failed_cases = []
+    divide_combs = divide_list(combs, verifier.number_process)
+    results = [verifier.pool.apply_async(launch_verify, (i, divide_combs[i],
+                                             opt.players,
+                                             opt.protocol,
+                                             opt.model,
+                                             load_dir,
+                                             is_testall,
+                                             is_log))
+               for i in range(verifier.number_process)]
+    for r in results:
+        failed_cases.extend(r.get())
+
+    return len(failed_cases) == 0, failed_cases
 
 if __name__ == "__main__":
     opt = parse_arg()
     print(opt)
+    if not opt.gpu:
+        # Set CPU as available physical device
+        tf.config.set_visible_devices([], 'GPU')
+    else:
+        # Don't allocate all gpu memory for one process
+        gpus = tf.config.experimental.list_physical_devices('GPU')
+        for gpu in gpus:
+            tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
-    file = opt.load_dir
-    policy = restore_policy(file)
-    ret = informal_verifier(policy, conf,
-                            None, None,
-                            range(2**opt.players),
-                            opt.players, opt.protocol, True, -1, True)
-    print(ret)
+    v = Verifier(8)
+    s = time.time()
+    res, failed_cases = informal_verify(opt, v, range(2**opt.players),
+                                        False, False)
+    e = time.time()
+    v.finish()
+    print(f"elapsed time: {e - s} seconds")
+    print(res)
+    print(failed_cases)
