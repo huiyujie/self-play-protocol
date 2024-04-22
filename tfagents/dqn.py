@@ -48,13 +48,13 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         if protocol == "atomic_commit":
-            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, conf)
+            envs[i] = AtomicCommitSMEnv(players, i, multi_sm)
         elif protocol == "distributed_locking":
-            envs[i] = DistributedLockingEnv(players, i, multi_sm, conf)
+            envs[i] = DistributedLockingEnv(players, i, multi_sm)
         elif protocol == "counter":
-            envs[i] = ComplexCounterEnv(players, i, multi_sm, conf)
+            envs[i] = ComplexCounterEnv(players, i, multi_sm)
         elif protocol == "math":
-            envs[i] = MathEnv(players, i, multi_sm, conf)
+            envs[i] = MathEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     all_combs = range(2 ** players)  # TODO: this should be case-wise
     agents = [None] * players
@@ -98,8 +98,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         save_policy(f"{save_dir}_policy", agents[0].policy)
         train_checkpointer.save(agents[0].train_step_counter)
         print("PASS ALL")
+        v.finish()
         return agents[0]
     print(f"collect new failed cases: {failed_cases}")
+
     # Phase-2 Train with failed data
     collect_round = 200
     inner_iter = math.ceil(
@@ -143,7 +145,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, save_dir, v, failed_cases, is_testall=True, is_log=False)
+            pass_all, failed_cases = informal_verify(opt, save_dir, v, all_combs, is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
             print(f"[PROFILE]: {verify_seconds:.2f} seconds for verifying all cases")
@@ -155,7 +157,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
                 break
 
         buffers[0].clear()
-
+    v.finish()
     return agents[0]
 
 

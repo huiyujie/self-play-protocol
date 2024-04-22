@@ -13,11 +13,10 @@ from utils import log
 
 
 class DistributedLockingEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, multi_sm, conf):
+    def __init__(self, players, index, multi_sm):
         self.idx = index
         self.players = players
         self.obs_shape = players + 1
-        self.conf = conf
         # action: 0: enter, 1: no enter
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=1, name="action")
         # observation: 2: need lock, 3: no need lock

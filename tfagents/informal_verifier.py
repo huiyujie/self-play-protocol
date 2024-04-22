@@ -30,7 +30,7 @@ def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=Tr
     tf_envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = ProtocolEnv(players, i, multi_sm, conf)
+        envs[i] = ProtocolEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     q_net = init_q_net(envs[0]) if model == "mlp" else init_transformer_network(envs[0])
@@ -39,7 +39,8 @@ def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=Tr
     failed_cnt = 0
     failed_cases = []
     # traverse all possible input space
-    print(f"Verify range: {combs}")
+    if is_log:
+        print(f"Verify range: {combs}")
     for i in list(combs):
         Protocol.reset_envs(envs, players, input=i)
         time_steps = [None] * players
@@ -78,7 +79,7 @@ def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=Tr
                 else:
                     ret = False
                     failed_cnt += 1
-                    failed_cases.extend(i)
+                    failed_cases.append(i)
                     break
 
         # if is_testall and failed_cnt == failed_thresh:
@@ -100,7 +101,7 @@ class Verifier():
 def informal_verify(opt, load_dir, verifier, combs, is_testall, is_log):
     this_func = "informal_verify"
     failed_cases = []
-    divide_combs = divide_list(combs, verifier.number_process)
+    divide_combs = divide_list(combs, verifier.num_process)
     results = [verifier.pool.apply_async(launch_verify, (i, divide_combs[i],
                                              opt.players,
                                              opt.protocol,
@@ -108,7 +109,7 @@ def informal_verify(opt, load_dir, verifier, combs, is_testall, is_log):
                                              load_dir,
                                              is_testall,
                                              is_log))
-               for i in range(verifier.number_process)]
+               for i in range(verifier.num_process)]
     for r in results:
         failed_cases.extend(r.get())
 
@@ -128,10 +129,11 @@ if __name__ == "__main__":
     conf = configuration(opt)
     v = Verifier(8)
     s = time.time()
-    res, failed_cases = informal_verify(opt, v, range(2**opt.players),
-                                        False, False)
+    res, failed_cases = informal_verify(opt, opt.load_dir, v, range(2**opt.players),
+                                        True, False)
     e = time.time()
     v.finish()
     print(f"elapsed time: {e - s} seconds")
     print(res)
     print(failed_cases)
+    print(len(failed_cases))
