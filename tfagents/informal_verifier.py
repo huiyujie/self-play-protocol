@@ -1,7 +1,11 @@
+import multiprocessing
 import sys
+import numpy as np
 from multiprocessing import Pool
-
+import os
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2' #INFO and WARNING messages are not printed
 import tensorflow as tf
+tf.get_logger().setLevel('INFO')
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
@@ -22,7 +26,16 @@ class_map = {
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
 }
 
-def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=True, is_log=False):
+def custom_action(time_step, q_net):
+    logits = q_net(time_step.observation,
+                   step_type=time_step.step_type,
+                   training=False)
+    numpy_array = logits[0].numpy()
+    # Find the index with the largest value in the NumPy array
+    index = np.argmax(numpy_array)
+    return index
+
+def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log=False):
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
@@ -33,35 +46,29 @@ def launch_verify(p_id, combs, players, protocol, model, load_dir, is_testall=Tr
         envs[i] = ProtocolEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
-    q_net = init_q_net(envs[0]) if model == "mlp" else init_transformer_network(envs[0])
-    agent = init_agent(tf_envs[0], q_net)
-    load_checkpointer(load_dir, agent)
     failed_cnt = 0
     failed_cases = []
     # traverse all possible input space
-    if is_log:
-        print(f"Verify range: {combs}")
+    log(this_func, f"Verify range: {combs}")
     for i in list(combs):
         Protocol.reset_envs(envs, players, input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
             time_steps[p_idx] = tf_envs[p_idx].reset()
-        if is_log:
-            print("----------------")
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action_step = agent.policy.action(time_steps[p_idx])
+                action = custom_action(time_steps[p_idx], q_net)
+                action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
-                actions.append(int(action_step.action))
-            # ONLY need to print one combination becasue they are all same
-            if is_log:
-                # print(policy.wrapped_policy._q_network(time_steps[p_idx].observation))
-                print(
-                    f"{','.join(map(str, time_steps[0].observation.numpy().squeeze()))}:{int(action_step.action)}")
+                actions.append(action)
+                # ONLY need to print one combination becasue they are all same
+                if is_log:
+                    print(
+                        f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}")
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
                 #       f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
@@ -98,15 +105,13 @@ class Verifier():
         self.pool.close()
         self.pool.join()
 
-def informal_verify(opt, load_dir, verifier, combs, is_testall, is_log):
+def informal_verify(opt, q_net, verifier, combs, is_testall, is_log):
     this_func = "informal_verify"
     failed_cases = []
     divide_combs = divide_list(combs, verifier.num_process)
-    results = [verifier.pool.apply_async(launch_verify, (i, divide_combs[i],
+    results = [verifier.pool.apply_async(launch_verify, (i, q_net, divide_combs[i],
                                              opt.players,
                                              opt.protocol,
-                                             opt.model,
-                                             load_dir,
                                              is_testall,
                                              is_log))
                for i in range(verifier.num_process)]
@@ -128,8 +133,19 @@ if __name__ == "__main__":
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
     v = Verifier(8)
+    ProtocolEnv = class_map.get(opt.protocol)[0]
+    Protocol = class_map.get(opt.protocol)[1]
+    envs = [None] * opt.players
+    tf_envs = [None] * opt.players
+    multi_sm = MultiStateMachine(opt.players, opt.protocol)
+    for i in range(opt.players):
+        envs[i] = ProtocolEnv(opt.players, i, multi_sm)
+        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+    q_net = init_q_net(envs[0])
+    agent = init_agent(tf_envs[0], q_net)
+    load_checkpointer(opt.load_dir, agent)
     s = time.time()
-    res, failed_cases = informal_verify(opt, opt.load_dir, v, range(2**opt.players),
+    res, failed_cases = informal_verify(opt, agent._q_network, opt.load_dir, v, range(2**opt.players),
                                         True, False)
     e = time.time()
     v.finish()

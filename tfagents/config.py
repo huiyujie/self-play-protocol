@@ -25,7 +25,7 @@ LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
 REFINE_THRESH = 5000
-SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math"]
+SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math", "primary_backup"]
 PROFILE_FRE = 500
 class configuration():
     def __init__(self, opt):
@@ -64,3 +64,6 @@ class configuration():
             print("is_encoded_history: ", IS_ENCODED_HISTORY)
         if self.protocol == "math":
             print("math function to learn: ", opt.math_fn)
+        if self.protocol == "primary_backup":
+            print("crash_ratio: ", CRASH_RATIO)
+            print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)

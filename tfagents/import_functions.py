@@ -8,6 +8,8 @@ def import_driver(protocol):
         from simple_counter.Counter_driver import collect_data
     if protocol == "math":
         from math_func.Math_driver import collect_data
+    if protocol == "primary_backup":
+        from primary_backup.PrimaryBackup_driver import collect_data
     return collect_data
 
 def import_verifier(protocol):

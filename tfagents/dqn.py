@@ -1,4 +1,5 @@
 import math
+import multiprocessing
 import random
 import time
 
@@ -19,6 +20,7 @@ from tfagents.Timer import Timer
 from tfagents.informal_verifier import Verifier, informal_verify
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
+from tfagents.primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
@@ -38,7 +40,6 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     conf = configuration(opt)
     # import functions based on protocol
     collect_data = import_driver(protocol)
-    verify = import_verifier(protocol)
 
     conf.log(opt)
     this_func = "TRAIN"
@@ -55,6 +56,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             envs[i] = ComplexCounterEnv(players, i, multi_sm)
         elif protocol == "math":
             envs[i] = MathEnv(players, i, multi_sm)
+        elif protocol == "primary_backup":
+            envs[i] = PrimaryBackupEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     all_combs = range(2 ** players)  # TODO: this should be case-wise
     agents = [None] * players
@@ -71,7 +74,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     if load_dir:
         load_checkpointer(load_dir, agents[0])
     # create another checkpointer incase we want to save model to another directory
-    train_checkpointer = save_checkpointer(save_dir, agents[0])
+    if save_dir:
+        train_checkpointer = save_checkpointer(save_dir, agents[0])
 
     t = Timer()
     v = Verifier(16)
@@ -90,10 +94,13 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         log(this_func, f"exp: {exp}")
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
+        train_checkpointer.save(agents[0].train_step_counter)
+        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=False, is_log=False)
+        #TODO: add a condition to break the loop if all cases are passed
     buffers[0].clear()
-    # Get failed cases
-    train_checkpointer.save(agents[0].train_step_counter)
-    pass_all, failed_cases = informal_verify(opt, save_dir, v, all_combs, is_testall=True, is_log=False)
+
+    # Get failed cases after Phase-1
+    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=True, is_log=False)
     if pass_all:
         save_policy(f"{save_dir}_policy", agents[0].policy)
         train_checkpointer.save(agents[0].train_step_counter)
@@ -136,7 +143,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, partial_failed = informal_verify(opt, save_dir, v, failed_cases, is_testall=True, is_log=False)
+        pass_failed_case, partial_failed = informal_verify(opt, agents[0]._q_network, v, failed_cases, is_testall=True, is_log=False)
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
@@ -145,7 +152,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, save_dir, v, all_combs, is_testall=True, is_log=False)
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
             print(f"[PROFILE]: {verify_seconds:.2f} seconds for verifying all cases")
