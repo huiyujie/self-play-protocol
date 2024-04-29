@@ -12,9 +12,7 @@ else()
     set(build_library_type STATIC)
 endif()
 
-find_package(Z3
-  REQUIRED
-)
+include(cmake/FindZ3.cmake)
 
 ################################################################################
 # Z3 C++ API bindings require C++17
