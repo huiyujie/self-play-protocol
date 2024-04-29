@@ -62,7 +62,12 @@ $ pip3 install delocate
 ~~~~
 
 Following up [z3 repository](https://github.com/Z3Prover/z3/blob/master/README-CMake.md) to build and install the `z3 solver`.
-
+~~~
+python scripts/mk_make.py --prefix=/home/leo
+cd build
+make
+make install
+~~~
 # To build the Python extension
 
 - Windows
@@ -120,7 +125,7 @@ $ pip3 uninstall wheelhouse/selfpp-*.whl
 cd SelfppCore
 mkdir build
 cd build
-cmake ../
+cmake ../ or cmake -DZ3_HOME=~/yujie/install/z3-install  ../
 make
 cp ../../data/* .
 ./verify_dl
