@@ -21,11 +21,19 @@ from tfagents.informal_verifier import Verifier, informal_verify
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
 from tfagents.primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
+from tfagents.primary_backup.generate_combs import generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
 # num_paralle_calls should be smaller than batch_size
 batch_size = 64
 num_parallel_calls = 16 if batch_size >= 16 else 1
+
+def save_and_finish(save_dir, agent, train_checkpointer, v):
+    save_policy(f"{save_dir}_policy", agent.policy)
+    train_checkpointer.save(agent.train_step_counter)
+    print("PASS ALL")
+    v.finish()
+    return
 
 def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_dir, load_dir=None):
     if not opt.gpu:
@@ -57,9 +65,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         elif protocol == "math":
             envs[i] = MathEnv(players, i, multi_sm)
         elif protocol == "primary_backup":
-            envs[i] = PrimaryBackupEnv(players, i, multi_sm)
+            envs[i] = PrimaryBackupEnv(players, i, multi_sm, is_training=True)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
-    all_combs = range(2 ** players)  # TODO: this should be case-wise
+    # all_combs = range(2 ** players)  # TODO: this should be case-wise
+    all_combs = generate_all_combs(players)
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
@@ -78,11 +87,11 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer = save_checkpointer(save_dir, agents[0])
 
     t = Timer()
-    v = Verifier(16)
+    v = Verifier(8)
 
     # Phase-1 Train with random data
     random.seed(time.perf_counter())
-    collect_data(envs, agents, observers, 10000, players,
+    collect_data(envs, agents, observers, 2000, players,
                  False, None)
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
@@ -95,21 +104,22 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
         train_checkpointer.save(agents[0].train_step_counter)
-        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=False, is_log=False)
-        #TODO: add a condition to break the loop if all cases are passed
+        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=False, is_log=False)
+        if pass_all:
+            save_and_finish(save_dir, agents[0], train_checkpointer, v)
+            return agents[0]
     buffers[0].clear()
 
     # Get failed cases after Phase-1
-    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=True, is_log=False)
+    train_checkpointer.save(agents[0].train_step_counter)
+    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=False)
     if pass_all:
-        save_policy(f"{save_dir}_policy", agents[0].policy)
-        train_checkpointer.save(agents[0].train_step_counter)
-        print("PASS ALL")
-        v.finish()
+        save_and_finish(save_dir, agents[0], train_checkpointer, v)
         return agents[0]
-    print(f"collect new failed cases: {failed_cases}")
+    print(f"collect {len(failed_cases)} new failed cases")
 
     # Phase-2 Train with failed data
+    remaining = failed_cases
     collect_round = 200
     inner_iter = math.ceil(
         collect_round * players * 2 / batch_size)  # Make sure every new data collected can be touched at least once
@@ -122,7 +132,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
 
         random.seed(time.perf_counter())
         collect_data(envs, agents, observers, collect_round, players,
-                     is_refine=True, failed_cases=failed_cases)
+                     is_refine=True, failed_cases=remaining)
         datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                                  sample_batch_size=batch_size,
                                                  num_steps=1))
@@ -143,33 +153,32 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, partial_failed = informal_verify(opt, agents[0]._q_network, v, failed_cases, is_testall=True, is_log=False)
+        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, failed_cases, v.num_process, is_testall=True, is_log=False)
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
-        print(f"These are still failed cases: {partial_failed}")
-        print(f"{len(partial_failed)}:{len(failed_cases)}")
+        print(f"collect {len(remaining)} failed cases")
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, is_testall=True, is_log=False)
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
+            remaining = failed_cases
             print(f"[PROFILE]: {verify_seconds:.2f} seconds for verifying all cases")
-            print(f"collect new failed cases: {failed_cases}")
+            print(f"collect new failed cases: {len(failed_cases)}")
             if pass_all:
-                save_policy(f"{save_dir}_policy_{coll_it}", agents[0].policy)
-                train_checkpointer.save(agents[0].train_step_counter)
-                print("PASS ALL")
-                break
+                save_and_finish(save_dir, agents[0], train_checkpointer, v)
+                return agents[0]
 
         buffers[0].clear()
+    save_policy(f"{save_dir}_policy", agents[0].policy)
+    train_checkpointer.save(agents[0].train_step_counter)
     v.finish()
     return agents[0]
 
 
 if __name__ == "__main__":
-    print_digit_information()
     opt = parse_arg()
     print(opt)
     # num_episodes: number of episodes for data collection
@@ -183,6 +192,3 @@ if __name__ == "__main__":
                   protocol=opt.protocol,
                   save_dir=opt.save_dir,
                   load_dir=opt.load_dir)
-
-    if opt.save_dir:
-        save_policy(f"{opt.save_dir}_policy", agent.policy)

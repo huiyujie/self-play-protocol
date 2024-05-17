@@ -13,6 +13,9 @@ from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
 from math_func.MathEnv import MathEnv
 from math_func import Math
+from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
+from primary_backup import PrimaryBackup
+from primary_backup.generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
 from tfagents.checkpoint import restore_policy, load_checkpointer
 from tfagents.config import configuration, LEARNING_RATE, LOSS_FN, EPSILON
@@ -24,6 +27,7 @@ from utils import log, parse_arg, divide_list
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
+    "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
 }
 
 def custom_action(time_step, q_net):
@@ -43,21 +47,22 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
     tf_envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = ProtocolEnv(players, i, multi_sm)
+        envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     failed_cnt = 0
     failed_cases = []
     # traverse all possible input space
-    log(this_func, f"Verify range: {combs}")
     for i in list(combs):
+        log(this_func, f"input: {i}")
         Protocol.reset_envs(envs, players, input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
             time_steps[p_idx] = tf_envs[p_idx].reset()
         while not time_steps[0].is_last():
-            log(this_func, f"{time_steps}")
+            for ts in time_steps:
+                log(this_func, f"{ts.observation.numpy().squeeze()}")
             action_steps = []
             actions = []
             for p_idx in range(players):
@@ -72,7 +77,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
                 #       f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
-            Protocol.step_envs(envs, actions, players)
+            Protocol.step_envs(envs, actions, players, input=i)
             for p_idx in range(players):
                 next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
@@ -105,16 +110,16 @@ class Verifier():
         self.pool.close()
         self.pool.join()
 
-def informal_verify(opt, q_net, verifier, combs, is_testall, is_log):
+def informal_verify(opt, q_net, verifier, combs, num_process, is_testall, is_log):
     this_func = "informal_verify"
     failed_cases = []
-    divide_combs = divide_list(combs, verifier.num_process)
+    divide_combs = divide_list(combs, num_process)
     results = [verifier.pool.apply_async(launch_verify, (i, q_net, divide_combs[i],
                                              opt.players,
                                              opt.protocol,
                                              is_testall,
                                              is_log))
-               for i in range(verifier.num_process)]
+               for i in range(num_process)]
     for r in results:
         failed_cases.extend(r.get())
 
@@ -139,17 +144,19 @@ if __name__ == "__main__":
     tf_envs = [None] * opt.players
     multi_sm = MultiStateMachine(opt.players, opt.protocol)
     for i in range(opt.players):
-        envs[i] = ProtocolEnv(opt.players, i, multi_sm)
+        envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     q_net = init_q_net(envs[0])
     agent = init_agent(tf_envs[0], q_net)
     load_checkpointer(opt.load_dir, agent)
+    all_combs = generate_all_combs(opt.players)
     s = time.time()
-    res, failed_cases = informal_verify(opt, agent._q_network, opt.load_dir, v, range(2**opt.players),
-                                        True, False)
+    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
+                                        1, True, False)
     e = time.time()
-    v.finish()
     print(f"elapsed time: {e - s} seconds")
     print(res)
-    print(failed_cases)
-    print(len(failed_cases))
+    for case in failed_cases:
+        print(case)
+    v.finish()
+
