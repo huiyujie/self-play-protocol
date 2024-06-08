@@ -2,7 +2,7 @@ import random
 import time
 from collections import defaultdict
 
-from AtomicCommitSM import reset_envs, step_envs
+from .AtomicCommitSM import reset_envs, step_envs
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.trajectories import time_step as ts
 from tf_agents.trajectories import trajectory
@@ -10,26 +10,25 @@ from tf_agents.trajectories import trajectory
 import numpy as np
 
 from utils import log, hash_observation
-from SM import State
+from atomic_commit.State import State
 
 def collect_data(envs, agent, observer, steps, players):
     this_func = "collect_data"
-
     num_steps = 0
     # policy = py_tf_eager_policy.PyTFEagerPolicy(agent.collect_policy,
     #                                             use_tf_function=True)
     policies = [None] * players
     for i in range(players):
         policies[i] = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
-    while num_steps < steps:
 
+    while num_steps < steps:
+        # print(num_steps)
         reset_envs(envs, players)
         time_steps = [None] * players
         next_time_steps = [None] * players
         trajs = [ [1] * 2 for i in range(players)]
         for i in range(players):
             time_steps[i] = envs[i].reset()
-
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
             action_steps = []
@@ -95,6 +94,7 @@ def collect_data(envs, agent, observer, steps, players):
 
             for i in range(players):
                 next_time_steps[i] = envs[i].step(action_steps[i])
+
                 traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
                 trajs[i][time_steps[i].step_type] = traj
             time_steps = next_time_steps[:]
@@ -124,7 +124,24 @@ def collect_data(envs, agent, observer, steps, players):
             for traj in trajs[i]:
                 if not np.all(traj.observation == int(State.LocalCommit.value)):
                     log(this_func, f"Store {traj} into buffer 0")
-                    observer[0](traj)
+                    if isinstance(traj.reward, np.ndarray) & traj.reward.size != 1:
+                        # print("Here I change the reward")
+                        # print(traj)
+                        old_traj = traj
+
+                        new_traj = trajectory.Trajectory(
+                            step_type=old_traj.step_type,
+                            observation=old_traj.observation,
+                            action=old_traj.action,
+                            policy_info=old_traj.policy_info,
+                            next_step_type=old_traj.next_step_type,
+                            reward=np.array(traj.reward[0], dtype=np.float32),
+                            discount=old_traj.discount
+                        )
+                        observer[0](new_traj)
+
+                    else:
+                        observer[0](traj)
         num_steps += 1
 
 def evaluate(envs, tf_envs, policies, episodes, players, logging=False):
