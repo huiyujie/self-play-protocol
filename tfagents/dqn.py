@@ -104,10 +104,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
         train_checkpointer.save(agents[0].train_step_counter)
-        # pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=False, is_log=False)
-        # if pass_all:
-        #     save_and_finish(save_dir, agents[0], train_checkpointer, v)
-        #     return agents[0]
+        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=False, is_log=False)
+        if pass_all:
+            save_and_finish(save_dir, agents[0], train_checkpointer, v)
+            return agents[0]
         return agents[0]
     buffers[0].clear()
 

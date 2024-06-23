@@ -150,7 +150,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             if all_commits:
                 if State.Commit.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: Commit")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: abort")
                     return REWARDS["Bad"]
@@ -162,7 +162,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                     return REWARDS["Bad"]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "any abort: Abort")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
 
             # do nothing at both round:
             # if transitions[-1] == State.DoNothingCommit.value and transitions[-2] == State.DoNothingCommit.value:
