@@ -3,7 +3,7 @@
   <component name="WebServers">
     <option name="servers">
       <webServer id="df97c976-06d8-4efc-bc56-569c51220c11" name="cloudlab">
-        <fileTransfer rootFolder="/users/AAAiden" accessType="SFTP" host="amd149.utah.cloudlab.us" port="22" sshConfigId="e07477d7-f71f-4f4c-bdbf-b2d7be120c6c" sshConfig="AAAiden@amd149.utah.cloudlab.us:22 key" keyPair="true">
+        <fileTransfer rootFolder="/users/AAAiden" accessType="SFTP" host="amd177.utah.cloudlab.us" port="22" sshConfigId="e07477d7-f71f-4f4c-bdbf-b2d7be120c6c" sshConfig="AAAiden@amd177.utah.cloudlab.us:22 key" keyPair="true">
           <advancedOptions>
             <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" isUseRsync="true" />
           </advancedOptions>

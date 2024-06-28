@@ -1,5 +1,7 @@
 import multiprocessing
 import sys
+from multiprocessing.pool import MaybeEncodingError
+
 import numpy as np
 from multiprocessing import Pool
 import os
@@ -32,6 +34,9 @@ class_map = {
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
     "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
 }
+
+os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
+os.environ['TF_NUM_INTEROP_THREADS'] = '1'
 
 def custom_action(time_step, q_net):
     logits = q_net(time_step.observation,
@@ -129,7 +134,11 @@ def informal_verify(opt, q_net, verifier, combs, num_process, is_testall, is_log
                                              is_log))
                for i in range(num_process)]
     for r in results:
-        failed_cases.extend(r.get())
+        try:
+            failed_cases.extend(r.get())
+        except MaybeEncodingError as e:
+            print(f"Error in multiprocessing: {e}")
+            failed_cases.append(str(e))
 
     return len(failed_cases) == 0, failed_cases
 

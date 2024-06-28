@@ -2,7 +2,7 @@
 <project version="4">
   <component name="SshConfigs">
     <configs>
-      <sshConfig host="amd149.utah.cloudlab.us" id="e07477d7-f71f-4f4c-bdbf-b2d7be120c6c" keyPath="$USER_HOME$/.ssh/id_ed25519" port="22" nameFormat="DESCRIPTIVE" username="AAAiden" useOpenSSHConfig="true" />
+      <sshConfig host="amd177.utah.cloudlab.us" id="e07477d7-f71f-4f4c-bdbf-b2d7be120c6c" keyPath="$USER_HOME$/.ssh/id_ed25519" port="22" nameFormat="DESCRIPTIVE" username="AAAiden" useOpenSSHConfig="true" />
     </configs>
   </component>
 </project>
