@@ -67,7 +67,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
     for i in list(combs):
         log(this_func, f"input: {i}")
         # Protocol.reset_envs(envs, players, input=i)
-        Protocol.reset_envs(envs, players)
+        Protocol.reset_envs(envs, players,  input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):

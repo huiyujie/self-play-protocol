@@ -12,23 +12,44 @@ import numpy as np
 from utils import log, hash_observation
 from atomic_commit.State import State
 
-def collect_data(envs, agent, observer, steps, players):
+def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases):
     this_func = "collect_data"
     num_steps = 0
+
+
+
     # policy = py_tf_eager_policy.PyTFEagerPolicy(agent.collect_policy,
     #                                             use_tf_function=True)
+
+
+
+
     policies = [None] * players
     for i in range(players):
         policies[i] = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
 
     while num_steps < steps:
         # print(num_steps)
-        reset_envs(envs, players)
+        if is_refine:
+            if num_steps < steps / 2:
+                setting = random.choice(failed_cases)
+                log(this_func, "crash setting: " + str(setting))
+            else:
+                setting = None
+
+
+        # Changed
+        reset_envs(envs, players,  input=setting if is_refine else None)
+
         time_steps = [None] * players
         next_time_steps = [None] * players
         trajs = [ [1] * 2 for i in range(players)]
+
+
         for i in range(players):
             time_steps[i] = envs[i].reset()
+
+
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
             action_steps = []
@@ -90,7 +111,9 @@ def collect_data(envs, agent, observer, steps, players):
                 # action_steps.append(action_step)
                 # actions.append(int(action_step.action))
             log(this_func, f"action selected: {actions}")
-            step_envs(envs, actions, players)
+            # changed
+            # step_envs(envs, actions, players)
+            step_envs(envs, actions, players, input=setting if is_refine else None)
 
             for i in range(players):
                 next_time_steps[i] = envs[i].step(action_steps[i])
