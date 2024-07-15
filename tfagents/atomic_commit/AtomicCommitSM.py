@@ -120,7 +120,7 @@ def insert_failure(envs, input_states, round, input= None, nocrash = False):
             next_states.insert(0, env.state_machine[-1])
         env.states = next_states[:]
 
-    log(this_func, f"check if log works in line 123 SM")
+
     if input is not None:
         assert(len(r_comb) == len(alive))
         for alive_id, alive_node in enumerate(alive):

@@ -68,7 +68,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             envs[i] = PrimaryBackupEnv(players, i, multi_sm, is_training=True)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
-    all_combs = generate_all_combs(players)[0:10]
+    all_combs = generate_all_combs(players)
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
@@ -93,7 +93,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     random.seed(time.perf_counter())
     collect_data(envs, agents, observers, 2000, players, True, all_combs)
                  #False, None)
-    # print("Line 96", all_combs)
+
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
                                              num_steps=1))
@@ -104,15 +104,9 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         log(this_func, f"exp: {exp}")
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
-        # print(targets)
         train_checkpointer.save(agents[0].train_step_counter)
         pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=True)
-        # print("line 110")
-        # print("agents: ", agents[0]._q_network)
-        # print("opt:", opt)
-        # print("v:", v)
-        # failed_cases = all_combs
-        # pass_all = False
+
         if pass_all:
             save_and_finish(save_dir, agents[0], train_checkpointer, v)
             return agents[0]
@@ -121,9 +115,6 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     # Get failed cases after Phase-1
     train_checkpointer.save(agents[0].train_step_counter)
     pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=True)
-    # pass_all = False
-    # failed_cases = all_combs
-    # print("line 120 failed_cases: ",all_combs[0], all_combs[1], all_combs[2])
     pass_all = False
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
@@ -132,8 +123,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
 
     # Phase-2 Train with failed data
     # remaining = failed_cases
-    remaining = all_combs
-    collect_round = 10
+    remaining = failed_cases
+    collect_round = 200
     inner_iter = math.ceil(
         collect_round * players * 2 / batch_size)  # Make sure every new data collected can be touched at least once
     for coll_it in range(collect_iter):
@@ -166,9 +157,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, failed_cases, v.num_process, is_testall=True, is_log=True)
-        # remaining = all_combs
-        # pass_failed_case = True
+        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, failed_cases, v.num_process, is_testall=True, is_log=False)
+
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
@@ -176,9 +166,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=True)
-            # failed_cases = all_combs
-            # pass_all = True
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
             remaining = failed_cases

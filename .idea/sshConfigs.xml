@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<project version="4">
-  <component name="SshConfigs">
-    <configs>
-      <sshConfig host="amd191.utah.cloudlab.us" id="d293d9bf-32a2-446b-8472-8ace1dcb4364" keyPath="$USER_HOME$/.ssh/id_ed25519" port="22" nameFormat="DESCRIPTIVE" username="AAAiden" useOpenSSHConfig="true" />
-    </configs>
-  </component>
-</project>

@@ -29,7 +29,6 @@ def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases)
         policies[i] = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
 
     while num_steps < steps:
-        # print(num_steps)
         if is_refine:
             if num_steps < steps / 2:
                 setting = random.choice(failed_cases)
@@ -144,27 +143,7 @@ def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases)
                 continue
             trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
             trajs[i][1] = trajs[i][1].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
-            # for traj in trajs[i]:
-            #     if not np.all(traj.observation == int(State.LocalCommit.value)):
-            #         log(this_func, f"Store {traj} into buffer 0")
-            #         if isinstance(traj.reward, np.ndarray) & traj.reward.size != 1:
-            #             # print("Here I change the reward")
-            #             # print(traj)
-            #             old_traj = traj
-            #
-            #             new_traj = trajectory.Trajectory(
-            #                 step_type=old_traj.step_type,
-            #                 observation=old_traj.observation,
-            #                 action=old_traj.action,
-            #                 policy_info=old_traj.policy_info,
-            #                 next_step_type=old_traj.next_step_type,
-            #                 reward=np.array(traj.reward[0], dtype=np.float32),
-            #                 discount=old_traj.discount
-            #             )
-            #             observer[0](new_traj)
-            #
-            #         else:
-            #             observer[0](traj)
+
             for traj in trajs[i]:
                 if not np.all(traj.observation == int(State.LocalCommit.value)):
                     log(this_func, f"Store {traj} into buffer 0")

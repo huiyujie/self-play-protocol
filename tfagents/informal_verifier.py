@@ -49,15 +49,13 @@ def custom_action(time_step, q_net):
 
 def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log=False):
     this_func = f"Launch_verify: process id: {p_id}"
-    # print(f"class_map: {class_map}")
-    # print(f"protocol: {protocol}")
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
     envs = [None] * players
     tf_envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        # envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
+        #envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
         envs[i] = ProtocolEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
@@ -66,8 +64,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
     # traverse all possible input space
     for i in list(combs):
         log(this_func, f"input: {i}")
-        # Protocol.reset_envs(envs, players, input=i)
-        Protocol.reset_envs(envs, players,  input=i)
+        Protocol.reset_envs(envs, players, input=i)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
@@ -89,8 +86,8 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
                 #       f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
-            # Protocol.step_envs(envs, actions, players, input=i)
-            Protocol.step_envs(envs, actions, players)
+            Protocol.step_envs(envs, actions, players, input=i)
+            # Protocol.step_envs(envs, actions, players)
             for p_idx in range(players):
                 next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
@@ -134,11 +131,12 @@ def informal_verify(opt, q_net, verifier, combs, num_process, is_testall, is_log
                                              is_log))
                for i in range(num_process)]
     for r in results:
-        try:
-            failed_cases.extend(r.get())
-        except MaybeEncodingError as e:
-            print(f"Error in multiprocessing: {e}")
-            failed_cases.append(str(e))
+        failed_cases.extend(r.get())
+        # try:
+        #     failed_cases.extend(r.get())
+        # except MaybeEncodingError as e:
+        #     print(f"Error in multiprocessing: {e}")
+        #     failed_cases.append(str(e))
 
     return len(failed_cases) == 0, failed_cases
 
@@ -161,7 +159,7 @@ if __name__ == "__main__":
     tf_envs = [None] * opt.players
     multi_sm = MultiStateMachine(opt.players, opt.protocol)
     for i in range(opt.players):
-        # envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
+    # envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
         envs[i] = ProtocolEnv(opt.players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     q_net = init_q_net(envs[0])
