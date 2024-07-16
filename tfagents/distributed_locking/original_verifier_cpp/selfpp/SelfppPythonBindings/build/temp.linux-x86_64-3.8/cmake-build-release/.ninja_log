@@ -1,6 +1,0 @@
-# ninja log v5
-4	6741	1713369111898742754	SelfppPythonBindings/CMakeFiles/SelfppPythonBindings.dir/src/main.cpp.o	2fd4ef3eea7e0d21
-0	6771	1713369111930736101	SelfppCore/CMakeFiles/SelfppCore.dir/src/verifier.cpp.o	b65492f04ec97797
-6771	6825	1713369112002721134	SelfppCore/libSelfppCore.a	9deea80b789b9ffc
-0	7931	1713369113110489440	SelfppPythonBindings/CMakeFiles/SelfppPythonBindings.dir/src/verifier.cppwg.cpp.o	9573084d2dcbd8eb
-7931	13417	1713369118601323897	SelfppPythonBindings/selfpp.cpython-38-x86_64-linux-gnu.so	d9aa2c039af3eb79
