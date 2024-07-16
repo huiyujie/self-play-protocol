@@ -46,13 +46,15 @@ set_target_properties(${PROJECT_NAME} PROPERTIES VERSION "1.0.0" SOVERSION "1")
 
 add_executable(verify_dl
   ${CMAKE_CURRENT_SOURCE_DIR}/src/verifier.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/WorkerThread.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/WorkerThreadPool.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/verify_dl.cpp
 )
 target_include_directories(verify_dl
   PRIVATE ${Z3_CXX_INCLUDE_DIRS}
   PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_link_libraries(verify_dl PRIVATE ${Z3_LIBRARIES})
+target_link_libraries(verify_dl PRIVATE ${Z3_LIBRARIES} pthread)
 target_compile_options(verify_dl PRIVATE ${Z3_COMPONENT_CXX_FLAGS})
 
 # compilation tweaks

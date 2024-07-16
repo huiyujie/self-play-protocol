@@ -80,11 +80,12 @@ namespace SelfppCore
         int mNumPhases;
         std::unordered_map<std::string, int> mNameValueMapping;
         std::unordered_map<std::string, std::string> mValueNameMapping;
+        std::vector<z3::model> mExistingModels;
 
     public:
         SMVerifier() = delete;
         SELFPPCORE_API SMVerifier(const std::vector<std::string> &states, int numNode, const std::string &mode="node_independent");
-        SELFPPCORE_API virtual ~SMVerifier();
+        SELFPPCORE_API virtual ~SMVerifier() = default;
 
         SELFPPCORE_API std::vector<TransitionInputPtr> read_from_transitions_file(const std::string &path, int mode = 0);
 
@@ -130,7 +131,7 @@ namespace SelfppCore
          * This should be the last function that is called.
          * It depends on the constraints added by the other
          * methods of this class.
-         * 
+         *
          * returns:
          *      true if the model is correct,
          *      false if the model is incorrect
@@ -138,6 +139,14 @@ namespace SelfppCore
         SELFPPCORE_API bool verify();
 
         SELFPPCORE_API bool verify_nolog();
+
+        /* Dump the first "M" models
+         */
+        SELFPPCORE_API void dump_models(int num_limit_models = 2);
+
+        /* Get the first "M" models
+         */
+        SELFPPCORE_API void get_models_with_random_constraint(int num_limit_models = 100);
         
         /* Get the internal z3 type representing the state with name
          * name is the string representation of the Enum value you created the verifier with.
@@ -150,6 +159,8 @@ namespace SelfppCore
 
         int get_num_nodes() const;
 
+        int print_existing_models(int start, bool skipFirst = true);
+
     private:
         std::pair<std::vector<z3::expr_vector>, z3::expr_vector> phase(std::vector<z3::expr_vector> inStates, int n);
         void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs);
@@ -158,5 +169,6 @@ namespace SelfppCore
         z3::expr_vector convert_to_z3vector(const std::vector<std::string> &v);
         PropertyFn get_property_fn(const std::string &funcName);
         ProtocolConstraintFn get_proto_contraint_fn(const std::string &funcName);
+        void print_model(const z3::model &m);
     };
 } // namespace SelfppCore

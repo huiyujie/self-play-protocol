@@ -1,10 +1,22 @@
 #include "verifier.h"
 
+#include <cstdlib> // rand
 #include <fstream>
 #include <iostream>
+#include <set>
 
 namespace
 {
+    std::set<int> get_random_N_elements(int N, int size)
+    {
+        std::set<int> ret;
+        while (ret.size() < N)
+        {
+            ret.insert(rand() % size);
+        }
+        return ret;
+    }
+
     std::vector<std::string> split_string(const std::string &s, const char delimiter)
     {
         std::vector<std::string> seglist;
@@ -133,10 +145,10 @@ namespace SelfppCore
         build_state_mapping(states);
     }
 
-    SMVerifier::~SMVerifier()
-    {
-        Z3_finalize_memory();
-    }
+    // SMVerifier::~SMVerifier()
+    // {
+    //     // Z3_finalize_memory();
+    // }
 
     std::vector<TransitionInputPtr> SMVerifier::read_from_transitions_file(const std::string &path, int mode)
     {
@@ -307,6 +319,11 @@ namespace SelfppCore
 
         for (int i = 0; i < end_states.size(); i++)
         {
+            if (i >= currMessages.size())
+            {
+                break;
+            }
+
             auto curr_message = currMessages[i];
             auto end_state = end_states[i];
             z3::expr nid(mContext);
@@ -327,6 +344,10 @@ namespace SelfppCore
                     z3::expr_vector zAnd2(mContext);
                     for (int u_i = 0; u_i < curr_message.size(); u_i++)
                     {
+                        if (u_i >= t->comb.size())
+                        {
+                            break;
+                        }
                         auto u = t->comb[u_i];
                         auto v = curr_message[u_i];
                         zAnd1.push_back(u == v);
@@ -342,6 +363,10 @@ namespace SelfppCore
                     zAnd1.push_back(t->id == nid);
                     for (int u_i = 0; u_i < curr_message.size(); u_i++)
                     {
+                        if (u_i >= t->comb.size())
+                        {
+                            break;
+                        }
                         auto u = t->comb[u_i];
                         auto v = curr_message[u_i];
                         zAnd1.push_back(u == v);
@@ -373,27 +398,8 @@ namespace SelfppCore
         {
             std::cout << "system is sat, so there ARE inputs that violate correctness:" << std::endl;
             auto m = mSolver.get_model();
-            z3::expr_vector vs(mContext);
-            std::unordered_map<std::string, int> ks;
+            this->print_model(m);
 
-            std::cout << "[";
-            for (unsigned i = 0; i < m.size(); i++)
-            {
-                z3::func_decl v = m[i];
-                std::string name = v.name().str();
-                z3::expr value = m.get_const_interp(v);
-                std::cout << name << " = " << value;
-                if (i < m.size() - 1)
-                {
-                    std::cout << "," << std::endl;
-                }
-
-                vs.push_back(value);
-                ks[name] = vs.size() - 1;
-            }
-            std::cout << "]" << std::endl;
-
-            this->dump_variables(ks, vs);
             std::cout << "protocol is INCORRECT" << std::endl;
             std::cout << "Solver statistics:" << std::endl;
             std::cout << mSolver.statistics() << std::endl;
@@ -433,6 +439,75 @@ namespace SelfppCore
             std::cout << "Solver statistics:" << std::endl;
             std::cout << mSolver.statistics() << std::endl;
             return false;
+        }
+    }
+
+    void SMVerifier::dump_models(int num_limit_models)
+    {
+        int num_models = 0;
+        while (num_models < num_limit_models && mSolver.check() == z3::sat)
+        {
+            auto m = mSolver.get_model();
+            num_models += 1;
+            std::cout << "=========== Model " << num_models << " ================" << std::endl;
+            this->print_model(m);
+            std::cout << "================END Model " << num_models << "===================" << std::endl;
+
+            // Create a new constraint blocks the current model
+            z3::expr_vector block(mContext);
+            for (unsigned i = 0; i < m.size(); i++)
+            {
+                z3::func_decl d = m[i];
+                if (d.arity() > 0)
+                {
+                    throw z3::exception("uninterpreted functions are not supported");
+                }
+
+                // Create a constant from declaration
+                auto c = d();
+                if (c.is_array() || c.get_sort().sort_kind() == Z3_UNINTERPRETED_SORT)
+                {
+                    throw z3::exception("arrays and uninterpreted sorts are not supported");
+                }
+                block.push_back(c != m.get_const_interp(d));
+            }
+            mSolver.add(z3::mk_or(block));
+        }
+        std::cout << "Total models: " << num_models << std::endl;
+        std::cout << "Solver statistics:" << std::endl;
+        std::cout << mSolver.statistics() << std::endl;
+    }
+
+    void SMVerifier::get_models_with_random_constraint(int num_limit_models)
+    {
+        int num_models = 0;
+        mExistingModels.clear();
+        while (num_models < num_limit_models && mSolver.check() == z3::sat)
+        {
+            auto m = mSolver.get_model();
+            mExistingModels.push_back(m);
+            num_models += 1;
+
+            // Create a new constraint blocks the current model
+            z3::expr_vector block(mContext);
+            std::set<int> random_index = get_random_N_elements(m.size() / 2, m.size());
+            for (int i : random_index)
+            {
+                z3::func_decl d = m[i];
+                if (d.arity() > 0)
+                {
+                    throw z3::exception("uninterpreted functions are not supported");
+                }
+
+                // Create a constant from declaration
+                auto c = d();
+                if (c.is_array() || c.get_sort().sort_kind() == Z3_UNINTERPRETED_SORT)
+                {
+                    throw z3::exception("arrays and uninterpreted sorts are not supported");
+                }
+                block.push_back(c != m.get_const_interp(d));
+            }
+            mSolver.add(z3::mk_or(block));
         }
     }
 
@@ -482,6 +557,11 @@ namespace SelfppCore
 
         for (int i = 0; i < decision_states.size(); i++)
         {
+            if (i >= inStates.size())
+            {
+                break;
+            }
+
             auto in_state = inStates[i];
             auto decision_state = decision_states[i];
 
@@ -495,46 +575,42 @@ namespace SelfppCore
 
             for (int j = 0; j < mTransitions.size(); j++)
             {
-                std::vector<std::any> t = std::any_cast<std::vector<std::any>>(mTransitions[i]);
-                z3::expr_vector ev(mContext);
-                z3::expr e(mContext);
+                auto t = mTransitions[i];
                 if (mMode == 0)
                 {
-                    ev = std::any_cast<z3::expr_vector>(t[0]);
-                    e = std::any_cast<z3::expr>(t[1]);
-
                     z3::expr_vector zAnd1(mContext);
                     z3::expr_vector zAnd2(mContext);
                     for (int u_i = 0; u_i < in_state.size(); u_i++)
                     {
-                        auto u = ev[u_i];
+                        if (u_i >= t->comb.size())
+                        {
+                            break;
+                        }
+                        auto u = t->comb[u_i];
                         auto v = in_state[u_i];
                         zAnd1.push_back(u == v);
                     }
-                    zAnd2.push_back(decision_state == e);
+                    zAnd2.push_back(decision_state == t->edge);
 
                     mConstrains.push_back(z3::implies(z3::mk_and(zAnd1), z3::mk_and(zAnd2)));
                 }
                 else
                 {
-                    std::vector<std::any> av = std::any_cast<std::vector<std::any>>(t[0]);
-                    int index;
-
-                    index = std::any_cast<int>(av[0]);
-                    ev = std::any_cast<z3::expr_vector>(av[1]);
-                    e = std::any_cast<z3::expr>(t[1]);
-
                     z3::expr_vector zAnd1(mContext);
                     z3::expr_vector zAnd2(mContext);
-                    zAnd1.push_back(index == int_const(mContext, i));
+                    zAnd1.push_back(t->id == int_const(mContext, i));
 
                     for (int u_i = 0; u_i < in_state.size(); u_i++)
                     {
-                        auto u = ev[u_i];
+                        if (u_i >= t->comb.size())
+                        {
+                            break;
+                        }
+                        auto u = t->comb[u_i];
                         auto v = in_state[u_i];
                         zAnd1.push_back(u == v);
                     }
-                    zAnd2.push_back(decision_state == e);
+                    zAnd2.push_back(decision_state == t->edge);
 
                     mConstrains.push_back(z3::implies(z3::mk_and(zAnd1), z3::mk_and(zAnd2)));
                 }
@@ -717,5 +793,46 @@ namespace SelfppCore
             return g_protoContraintFnMapping[funcName];
         }
         return nullptr;
+    }
+
+    void SMVerifier::print_model(const z3::model &m)
+    {
+        z3::expr_vector vs(mContext);
+        std::unordered_map<std::string, int> ks;
+
+        std::cout << "[";
+        for (unsigned i = 0; i < m.size(); i++)
+        {
+            z3::func_decl v = m[i];
+            std::string name = v.name().str();
+            z3::expr value = m.get_const_interp(v);
+            std::cout << name << " = " << value;
+            if (i < m.size() - 1)
+            {
+                std::cout << "," << std::endl;
+            }
+
+            vs.push_back(value);
+            ks[name] = vs.size() - 1;
+        }
+        std::cout << "]" << std::endl;
+        this->dump_variables(ks, vs);
+    }
+
+    int SMVerifier::print_existing_models(int start, bool skipFirst)
+    {
+        int startIndex = skipFirst ? 1 : 0;
+        int num_models = 0;
+        for (int i = startIndex; i < mExistingModels.size(); i++)
+        {
+            auto& m = mExistingModels[i];
+            num_models += 1;
+
+            std::cout << "=========== Model " << start + num_models << " ================" << std::endl;
+            this->print_model(m);
+            std::cout << "================END Model " << start + num_models << "===================" << std::endl;
+        }
+
+        return num_models;
     }
 } // namespace SelfppCore
