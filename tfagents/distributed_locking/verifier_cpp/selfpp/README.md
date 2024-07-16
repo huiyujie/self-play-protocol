@@ -1,3 +1,7 @@
+# Version note from Chang
+
+This newest cpp verifier as of July 2024 introduces functionalities for finding multiple counterexamples and finding a large number of counterexamples in parallel. New modes can be selected via command line flags.
+
 # Pre-condition
 
 Require Ubuntu 20.04 or higher.
@@ -130,3 +134,11 @@ make
 cp ../../data/* .
 ./verify_dl
 ~~~~
+
+## Dump the first "M" models in parallel example
+
+~~~~{.bash}
+$ ./verify_dl -n 11 -m 3 -d 200
+~~~~
+
+Assume that your machine has 10 CPU cores and you want to get 200 counterexamples, parallel mode will create 10 threads running in parallel, each thread try to find out 20 counterexamples.
