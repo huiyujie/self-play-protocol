@@ -10,7 +10,8 @@ from atomic_commit.State import State
 from utils import log
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, multi_sm, conf):
+    def __init__(self, players, index, multi_sm):
+    # def __init__(self, players, index, multi_sm, conf):
         self.idx = index
         self.is_crash = False
         self.players = players
@@ -18,7 +19,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             self.obs_shape = players + 1
         else:
             self.obs_shape = players
-        self.conf = conf
+        self.conf = None
         # action: transition to any states
         #TODO: Real action space is [1,3]
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
@@ -149,7 +150,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             if all_commits:
                 if State.Commit.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: Commit")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: abort")
                     return REWARDS["Bad"]
@@ -161,7 +162,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                     return REWARDS["Bad"]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "any abort: Abort")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
 
             # do nothing at both round:
             # if transitions[-1] == State.DoNothingCommit.value and transitions[-2] == State.DoNothingCommit.value:

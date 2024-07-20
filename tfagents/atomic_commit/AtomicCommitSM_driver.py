@@ -2,7 +2,7 @@ import random
 import time
 from collections import defaultdict
 
-from AtomicCommitSM import reset_envs, step_envs
+from .AtomicCommitSM import reset_envs, step_envs
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.trajectories import time_step as ts
 from tf_agents.trajectories import trajectory
@@ -10,25 +10,44 @@ from tf_agents.trajectories import trajectory
 import numpy as np
 
 from utils import log, hash_observation
-from SM import State
+from atomic_commit.State import State
 
-def collect_data(envs, agent, observer, steps, players):
+def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases):
     this_func = "collect_data"
-
     num_steps = 0
+
+
+
     # policy = py_tf_eager_policy.PyTFEagerPolicy(agent.collect_policy,
     #                                             use_tf_function=True)
+
+
+
+
     policies = [None] * players
     for i in range(players):
         policies[i] = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
-    while num_steps < steps:
 
-        reset_envs(envs, players)
+    while num_steps < steps:
+        if is_refine:
+            if num_steps < steps / 2:
+                setting = random.choice(failed_cases)
+                log(this_func, "crash setting: " + str(setting))
+            else:
+                setting = None
+
+
+        # Changed
+        reset_envs(envs, players,  input=setting if is_refine else None)
+
         time_steps = [None] * players
         next_time_steps = [None] * players
         trajs = [ [1] * 2 for i in range(players)]
+
+
         for i in range(players):
             time_steps[i] = envs[i].reset()
+
 
         while not time_steps[0].is_last():
             log(this_func, f"{time_steps}")
@@ -91,10 +110,13 @@ def collect_data(envs, agent, observer, steps, players):
                 # action_steps.append(action_step)
                 # actions.append(int(action_step.action))
             log(this_func, f"action selected: {actions}")
-            step_envs(envs, actions, players)
+            # changed
+            # step_envs(envs, actions, players)
+            step_envs(envs, actions, players, input=setting if is_refine else None)
 
             for i in range(players):
                 next_time_steps[i] = envs[i].step(action_steps[i])
+
                 traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
                 trajs[i][time_steps[i].step_type] = traj
             time_steps = next_time_steps[:]
@@ -121,6 +143,7 @@ def collect_data(envs, agent, observer, steps, players):
                 continue
             trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
             trajs[i][1] = trajs[i][1].replace(reward=np.array(trajs[i][1].reward * 0.5, dtype=np.float32))
+
             for traj in trajs[i]:
                 if not np.all(traj.observation == int(State.LocalCommit.value)):
                     log(this_func, f"Store {traj} into buffer 0")

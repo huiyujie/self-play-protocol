@@ -91,8 +91,9 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
 
     # Phase-1 Train with random data
     random.seed(time.perf_counter())
-    collect_data(envs, agents, observers, 2000, players,
-                 False, None)
+    collect_data(envs, agents, observers, 2000, players, True, all_combs)
+                 #False, None)
+
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
                                              num_steps=1))
@@ -104,7 +105,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
         train_checkpointer.save(agents[0].train_step_counter)
-        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=False, is_log=False)
+        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=True)
+
         if pass_all:
             save_and_finish(save_dir, agents[0], train_checkpointer, v)
             return agents[0]
@@ -112,13 +114,15 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
 
     # Get failed cases after Phase-1
     train_checkpointer.save(agents[0].train_step_counter)
-    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=False)
+    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True, is_log=True)
+    pass_all = False
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
         return agents[0]
     print(f"collect {len(failed_cases)} new failed cases")
 
     # Phase-2 Train with failed data
+    # remaining = failed_cases
     remaining = failed_cases
     collect_round = 200
     inner_iter = math.ceil(
@@ -154,6 +158,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if coll_it % PROFILE_FRE == 0:
             t.start()
         pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, failed_cases, v.num_process, is_testall=True, is_log=False)
+
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")

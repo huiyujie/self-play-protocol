@@ -8,13 +8,18 @@ from atomic_commit.State import State
 from utils import construct_bits_string, log
 
 
-def reset_envs(envs, players):
+def reset_envs(envs, players, input = None):
     for env in envs:
         env.my_reset()
 
-    s = random.randint(0, 2 ** players - 1)
-    if random.random() < ALL_COMMITS_RATIO:
-        s = 2 ** players - 1
+    if input  is None:
+        s = random.randint(0, 2 ** players - 1)
+        if random.random() < ALL_COMMITS_RATIO:
+            s = 2 ** players - 1
+    else:
+        s = s = input.get_init()
+
+
     # s = 2 ** players - 1
     states = list(construct_bits_string(s, players))
     initial_states = [0] * players
@@ -34,7 +39,7 @@ def reset_envs(envs, players):
 
 
 
-def step_envs(envs, actions, players):
+def step_envs(envs, actions, players, input = None):
     this_func = "step_envs"
     input_states = [None] * players
     sample_env = envs[0]
@@ -46,7 +51,7 @@ def step_envs(envs, actions, players):
         envs[i].transit(actions[i])
 
     if current_round == 1:
-        insert_failure(envs, input_states, 2, nocrash=False)
+        insert_failure(envs, input_states, 2, input, nocrash=False)
 
     elif current_round == 2:
         for env in envs:
@@ -55,7 +60,7 @@ def step_envs(envs, actions, players):
 
 
 
-def insert_failure(envs, input_states, round, nocrash = False):
+def insert_failure(envs, input_states, round, input= None, nocrash = False):
     this_func = "insert failure"
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
@@ -85,6 +90,12 @@ def insert_failure(envs, input_states, round, nocrash = False):
         prob[i] /= prob_sum
 
     new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, p=prob, replace=False)
+    if input is not None:
+        crash = input.get_input(round)[0]
+        alive = input.get_input(round)[1]
+        r_comb = input.get_input(round)[2]
+        new_crashed_nodes = crash
+
     log(this_func, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()
@@ -108,6 +119,18 @@ def insert_failure(envs, input_states, round, nocrash = False):
         if IS_ENCODED_HISTORY:
             next_states.insert(0, env.state_machine[-1])
         env.states = next_states[:]
+
+
+    if input is not None:
+        assert(len(r_comb) == len(alive))
+        for alive_id, alive_node in enumerate(alive):
+            for crash_id, crash_node in enumerate(crash):
+
+                log(this_func, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
+                if r_comb[alive_id][crash_id] == 0:
+                    envs[alive_node].states[crash_node] = State.Lost_R1.value
+
+
 
     crash_nodes.update(set(new_crashed_nodes))
     for env in envs:

@@ -1,5 +1,7 @@
 import multiprocessing
 import sys
+from multiprocessing.pool import MaybeEncodingError
+
 import numpy as np
 from multiprocessing import Pool
 import os
@@ -23,12 +25,18 @@ from tfagents.custom_dqn_agent import DqnAgent
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
 from utils import log, parse_arg, divide_list
+from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit import AtomicCommitSM
 
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
+    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
 }
+
+os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
+os.environ['TF_NUM_INTEROP_THREADS'] = '1'
 
 def custom_action(time_step, q_net):
     logits = q_net(time_step.observation,
@@ -47,7 +55,8 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
     tf_envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
+        #envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
+        envs[i] = ProtocolEnv(players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     failed_cnt = 0
@@ -78,6 +87,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
                 #       f"{meaning_mapping[int(action_step.action)]}")
             log(this_func, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=i)
+            # Protocol.step_envs(envs, actions, players)
             for p_idx in range(players):
                 next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
@@ -122,6 +132,11 @@ def informal_verify(opt, q_net, verifier, combs, num_process, is_testall, is_log
                for i in range(num_process)]
     for r in results:
         failed_cases.extend(r.get())
+        # try:
+        #     failed_cases.extend(r.get())
+        # except MaybeEncodingError as e:
+        #     print(f"Error in multiprocessing: {e}")
+        #     failed_cases.append(str(e))
 
     return len(failed_cases) == 0, failed_cases
 
@@ -144,7 +159,8 @@ if __name__ == "__main__":
     tf_envs = [None] * opt.players
     multi_sm = MultiStateMachine(opt.players, opt.protocol)
     for i in range(opt.players):
-        envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
+    # envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
+        envs[i] = ProtocolEnv(opt.players, i, multi_sm)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     q_net = init_q_net(envs[0])
     agent = init_agent(tf_envs[0], q_net)
