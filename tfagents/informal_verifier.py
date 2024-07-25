@@ -39,7 +39,8 @@ def custom_action(time_step, q_net):
     index = np.argmax(numpy_array)
     return index
 
-def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log=False):
+
+def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is_log=False):
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
@@ -66,7 +67,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action = custom_action(time_steps[p_idx], q_net)
+                action = custom_action(time_steps[p_idx], q_network)
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
@@ -101,6 +102,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
         assert (failed_cnt == len(failed_cases))
     return failed_cases
 
+
 class Verifier():
     def __init__(self, num_process):
         self.num_process = num_process
@@ -110,20 +112,22 @@ class Verifier():
         self.pool.close()
         self.pool.join()
 
-def informal_verify(opt, q_net, verifier, combs, num_process, is_testall, is_log):
+
+def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
     this_func = "informal_verify"
     failed_cases = []
     divide_combs = divide_list(combs, num_process)
-    results = [verifier.pool.apply_async(launch_verify, (i, q_net, divide_combs[i],
-                                             opt.players,
-                                             opt.protocol,
-                                             is_testall,
-                                             is_log))
+    results = [verifier.pool.apply_async(launch_verify, (i, q_network, divide_combs[i],
+                                                         opt.players,
+                                                         opt.protocol,
+                                                         is_testall,
+                                                         is_log))
                for i in range(num_process)]
     for r in results:
         failed_cases.extend(r.get())
 
     return len(failed_cases) == 0, failed_cases
+
 
 if __name__ == "__main__":
     opt = parse_arg()
@@ -152,11 +156,10 @@ if __name__ == "__main__":
     all_combs = generate_all_combs(opt.players)
     s = time.time()
     res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
-                                        1, True, False)
+                                        1, True, True)
     e = time.time()
     print(f"elapsed time: {e - s} seconds")
     print(res)
     for case in failed_cases:
         print(case)
     v.finish()
-

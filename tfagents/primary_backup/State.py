@@ -15,7 +15,7 @@ class State(enum.Enum):
     Zero = 0
     One = 1
     DoNothing_Zero = 2
-    DoNothing_One = 30
+    DoNothing_One = 3
     Lost = 4
     LocalZero = 5
     LocalOne = 6

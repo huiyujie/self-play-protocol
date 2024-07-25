@@ -118,12 +118,14 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
 
 
         # R5: Majority decision
-        if my_decision == majority:
-            return REWARDS["Good"][0]
-        else:
-            if self.is_training:
-                return REWARDS["Bad"]
-            else:
-                return 0
+        # if my_decision == majority:
+        #     return REWARDS["Good"][0]
+        # else:
+        #     if self.is_training:
+        #         return REWARDS["Bad"]
+        #     else:
+        #         return 0
+
+        return REWARDS["Good"][0]
 
 

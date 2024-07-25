@@ -89,7 +89,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     t = Timer()
     v = Verifier(8)
 
-    # Phase-1 Train with random data
+    '''Phase-1 Train with random data'''
     random.seed(time.perf_counter())
     collect_data(envs, agents, observers, 2000, players,
                  False, None)
@@ -118,7 +118,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         return agents[0]
     print(f"collect {len(failed_cases)} new failed cases")
 
-    # Phase-2 Train with failed data
+    '''Phase-2 Train with failed data'''
     remaining = failed_cases
     collect_round = 200
     inner_iter = math.ceil(
@@ -147,9 +147,11 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             # tracker.track_all(exp)
             targets = exp.reward.numpy()
             train_loss = agents[0].my_train(exp, targets).loss
+
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for training")
+
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
@@ -157,7 +159,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
-        print(f"collect {len(remaining)} failed cases")
+        print(f"collect {len(failed_cases)} failed cases")
+
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
