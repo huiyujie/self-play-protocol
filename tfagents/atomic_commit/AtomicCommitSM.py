@@ -8,16 +8,16 @@ from atomic_commit.State import State
 from utils import construct_bits_string, log
 
 
-def reset_envs(envs, players, input = None):
+def reset_envs(envs, players, input=None):
     for env in envs:
         env.my_reset()
 
-    if input  is None:
+    if input is None:
         s = random.randint(0, 2 ** players - 1)
         if random.random() < ALL_COMMITS_RATIO:
             s = 2 ** players - 1
     else:
-        s = s = input.get_init()
+        s = input.get_init()
 
 
     # s = 2 ** players - 1
@@ -35,7 +35,7 @@ def reset_envs(envs, players, input = None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    insert_failure(envs, initial_states, 1, nocrash=False)
+    insert_failure(envs, initial_states, 1, input, nocrash=False)
 
 
 
@@ -60,7 +60,7 @@ def step_envs(envs, actions, players, input = None):
 
 
 
-def insert_failure(envs, input_states, round, input= None, nocrash = False):
+def insert_failure(envs, input_states, round, input=None, nocrash=False):
     this_func = "insert failure"
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
@@ -100,26 +100,24 @@ def insert_failure(envs, input_states, round, input= None, nocrash = False):
     for i in new_crashed_nodes:
         envs[i].crash()
     for idx, env in enumerate(envs):
-        if idx in new_crashed_nodes or idx in crash_nodes:
-            if IS_ENCODED_HISTORY:
-                env.states = [State.Dummy.value] * (players + 1)
-            else:
-                env.states = [State.Dummy.value] * players
-            continue
         next_states = input_states[:]
-        for i in range(players):
-            if i in crash_nodes:
-                next_states[i] = State.Lost_R2.value
-            elif i in new_crashed_nodes:
-                if random.random() < RECEIVE_CRASH_RATIO:
-                    if round == 1:
-                        next_states[i] = State.Lost_R1.value
-                    else:
-                        next_states[i] = State.Lost_R2.value
-        if IS_ENCODED_HISTORY:
-            next_states.insert(0, env.state_machine[-1])
+        if idx in new_crashed_nodes or idx in crash_nodes:
+            env.states = next_states[:]
+            continue
+        # Modify the states due to crash (some message may not be received)
+        if input is None:
+            for j in range(players):
+                if j in crash_nodes:
+                    next_states[j] = State.Lost_R2.value
+                elif j in new_crashed_nodes:
+                    if random.random() < RECEIVE_CRASH_RATIO:
+                        if round == 1:
+                            next_states[j] = State.Lost_R1.value
+                        else:
+                            next_states[j] = State.Lost_R2.value
+            if IS_ENCODED_HISTORY:
+                next_states.insert(0, env.state_machine[-1])
         env.states = next_states[:]
-
 
     if input is not None:
         assert(len(r_comb) == len(alive))
@@ -128,7 +126,10 @@ def insert_failure(envs, input_states, round, input= None, nocrash = False):
 
                 log(this_func, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
                 if r_comb[alive_id][crash_id] == 0:
-                    envs[alive_node].states[crash_node] = State.Lost_R1.value
+                    if round == 1:
+                        envs[alive_node].states[crash_node] = State.Lost_R1.value
+                    else:
+                        envs[alive_node].states[crash_node] = State.Lost_R2.value
 
 
 

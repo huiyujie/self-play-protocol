@@ -76,6 +76,7 @@ def launch_verify(p_id, q_net, combs, players, protocol, is_testall=True, is_log
             actions = []
             for p_idx in range(players):
                 action = custom_action(time_steps[p_idx], q_net)
+                action = envs[0].action_state_map(action) # Special case for atomic commit
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)

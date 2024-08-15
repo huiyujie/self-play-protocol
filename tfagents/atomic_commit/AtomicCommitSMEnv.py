@@ -36,7 +36,10 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         # Vectors that should be exposure to tf_agent policies
         self.states = None
         self._done = False
-        self.is_conflict = False
+
+    def action_state_map(self, action):
+        assert(State(action+1).value == action+1)
+        return State(action+1).value
 
     def action_spec(self):
         return self._action_spec
@@ -60,7 +63,6 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.crash_nodes = set()
         self.states = None
         self._done = False
-        self.is_conflict = False
 
     def crash(self):
         self.is_crash = True
@@ -115,10 +117,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 if i is not self.idx:
                     if self.global_state_machine[i].final_decision is not None and my_decision is not None:
                         if self.global_state_machine[i].final_decision is not my_decision:
-                            # print(f"my_decision: {my_decision}")
-                            # print(f"other decision: {self.global_state_machine[i].final_decision}")
                             log(this_func, "conflict decision")
-                            self.is_conflict = True
                             return REWARDS["Bad"]
 
             # local reward
