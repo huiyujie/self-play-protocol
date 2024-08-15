@@ -10,7 +10,8 @@ from atomic_commit.State import State
 from utils import log
 
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, multi_sm, conf):
+    def __init__(self, players, index, multi_sm):
+    # def __init__(self, players, index, multi_sm, conf):
         self.idx = index
         self.is_crash = False
         self.players = players
@@ -18,7 +19,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             self.obs_shape = players + 1
         else:
             self.obs_shape = players
-        self.conf = conf
+        self.conf = None
         # action: transition to any states
         #TODO: Real action space is [1,3]
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
@@ -35,7 +36,10 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         # Vectors that should be exposure to tf_agent policies
         self.states = None
         self._done = False
-        self.is_conflict = False
+
+    def action_state_map(self, action):
+        assert(State(action+1).value == action+1)
+        return State(action+1).value
 
     def action_spec(self):
         return self._action_spec
@@ -59,7 +63,6 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.crash_nodes = set()
         self.states = None
         self._done = False
-        self.is_conflict = False
 
     def crash(self):
         self.is_crash = True
@@ -114,10 +117,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 if i is not self.idx:
                     if self.global_state_machine[i].final_decision is not None and my_decision is not None:
                         if self.global_state_machine[i].final_decision is not my_decision:
-                            # print(f"my_decision: {my_decision}")
-                            # print(f"other decision: {self.global_state_machine[i].final_decision}")
                             log(this_func, "conflict decision")
-                            self.is_conflict = True
                             return REWARDS["Bad"]
 
             # local reward
@@ -149,7 +149,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             if all_commits:
                 if State.Commit.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: Commit")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "all commits and no crash: abort")
                     return REWARDS["Bad"]
@@ -161,7 +161,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                     return REWARDS["Bad"]
                 if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                     log(this_func, "any abort: Abort")
-                    reward = REWARDS["Good"]
+                    reward = REWARDS["Good"][0]
 
             # do nothing at both round:
             # if transitions[-1] == State.DoNothingCommit.value and transitions[-2] == State.DoNothingCommit.value:

@@ -30,6 +30,10 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.is_training = is_training
         self._done = False
 
+    def action_state_map(self, action):
+        assert(State(action).value == action)
+        return State(action).value
+
     def action_spec(self):
         return self._action_spec
 

@@ -1,5 +1,7 @@
 import multiprocessing
 import sys
+from multiprocessing.pool import MaybeEncodingError
+
 import numpy as np
 from multiprocessing import Pool
 import os
@@ -23,12 +25,18 @@ from tfagents.custom_dqn_agent import DqnAgent
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
 from utils import log, parse_arg, divide_list
+from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit import AtomicCommitSM
 
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
+    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
 }
+
+os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
+os.environ['TF_NUM_INTEROP_THREADS'] = '1'
 
 def custom_action(time_step, q_net):
     logits = q_net(time_step.observation,
@@ -68,6 +76,7 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
             actions = []
             for p_idx in range(players):
                 action = custom_action(time_steps[p_idx], q_network)
+                action = envs[0].action_state_map(action) # Special case for atomic commit
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
@@ -125,6 +134,11 @@ def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is
                for i in range(num_process)]
     for r in results:
         failed_cases.extend(r.get())
+        # try:
+        #     failed_cases.extend(r.get())
+        # except MaybeEncodingError as e:
+        #     print(f"Error in multiprocessing: {e}")
+        #     failed_cases.append(str(e))
 
     return len(failed_cases) == 0, failed_cases
 

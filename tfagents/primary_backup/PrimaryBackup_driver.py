@@ -15,13 +15,14 @@ def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases)
     num_steps = 0
     policy = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
     while num_steps < steps:
-        if is_refine:
-            if num_steps < steps / 2:
-                setting = random.choice(failed_cases)
-                log(this_func, "crash setting: " + str(setting))
-            else:
-                setting = None
-        reset_envs(envs, players, input=setting if is_refine else None)
+        if is_refine and num_steps < steps / 2:
+            index = random.randint(0, len(failed_cases) - 1)
+            setting = failed_cases[index]
+            log(this_func, f"pick crash comb id: {index}")
+            log(this_func, "crash setting: " + str(setting))
+        else:
+            setting = None
+        reset_envs(envs, players, input=setting)
 
         time_steps = [None] * players
         next_time_steps = [None] * players
