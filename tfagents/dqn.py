@@ -24,10 +24,6 @@ from tfagents.primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from tfagents.primary_backup.generate_combs import generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
-# num_paralle_calls should be smaller than batch_size
-batch_size = 64
-num_parallel_calls = 16 if batch_size >= 16 else 1
-
 def save_and_finish(save_dir, agent, train_checkpointer, v):
     save_policy(f"{save_dir}_policy", agent.policy)
     train_checkpointer.save(agent.train_step_counter)
@@ -36,6 +32,12 @@ def save_and_finish(save_dir, agent, train_checkpointer, v):
     return
 
 def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_dir, load_dir=None):
+    # num_paralle_calls should be smaller than batch_size
+    if opt.debug:
+        batch_size = 1
+    else:
+        batch_size = 64
+    num_parallel_calls = 16 if batch_size >= 16 else 1
     if not opt.gpu:
         # Set CPU as available physical device
         tf.config.set_visible_devices([], 'GPU')
@@ -91,7 +93,11 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
 
     '''Phase-1 Train with random data'''
     random.seed(time.perf_counter())
-    collect_data(envs, agents, observers, 2000, players, False, None)
+    if opt.debug:
+        iter_num = 1
+    else:
+        iter_num = 2000
+    collect_data(envs, agents, observers, iter_num, players, False, None)
 
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
@@ -101,6 +107,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             print(f"Phase-1 training iteration: {it}")
         exp, unused_info = next(datasets[0])
         log(this_func, f"exp: {exp}")
+        if opt.debug:
+            exit()
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss
         train_checkpointer.save(agents[0].train_step_counter)
