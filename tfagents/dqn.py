@@ -13,7 +13,7 @@ from checkpoint import save_policy, save_checkpointer, load_checkpointer
 from config import configuration, REFINE_THRESH, PROFILE_FRE
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
-from import_functions import import_driver, import_verifier
+from import_functions import import_driver, import_verifier, print_states
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
 from math_func.MathEnv import MathEnv
 from tfagents.Timer import Timer
@@ -108,6 +108,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         exp, unused_info = next(datasets[0])
         log(this_func, f"exp: {exp}")
         if opt.debug:
+            print_states(protocol)
             exit()
         targets = exp.reward.numpy()
         train_loss = agents[0].my_train(exp, targets).loss

@@ -87,8 +87,10 @@ def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases)
             if i in envs[0].crash_nodes:
                 if envs[i].state_machine.final_decision is not None:
                     trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward, dtype=np.float32))
-                    log(this_func, f"Store {trajs[i][0]} into buffer 0")
-                    observer[0](trajs[i][0])
+                    # Since we force all local commits to commit, we don't need to add this into training buffer.
+                    if not np.all(time_steps[i].observation == int(State.LocalCommit.value)):
+                        log(this_func, f"Store {trajs[i][0]} into buffer 0")
+                        observer[0](trajs[i][0])
                 continue
             trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward, dtype=np.float32))
             for traj in trajs[i]:
