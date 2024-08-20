@@ -1,12 +1,13 @@
 import multiprocessing
 import sys
-from multiprocessing.pool import MaybeEncodingError
 
 import numpy as np
 from multiprocessing import Pool
 import os
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2' #INFO and WARNING messages are not printed
+
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # INFO and WARNING messages are not printed
 import tensorflow as tf
+
 tf.get_logger().setLevel('INFO')
 import time
 from tf_agents.environments import tf_py_environment
@@ -27,6 +28,7 @@ from tfagents.init_network import init_q_net, init_transformer_network
 from utils import log, parse_arg, divide_list
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from atomic_commit import AtomicCommitSM
+from atomic_commit import State as AtomicComitState
 
 class_map = {
     "math": (MathEnv, Math),
@@ -38,7 +40,12 @@ class_map = {
 os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
 os.environ['TF_NUM_INTEROP_THREADS'] = '1'
 
-def custom_action(time_step, q_net):
+
+def custom_action(time_step, q_net, protocol):
+    # Note: Force all commit cases to commit for atomic commit protocol
+    if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
+        return int(AtomicComitState.State.Commit.value) - 1
+
     logits = q_net(time_step.observation,
                    step_type=time_step.step_type,
                    training=False)
@@ -75,8 +82,8 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action = custom_action(time_steps[p_idx], q_network)
-                action = envs[0].action_state_map(action) # Special case for atomic commit
+                action = custom_action(time_steps[p_idx], q_network, protocol)
+                action = envs[0].action_state_map(action)  # Special case for atomic commit
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
@@ -84,8 +91,9 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
                 if is_log:
                     print(
                         f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}")
-                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
-                #       f"{meaning_mapping[int(action_step.action)]}")
+                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
+                # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
+                # action_step.action)]}")
             log(this_func, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=i)
             for p_idx in range(players):
@@ -170,10 +178,11 @@ if __name__ == "__main__":
     all_combs = generate_all_combs(opt.players)
     s = time.time()
     res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
-                                        1, True, True)
+                                        1, is_testall=True, is_log=False)
     e = time.time()
-    print(f"elapsed time: {e - s} seconds")
     print(res)
     for case in failed_cases:
         print(case)
+    print(f"elapsed time: {e - s} seconds")
+    print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
     v.finish()

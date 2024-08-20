@@ -97,7 +97,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         iter_num = 1
     else:
         iter_num = 2000
-    collect_data(envs, agents, observers, iter_num, players, False, None)
+    collect_data(envs, agents, observers, iter_num, players, is_refine=False, failed_cases=None)
 
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
