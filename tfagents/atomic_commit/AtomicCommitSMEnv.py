@@ -9,9 +9,9 @@ from config import REWARDS, IS_ENCODED_HISTORY
 from atomic_commit.State import State
 from utils import log
 
+
 class AtomicCommitSMEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, multi_sm):
-    # def __init__(self, players, index, multi_sm, conf):
+    def __init__(self, players, index, multi_sm, is_training=True):
         self.idx = index
         self.is_crash = False
         self.players = players
@@ -21,10 +21,10 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             self.obs_shape = players
         self.conf = None
         # action: transition to any states
-        #TODO: Real action space is [1,3]
+        # Note: Real action space is [1,3]
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
         # Input: collect current states of all other state machines, message could be lost
-        self._observation_spec = array_spec.BoundedArraySpec(shape=(self.obs_shape, ), dtype=np.int32,
+        self._observation_spec = array_spec.BoundedArraySpec(shape=(self.obs_shape,), dtype=np.int32,
                                                              minimum=0, maximum=7, name="observation")
         self._reward_spec = array_spec.ArraySpec(shape=(), dtype=np.float32, name="reward")
         # Initial input of all State Machines
@@ -35,11 +35,12 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.crash_nodes = set()
         # Vectors that should be exposure to tf_agent policies
         self.states = None
+        self.is_training = is_training
         self._done = False
 
     def action_state_map(self, action):
-        assert(State(action+1).value == action+1)
-        return State(action+1).value
+        assert (State(action + 1).value == action + 1)
+        return State(action + 1).value
 
     def action_spec(self):
         return self._action_spec
@@ -91,10 +92,10 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             reward = 0
         if self._done:
             return ts.termination(np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32),
-                                     outer_dims=())
+                                  outer_dims=())
         else:
             return ts.transition(np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32),
-                                    discount=1.0, outer_dims=())
+                                 discount=1.0, outer_dims=())
 
     def reward(self):
         this_func = "AtomicCommitSMEnv_reward"
@@ -106,8 +107,6 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         my_decision = self.state_machine.final_decision
         log(this_func, f"node {self.idx} transitions: {transitions}")
         log(this_func, f"all_commits: {all_commits}, any_abort: {any_abort}")
-
-
 
         if self.current_round == 1:
             pass
