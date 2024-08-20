@@ -59,13 +59,13 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         if protocol == "atomic_commit":
-            envs[i] = AtomicCommitSMEnv(players, i, multi_sm)
+            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, is_training=True)
         elif protocol == "distributed_locking":
-            envs[i] = DistributedLockingEnv(players, i, multi_sm)
+            envs[i] = DistributedLockingEnv(players, i, multi_sm, is_training=True)
         elif protocol == "counter":
-            envs[i] = ComplexCounterEnv(players, i, multi_sm)
+            envs[i] = ComplexCounterEnv(players, i, multi_sm, is_training=True)
         elif protocol == "math":
-            envs[i] = MathEnv(players, i, multi_sm)
+            envs[i] = MathEnv(players, i, multi_sm, is_training=True)
         elif protocol == "primary_backup":
             envs[i] = PrimaryBackupEnv(players, i, multi_sm, is_training=True)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])

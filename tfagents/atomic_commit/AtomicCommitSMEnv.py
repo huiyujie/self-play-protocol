@@ -125,24 +125,13 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                 log(this_func, f"change action")
                 return REWARDS["Bad"]
 
-            if transitions.count(State.Abort.value) > 1:
-                log(this_func, f"Abort twice")
-                return REWARDS["Bad"]
-
-            if transitions.count(State.Commit.value) > 1:
-                log(this_func, f"Commit twice")
-                return REWARDS["Bad"]
-
-            # if State.DoNothingCommit.value in transitions and State.DoNothingAbort.value in transitions:
-            #     log(this_func, f"conflict do nothing")
-            #     return -1
-            # if transitions[-1] == State.LocalCommit.value or transitions[-1] == State.LocalAbort.value:
-            #     return -1
-
-            # Cannot change action back to local action
-            # if transitions[-2] == State.Abort.value or transitions[-2] == State.Commit.value:
-            #     if transitions[-1] == State.LocalCommit.value or transitions[-1] == State.LocalAbort.value:
-            #         return -1
+            # if transitions.count(State.Abort.value) > 1:
+            #     log(this_func, f"Abort twice")
+            #     return REWARDS["Bad"]
+            #
+            # if transitions.count(State.Commit.value) > 1:
+            #     log(this_func, f"Commit twice")
+            #     return REWARDS["Bad"]
 
             # if all initial states are Commit
             if all_commits:
@@ -162,20 +151,17 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
                     log(this_func, "any abort: Abort")
                     reward = REWARDS["Good"][0]
 
-            # do nothing at both round:
-            # if transitions[-1] == State.DoNothingCommit.value and transitions[-2] == State.DoNothingCommit.value:
-            #     log(this_func, f"do nothing at both round")
-            #     return -0.5
-            # if transitions[-1] == State.DoNothingAbort.value and transitions[-2] == State.DoNothingAbort.value:
-            #     log(this_func, f"do nothing at both round")
-            #     return -0.5
-            # if State.DoNothingCommit.value in transitions and State.DoNothingAbort.value in transitions:
-            #     log(this_func, f"conflict do nothing exist at the same time")
-            #     return Bad
             # should have decision
             if self.state_machine.final_decision is None:
                 log(this_func, "no decision")
-                return REWARDS["Neutral"]
-            # check conflict between final decisions
+                if self.is_training:
+                    return REWARDS["Neutral"]
+                else:
+                    # This is for evaluation. If there is crashing, it's okay to do nothing at both rounds. Otherwise,
+                    # it should have decision
+                    if len(self.crash_nodes) > 0:
+                        return REWARDS["Good"][0]
+                    else:
+                        return REWARDS["Bad"]
 
         return reward
