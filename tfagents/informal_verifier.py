@@ -67,11 +67,11 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     failed_cnt = 0
-    failed_cases = []
+    failed = []
     # traverse all possible input space
-    for i in list(combs):
-        log(this_func, f"input: {i}")
-        Protocol.reset_envs(envs, players, input=i)
+    for input_setting in list(combs):
+        log(this_func, f"input: {input_setting}")
+        Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
@@ -95,7 +95,7 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
                 # action_step.action)]}")
             log(this_func, f"action selected: {actions}")
-            Protocol.step_envs(envs, actions, players, input=i)
+            Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
                 next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
@@ -105,19 +105,19 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
         for ts in time_steps:
             if ts.reward < 0:
                 if not is_testall:
-                    return [i]
+                    return [input_setting]
                 else:
                     ret = False
                     failed_cnt += 1
-                    failed_cases.append(i)
+                    failed.append(input_setting)
                     break
 
         # if is_testall and failed_cnt == failed_thresh:
         #     break
 
     if is_testall:
-        assert (failed_cnt == len(failed_cases))
-    return failed_cases
+        assert (failed_cnt == len(failed))
+    return failed
 
 
 class Verifier():
@@ -130,9 +130,14 @@ class Verifier():
         self.pool.join()
 
 
+def sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+    this_func = "sequential_verify"
+    failed = launch_verify(0, q_network, combs, opt.players, opt.protocol, is_testall, is_log)
+    return len(failed) == 0, failed
+
 def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
     this_func = "informal_verify"
-    failed_cases = []
+    failed = []
     divide_combs = divide_list(combs, num_process)
     results = [verifier.pool.apply_async(launch_verify, (i, q_network, divide_combs[i],
                                                          opt.players,
@@ -141,14 +146,9 @@ def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is
                                                          is_log))
                for i in range(num_process)]
     for r in results:
-        failed_cases.extend(r.get())
-        # try:
-        #     failed_cases.extend(r.get())
-        # except MaybeEncodingError as e:
-        #     print(f"Error in multiprocessing: {e}")
-        #     failed_cases.append(str(e))
+        failed.extend(r.get())
 
-    return len(failed_cases) == 0, failed_cases
+    return len(failed) == 0, failed
 
 
 if __name__ == "__main__":
@@ -163,7 +163,7 @@ if __name__ == "__main__":
         for gpu in gpus:
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
-    v = Verifier(8)
+    v = Verifier(20)
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
     envs = [None] * opt.players
@@ -178,7 +178,7 @@ if __name__ == "__main__":
     all_combs = generate_all_combs(opt.players)
     s = time.time()
     res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
-                                        1, is_testall=True, is_log=False)
+                                        v.num_process, is_testall=True, is_log=False)
     e = time.time()
     print(res)
     for case in failed_cases:
