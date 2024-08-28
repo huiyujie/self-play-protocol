@@ -249,6 +249,14 @@ namespace SelfppCore
         }
         mConstrains.push_back(z3::mk_and(zAnd1));
 
+        z3::expr_vector one_input(mContext);
+        for (int i = 0; i < start.size(); i++) {
+            auto s = start[i];
+            z3::expr conj = s == mStartTypes[0];
+            one_input.push_back(conj);
+        }
+        mConstrains.push_back(!z3::mk_and(one_input));
+
         std::vector<z3::expr_vector> currMessages;
         z3::expr_vector currDecisions = start;
         std::vector<std::vector<z3::expr_vector>> allMessages;
