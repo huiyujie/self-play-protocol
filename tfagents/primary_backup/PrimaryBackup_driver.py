@@ -1,0 +1,83 @@
+from collections import defaultdict
+
+import numpy as np
+import random
+from tf_agents.policies import py_tf_eager_policy
+from tf_agents.trajectories import trajectory
+
+from tfagents.primary_backup.PrimaryBackup import reset_envs, step_envs
+from tfagents.primary_backup.State import State
+from tfagents.utils import log, hash_observation
+
+
+def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases):
+    this_func = "PrimaryBackup_collect_data"
+    num_steps = 0
+    policy = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
+    while num_steps < steps:
+        if is_refine and num_steps < steps / 2:
+            index = random.randint(0, len(failed_cases) - 1)
+            setting = failed_cases[index]
+            log(this_func, f"pick crash comb id: {index}")
+            log(this_func, "crash setting: " + str(setting))
+        else:
+            setting = None
+        reset_envs(envs, players, input=setting)
+
+        time_steps = [None] * players
+        next_time_steps = [None] * players
+        trajs = [[None] * 2 for i in range(players)]
+
+        for i in range(players):
+            time_steps[i] = envs[i].reset()
+
+        while not time_steps[0].is_last():
+            log(this_func, f"{time_steps}")
+            action_steps = []
+            actions = []
+            sa = defaultdict()
+            action_dict = defaultdict()
+            # Pick action for each node, node with same observation will have same action
+            # If node crashed, it will always choose Lost
+            for i in range(players):
+                action_step = policy.action(time_steps[i])
+                if i in envs[0].crash_nodes:
+                    # assume crash nodes' action is Lost
+                    actions.append(int(State.Lost.value))
+                    new_action_step = action_step.replace(action=np.array(int(State.Lost.value),
+                                                                          dtype=np.int32))
+                    action_steps.append(new_action_step)
+                    continue
+                obs_list = hash_observation(time_steps[i].observation.tolist())
+                if obs_list in sa:
+                    actions.append(sa[obs_list])
+                    action_steps.append(action_dict[obs_list])
+                else:
+                    sa[obs_list] = int(action_step.action)
+                    action_dict[obs_list] = action_step
+                    actions.append(int(action_step.action))
+                    action_steps.append(action_step)
+
+            log(this_func, f"action selected: {actions}")
+            step_envs(envs, actions, players, input=setting if is_refine else None)
+
+            for i in range(players):
+                next_time_steps[i] = envs[i].step(action_steps[i])
+                traj = trajectory.from_transition(time_steps[i], action_steps[i], next_time_steps[i])
+                trajs[i][time_steps[i].step_type] = traj
+            time_steps = next_time_steps[:]
+
+        for i in range(players):
+            # For those nodes that make decision at 1st round but crash at 2nd round
+            # Should also consider them
+            if i in envs[0].crash_nodes:
+                if envs[i].state_machine.final_decision is not None:
+                    trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward, dtype=np.float32))
+                    log(this_func, f"Store {trajs[i][0]} into buffer 0")
+                    observer[0](trajs[i][0])
+                continue
+            trajs[i][0] = trajs[i][0].replace(reward=np.array(trajs[i][1].reward, dtype=np.float32))
+            for traj in trajs[i]:
+                log(this_func, f"Store {traj} into buffer 0")
+                observer[0](traj)
+        num_steps += 1

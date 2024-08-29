@@ -3,6 +3,11 @@ import itertools
 import os
 import math
 import argparse
+import re
+import sys
+import numpy as np
+
+import matplotlib.pyplot as plt
 from collections import Counter
 
 from reward import Stat, Act
@@ -29,6 +34,8 @@ def parse_arg():
                         choices=["sum", "min_idx", "max_idx"])
     parser.add_argument("--model", type=str, help="choose model (MLP or Transformer)",
                         choices=["mlp", "transformer"], default="mlp")
+    parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
+    parser.add_argument("--debug", type=bool, help="debug mode", default=False)
 
     opt = parser.parse_args()
     return opt
@@ -136,5 +143,45 @@ def hash_observation(state):
 def action_map(act_index):
     return act_index + 1
 
+def extract_failed_cases(log_file):
+    # Read the file and filter lines with the specified format
+    with open(log_file, 'r') as file:
+        lines = [line.strip() for line in file if re.match(r'^\d+:\d+$', line)]
+
+    # Extract the first number from each line
+    numbers = [int(line.split(':')[0]) for line in lines]
+
+    # Create the plot
+    plt.plot(range(len(numbers)), numbers, marker='o', linewidth=0.5, markersize=1)
+    plt.xlabel('Training step')
+    plt.ylabel('Failed Cases')
+    # plt.show()
+    plt.savefig("min_idx_15p_transformer.png", dpi=300)
+
+def get_number_of_parameters(network):
+    size = np.sum([np.prod(v.get_shape().as_list()) for v in network.trainable_variables])
+    return size
+
+def divide_list(lst, n):
+    # Calculate the length of each part
+    length = len(lst)
+    part_length = length // n
+    remainder = length % n
+
+    # Initialize variables
+    result = []
+    start = 0
+
+    # Divide the list into parts
+    for i in range(n):
+        if i < remainder:
+            end = start + part_length + 1
+        else:
+            end = start + part_length
+        result.append(lst[start:end])
+        start = end
+
+    return result
+
 if __name__ == "__main__":
-    pass
+    extract_failed_cases(sys.argv[1])

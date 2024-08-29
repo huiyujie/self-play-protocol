@@ -20,12 +20,13 @@ CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
 FC_LAYER_PARAMS = (128, 32, 8,)
-EPSILON = 0.2
+EPSILON = 0.3
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
-REFINE_THRESH = 5000
-SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math"]
+REFINE_THRESH = 1000
+SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math", "primary_backup"]
+PROFILE_FRE = 500
 class configuration():
     def __init__(self, opt):
         self.players = opt.players
@@ -33,6 +34,7 @@ class configuration():
         self.collect_iter = opt.collect_iter
         self.collect_episodes = opt.num_episodes
         self.iterations = opt.iteration
+        self.use_gpu = opt.gpu
         if self.protocol == "math":
             self.math_fn = opt.math_fn
         self.is_memory = False
@@ -51,6 +53,7 @@ class configuration():
         print("learning_rate: ", LEARNING_RATE)
         print("loss_fn: ", LOSS_FN)
         print("is_refine: ", IS_REFINE)
+        print("use gpu: ", self.use_gpu)
         if IS_REFINE:
             print("iteration to start refinement training: ", REFINE_THRESH)
         if self.protocol == "atomic_commit":
@@ -61,3 +64,6 @@ class configuration():
             print("is_encoded_history: ", IS_ENCODED_HISTORY)
         if self.protocol == "math":
             print("math function to learn: ", opt.math_fn)
+        if self.protocol == "primary_backup":
+            print("crash_ratio: ", CRASH_RATIO)
+            print("receive_crash_ratio: ", RECEIVE_CRASH_RATIO)

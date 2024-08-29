@@ -1,72 +1,101 @@
+import multiprocessing
 import sys
-import time
 
+import numpy as np
+from multiprocessing import Pool
+import os
+
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # INFO and WARNING messages are not printed
+import tensorflow as tf
+
+tf.get_logger().setLevel('INFO')
+import time
 from tf_agents.environments import tf_py_environment
+from tf_agents.trajectories import policy_step
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
 from math_func.MathEnv import MathEnv
 from math_func import Math
+from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
+from primary_backup import PrimaryBackup
+from primary_backup.generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
-from tfagents.checkpoint import restore_policy
-from tfagents.config import configuration
-from utils import log, parse_arg
+from tfagents.checkpoint import restore_policy, load_checkpointer
+from tfagents.config import configuration, LEARNING_RATE, LOSS_FN, EPSILON
+from tfagents.custom_dqn_agent import DqnAgent
+from tfagents.init_agent import init_agent
+from tfagents.init_network import init_q_net, init_transformer_network
+from utils import log, parse_arg, divide_list
+from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit import AtomicCommitSM
+from atomic_commit import State as AtomicComitState
 
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
+    "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
+    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
 }
 
-def informal_verifier(policy, conf,
-                      envs, tf_envs,
-                      combs,
-                      players,
-                      protocol,
-                      is_testall, failed_thresh, is_log=False):
-    this_func = "informal_verify.py"
+os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
+os.environ['TF_NUM_INTEROP_THREADS'] = '1'
+
+
+def custom_action(time_step, q_net, protocol):
+    # Note: Force all commit cases to commit for atomic commit protocol
+    if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
+        return int(AtomicComitState.State.Commit.value) - 1
+
+    logits = q_net(time_step.observation,
+                   step_type=time_step.step_type,
+                   training=False)
+    numpy_array = logits[0].numpy()
+    # Find the index with the largest value in the NumPy array
+    index = np.argmax(numpy_array)
+    return index
+
+
+def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is_log=False):
+    this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
-    if combs is None:
-        return True, set()
-    ret = True
-    failed_cnt = 0
-    failed_cases = set()
-    if is_log:
-        print(f"Verifying {protocol}")
-    # TODO: pass existing envs into this function so that we don't need to create new envs
-    if envs is None:
-        envs = [None] * players
-        tf_envs = [None] * players
-        multi_sm = MultiStateMachine(players, protocol)
-        for i in range(players):
-            envs[i] = ProtocolEnv(players, i, multi_sm, conf)
-            tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
-    # traverse all possible input space
+    envs = [None] * players
+    tf_envs = [None] * players
+    multi_sm = MultiStateMachine(players, protocol)
+    for i in range(players):
+        envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
+        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
-    for i in list(combs):
-        Protocol.reset_envs(envs, players, input=i)
+    failed_cnt = 0
+    failed = []
+    # traverse all possible input space
+    for input_setting in list(combs):
+        log(this_func, f"input: {input_setting}")
+        Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
             time_steps[p_idx] = tf_envs[p_idx].reset()
-        if is_log:
-            print("----------------")
         while not time_steps[0].is_last():
-            log(this_func, f"{time_steps}")
+            for ts in time_steps:
+                log(this_func, f"{ts.observation.numpy().squeeze()}")
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action_step = policy.action(time_steps[p_idx])
+                action = custom_action(time_steps[p_idx], q_network, protocol)
+                action = envs[0].action_state_map(action)  # Special case for atomic commit
+                action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
-                actions.append(int(action_step.action))
-            # ONLY need to print one combination becasue they are all same
-            if is_log:
-                # print(policy.wrapped_policy._q_network(time_steps[p_idx].observation))
-                print(
-                    f"{','.join(map(str, time_steps[0].observation.numpy().squeeze()))}:{int(action_step.action)}")
-                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(time_steps[p_idx].observation.numpy().squeeze())))} -> "
-                #       f"{meaning_mapping[int(action_step.action)]}")
+                actions.append(action)
+                # ONLY need to print one combination becasue they are all same
+                if is_log:
+                    print(
+                        f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}")
+                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
+                # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
+                # action_step.action)]}")
             log(this_func, f"action selected: {actions}")
-            Protocol.step_envs(envs, actions, players)
+            Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
                 next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
 
@@ -76,28 +105,84 @@ def informal_verifier(policy, conf,
         for ts in time_steps:
             if ts.reward < 0:
                 if not is_testall:
-                    return False, None
+                    return [input_setting]
                 else:
                     ret = False
                     failed_cnt += 1
-                    failed_cases.add(i)
+                    failed.append(input_setting)
                     break
 
         # if is_testall and failed_cnt == failed_thresh:
         #     break
 
     if is_testall:
-        assert (failed_cnt == len(failed_cases))
-    return ret, failed_cases
+        assert (failed_cnt == len(failed))
+    return failed
+
+
+class Verifier():
+    def __init__(self, num_process):
+        self.num_process = num_process
+        self.pool = Pool(num_process)
+
+    def finish(self):
+        self.pool.close()
+        self.pool.join()
+
+
+def sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+    this_func = "sequential_verify"
+    failed = launch_verify(0, q_network, combs, opt.players, opt.protocol, is_testall, is_log)
+    return len(failed) == 0, failed
+
+def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+    this_func = "informal_verify"
+    failed = []
+    divide_combs = divide_list(combs, num_process)
+    results = [verifier.pool.apply_async(launch_verify, (i, q_network, divide_combs[i],
+                                                         opt.players,
+                                                         opt.protocol,
+                                                         is_testall,
+                                                         is_log))
+               for i in range(num_process)]
+    for r in results:
+        failed.extend(r.get())
+
+    return len(failed) == 0, failed
+
 
 if __name__ == "__main__":
     opt = parse_arg()
     print(opt)
+    if not opt.gpu:
+        # Set CPU as available physical device
+        tf.config.set_visible_devices([], 'GPU')
+    else:
+        # Don't allocate all gpu memory for one process
+        gpus = tf.config.experimental.list_physical_devices('GPU')
+        for gpu in gpus:
+            tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
-    file = opt.load_dir
-    policy = restore_policy(file)
-    ret = informal_verifier(policy, conf,
-                            None, None,
-                            range(2**opt.players),
-                            opt.players, opt.protocol, True, -1, True)
-    print(ret)
+    v = Verifier(20)
+    ProtocolEnv = class_map.get(opt.protocol)[0]
+    Protocol = class_map.get(opt.protocol)[1]
+    envs = [None] * opt.players
+    tf_envs = [None] * opt.players
+    multi_sm = MultiStateMachine(opt.players, opt.protocol)
+    for i in range(opt.players):
+        envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
+        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+    q_net = init_q_net(envs[0])
+    agent = init_agent(tf_envs[0], q_net)
+    load_checkpointer(opt.load_dir, agent)
+    all_combs = generate_all_combs(opt.players)
+    s = time.time()
+    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
+                                        v.num_process, is_testall=True, is_log=False)
+    e = time.time()
+    print(res)
+    for case in failed_cases:
+        print(case)
+    print(f"elapsed time: {e - s} seconds")
+    print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
+    v.finish()
