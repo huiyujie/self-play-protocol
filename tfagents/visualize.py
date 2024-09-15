@@ -128,7 +128,7 @@ if __name__ == "__main__":
         print("ERROR! no load dir provided")
         exit()
 
-    multi_sm = MultiStateMachine(opt.players)
+    multi_sm = MultiStateMachine(opt.players, opt.protocol)
     env = AtomicCommitSMEnv(opt.players, 0, multi_sm, None)
     tf_env = tf_py_environment.TFPyEnvironment(env)
     player_idx = 0
