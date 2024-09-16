@@ -198,7 +198,7 @@ z3::expr_vector SMVerifier::take_action(std::vector<z3::expr_vector> curr_states
         decision.push_back(context.constant(name.str().c_str(), state_sort));
     }
 
-    for (int i = 0; i < decision.size(); ++i) {
+    for (int i = 0; i < num_nodes; ++i) {
         if (encode_id == 1) {
             std::stringstream name;
             name << "n" << round << "_nid" << i;
