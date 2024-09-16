@@ -62,18 +62,23 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
         decisions.push_back(d);
     }
 
-    std::vector<std::vector<z3::expr_vector>> messages(
-        num_round, std::vector<z3::expr_vector>(num_nodes, z3::expr_vector(context)));
-    for (int p = 0; p < num_round; p++) {
-        for (int n = 0; n < num_nodes; n++) {
-            for (int s = 0; s < num_nodes; s++) {
+    std::vector<std::vector<z3::expr_vector>> messages;
+    
+    for (int p = 0; p < num_round; ++p) {
+        std::vector<z3::expr_vector> msg;
+        for (int n = 0; n < num_nodes; ++n) {
+            z3::expr_vector m(context);
+            for (int s = 0; s < num_nodes; ++s) {
                 std::stringstream xName;
                 xName << "m" << p << "n" << n << "s" << s;
                 int index = ks[xName.str()];
-                messages[p][n].push_back(vs[index]);
-                std::cout << xName.str() << " = " << vs[index] << std::endl;
+                m.push_back(vs[index]);
+                std::cout << xName.str() << " = " << vs[index] << " ";
             }
+            std::cout << std::endl;
+            msg.push_back(m);
         }
+        messages.push_back(msg);
     }
 
     for (int i = 0; i < num_round; i++) {
@@ -81,6 +86,19 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
         std::cout << "        phase " << i + 1 << std::endl;
         std::cout << "===============================" << std::endl;
         std::cout << "message exchange:" << std::endl;
+        for (int j = 0; j < num_nodes; ++j) {
+            std::cout << "node " << j << ": ";
+            for (int k = 0; k < num_nodes; ++k) {
+                std::cout << messages[i][j][k] << " ";
+            }
+            std::cout << std::endl;
+        }
+
+        std::cout << "decisions:" << std::endl;
+        for (int j = 0; j < num_nodes; ++j) {
+            std::cout << decisions[i][j] << " ";
+        }
+        std::cout << std::endl;
         // for (int j = 0; j < num_nodes; j++)
         // {
         //     std::cout << messages[i][j] << " ";

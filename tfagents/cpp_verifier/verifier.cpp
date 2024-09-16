@@ -16,6 +16,8 @@ void SMVerifier::build_protocol_mapping() {
     property_fn_mapping["distributed_locking"] = distributed_locking;
     property_fn_mapping["atomic_commit"] = atomic_commit;
     protocol_constraint_fn_mapping["atomic_commit"] = atomic_commit_protocol_constraints;
+    property_fn_mapping["primary_backup"] = primary_backup;
+    protocol_constraint_fn_mapping["primary_backup"] = primary_backup_protocol_constraints;
 }
 
 SMVerifier::SMVerifier(const std::vector<std::string>& states, std::string& protocol, int num_node, int num_rounds,
@@ -172,7 +174,11 @@ std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, z3::expr_ve
             z3::expr_vector or_expr(context);
             if (i != j && lost_types.size() > 0) {
                 or_expr.push_back(out_states[j][i] == prev_states[i]);
-                or_expr.push_back(out_states[j][i] == lost_types[round]);
+                if (lost_types.size() > 1) {
+                    or_expr.push_back(out_states[j][i] == lost_types[round]);
+                } else {
+                    or_expr.push_back(out_states[j][i] == lost_types[0]);
+                }
             } else {
                 or_expr.push_back(out_states[j][i] == prev_states[i]);
             }

@@ -18,6 +18,31 @@ never_seen_list = [
 
 ]
 
+def generate_pb_transition(players):
+    from primary_backup.State import State as PBState
+    r1 = [PBState.LocalZero.value, PBState.LocalOne.value, PBState.Lost.value]
+    r2 = [PBState.Zero.value, PBState.One.value, PBState.Lost.value, PBState.DoNothing_Zero.value, PBState.DoNothing_One.value]
+    round1_comb = list(itertools.product(r1, repeat=players))
+    round2_comb = list(itertools.product(r2, repeat=players))
+    for comb in round1_comb:
+        comb = list(comb)
+        if PBState.LocalOne.value in comb:
+            print(f"{','.join(map(str, comb))}:{PBState.DoNothing_One.value}")
+        elif PBState.LocalZero.value in comb:
+            print(f"{','.join(map(str, comb))}:{PBState.DoNothing_Zero.value}")
+        else:
+            print(f"{','.join(map(str, comb))}:")
+
+    for comb in round2_comb:
+        comb = list(comb)
+        if PBState.One.value in comb or PBState.DoNothing_One.value in comb:
+            print(f"{','.join(map(str, comb))}:{PBState.One.value}")
+        elif PBState.Zero.value in comb or PBState.DoNothing_Zero.value in comb:
+            print(f"{','.join(map(str, comb))}:{PBState.Zero.value}")
+        else:
+            print(f"{','.join(map(str, comb))}:")
+
+
 def traverse_combs(combs, policy, env, tf_env, log=False):
     transitions = []
     state_mapping = {s.value: s.name for s in State}

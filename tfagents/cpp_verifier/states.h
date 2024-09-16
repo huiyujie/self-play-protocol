@@ -24,6 +24,11 @@ class State {
             initial = {"Need", "NoNeed"};
             decision = {"Enter", "NoEnter"};
             lost = {};
+        } else if (protocol == "primary_backup") {
+            all = {"Zero", "One", "DoNothing_Zero", "DoNothing_One", "Lost", "LocalZero", "LocalOne"};
+            initial = {"LocalZero", "LocalOne"};
+            decision = {"Zero", "One", "DoNothing_Zero", "DoNothing_One"};
+            lost = {"Lost"};
         }
     }
 };
