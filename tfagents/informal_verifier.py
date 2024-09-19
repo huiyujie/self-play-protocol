@@ -55,7 +55,7 @@ def custom_action(time_step, q_net, protocol):
     return index
 
 
-def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is_log=False):
+def launch_verify(p_id, q_network, verifier, combs, players, protocol, is_testall=True, is_log=False):
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
@@ -69,7 +69,8 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
     failed_cnt = 0
     failed = []
     # traverse all possible input space
-    for input_setting in list(combs):
+    for key in combs:
+        input_setting = verifier.all_combs[key]
         log(this_func, f"input: {input_setting}")
         Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
@@ -105,11 +106,11 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
         for ts in time_steps:
             if ts.reward < 0:
                 if not is_testall:
-                    return [input_setting]
+                    return [key]
                 else:
                     ret = False
                     failed_cnt += 1
-                    failed.append(input_setting)
+                    failed.append(key)
                     break
 
         # if is_testall and failed_cnt == failed_thresh:
@@ -121,9 +122,10 @@ def launch_verify(p_id, q_network, combs, players, protocol, is_testall=True, is
 
 
 class Verifier():
-    def __init__(self, num_process):
+    def __init__(self, num_process, all_combs):
         self.num_process = num_process
         self.pool = Pool(num_process)
+        self.all_combs = all_combs
 
     def finish(self):
         self.pool.close()
@@ -132,14 +134,14 @@ class Verifier():
 
 def sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
     this_func = "sequential_verify"
-    failed = launch_verify(0, q_network, combs, opt.players, opt.protocol, is_testall, is_log)
+    failed = launch_verify(0, q_network, verifier, combs, opt.players, opt.protocol, is_testall, is_log)
     return len(failed) == 0, failed
 
-def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+def parallel_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
     this_func = "informal_verify"
     failed = []
     divide_combs = divide_list(combs, num_process)
-    results = [verifier.pool.apply_async(launch_verify, (i, q_network, divide_combs[i],
+    results = [verifier.pool.apply_async(launch_verify, (i, q_network, verifier, divide_combs[i],
                                                          opt.players,
                                                          opt.protocol,
                                                          is_testall,
@@ -150,6 +152,8 @@ def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is
 
     return len(failed) == 0, failed
 
+def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+    return sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log)
 
 if __name__ == "__main__":
     opt = parse_arg()
@@ -163,7 +167,8 @@ if __name__ == "__main__":
         for gpu in gpus:
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
-    v = Verifier(20)
+    all_combs = generate_all_combs(opt.players)
+    v = Verifier(20, all_combs)
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
     envs = [None] * opt.players
@@ -175,14 +180,15 @@ if __name__ == "__main__":
     q_net = init_q_net(envs[0])
     agent = init_agent(tf_envs[0], q_net)
     load_checkpointer(opt.load_dir, agent)
-    all_combs = generate_all_combs(opt.players)
+    id_input_map = {i : comb for i, comb in enumerate(all_combs)}
     s = time.time()
-    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs,
+    res, failed_cases = informal_verify(opt, agent._q_network, v, id_input_map,
                                         v.num_process, is_testall=True, is_log=False)
     e = time.time()
     print(res)
-    for case in failed_cases:
-        print(case)
+    for case_id in failed_cases:
+        print(case_id)
+        print(id_input_map[case_id])
     print(f"elapsed time: {e - s} seconds")
     print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
     v.finish()

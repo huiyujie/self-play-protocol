@@ -73,6 +73,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
     all_combs = generate_all_combs(players)
+    id_input_map = {i : comb for i, comb in enumerate(all_combs)}
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
@@ -91,7 +92,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer = save_checkpointer(save_dir, agents[0])
 
     t = Timer()
-    v = Verifier(8)
+    v = Verifier(8, all_combs)
 
     '''Phase-1 Train with random data'''
     random.seed(time.perf_counter())
@@ -99,43 +100,51 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         iter_num = 1
     else:
         iter_num = 2000
+
+    ### Phase-1 Collect data ###
     print("Phase-1 collecting data...")
-    collect_data(envs, agents, observers, iter_num, players, is_refine=False, failed_cases=None)
+    if opt.debug:
+        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=True, failed_cases=[0])
+    else:
+        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=False, failed_cases=None)
 
     datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                              sample_batch_size=batch_size,
                                              num_steps=1))
+
+    ### Phase-1 Training ###
     print("Phase-1 training...")
     for it in range(REFINE_THRESH):
         if it % 500 == 0:
             print(f"Phase-1 training iteration: {it}")
         exp, unused_info = next(datasets[0])
         log(this_func, f"exp: {exp}")
+        targets = exp.reward.numpy()
+        train_loss = agents[0].my_train(exp, targets).loss
         if opt.debug:
             print_states(protocol)
             exit()
-        targets = exp.reward.numpy()
-        train_loss = agents[0].my_train(exp, targets).loss
-        train_checkpointer.save(agents[0].train_step_counter)
-        pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process,
-                                                 is_testall=False, is_log=False)
-        if pass_all:
-            save_and_finish(save_dir, agents[0], train_checkpointer, v)
-            return agents[0]
+        if it % 10 == 0:
+            train_checkpointer.save(agents[0].train_step_counter)
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, id_input_map, v.num_process,
+                                                 is_testall=True, is_log=False)            
+            print(f"collect {len(failed_cases)} failed cases")
+            if pass_all:
+                save_and_finish(save_dir, agents[0], train_checkpointer, v)
+                return agents[0]
     buffers[0].clear()
 
-    # Get failed cases after Phase-1
+    ### Phase-1 Verification ###
     print("Phase-1 verification...")
     train_checkpointer.save(agents[0].train_step_counter)
     pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True,
-                                             is_log=True)
-    pass_all = False
+                                             is_log=False)
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
         return agents[0]
     print(f"collect {len(failed_cases)} new failed cases")
 
-    '''Phase-2 Train with failed data'''
+    ### Phase-2 Training ###
     print("Phase-2 training...")
     remaining = failed_cases
     collect_round = 200
@@ -149,7 +158,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             t.start()
 
         random.seed(time.perf_counter())
-        collect_data(envs, agents, observers, collect_round, players,
+        collect_data(envs, agents, observers, collect_round, players, all_combs,
                      is_refine=True, failed_cases=remaining)
         datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
                                                  sample_batch_size=batch_size,

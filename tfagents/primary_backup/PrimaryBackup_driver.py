@@ -10,14 +10,14 @@ from tfagents.primary_backup.State import State
 from tfagents.utils import log, hash_observation
 
 
-def collect_data(envs, agent, observer, steps, players, is_refine, failed_cases):
+def collect_data(envs, agent, observer, steps, players, all_combs, is_refine, failed_cases):
     this_func = "PrimaryBackup_collect_data"
     num_steps = 0
     policy = py_tf_eager_policy.PyTFEagerPolicy(agent[0].collect_policy, use_tf_function=True)
     while num_steps < steps:
         if is_refine and num_steps < steps / 2:
-            index = random.randint(0, len(failed_cases) - 1)
-            setting = failed_cases[index]
+            index = random.choice(failed_cases)
+            setting = all_combs[index]
             log(this_func, f"pick crash comb id: {index}")
             log(this_func, "crash setting: " + str(setting))
         else:

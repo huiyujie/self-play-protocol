@@ -403,11 +403,22 @@ class DqnAgent(tf_agent.TFAgent):
             q_values = self._compute_q_values(time_steps, actions, training=True)
             targets = tf.stop_gradient(rewards)
             errors = (targets - q_values)
-            loss = self._td_errors_loss_fn(targets, q_values)
-            loss = tf.reduce_mean(loss)
-            loss_info = tf_agent.LossInfo(loss, DqnLossInfo(td_loss=loss,
+            td_loss = self._td_errors_loss_fn(targets, q_values)
+
+            if nest_utils.is_batched_nested_tensors(
+                time_steps, self.time_step_spec, num_outer_dims=2):
+              # Do a sum over the time dimension.
+              td_loss = tf.reduce_sum(input_tensor=td_loss, axis=1)
+
+            agg_loss = common.aggregate_losses(
+              per_example_loss=td_loss,
+              sample_weight=None,
+              regularization_loss=self._q_network.losses)
+            total_loss = agg_loss.total_loss
+
+            loss_info = tf_agent.LossInfo(total_loss, DqnLossInfo(td_loss=td_loss,
                                                       td_error=errors))
-    grads = tape.gradient(loss, self._q_network.trainable_variables)
+    grads = tape.gradient(loss_info.loss, self._q_network.trainable_variables)
     self._optimizer.apply_gradients(zip(grads, self._q_network.trainable_variables))
     self.train_step_counter.assign_add(1)
     return loss_info

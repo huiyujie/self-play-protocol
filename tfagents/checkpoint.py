@@ -13,8 +13,9 @@ def restore_policy(load_dir):
     saved_policy = tf.saved_model.load(load_dir)
     return saved_policy
 
-def save_checkpointer(save_dir, agent):
-    print(f"Init save checkpointer from {save_dir}")
+def save_checkpointer(save_dir, agent, log=True):
+    if log:
+        print(f"Init save checkpointer from {save_dir}")
     train_checkpointer = common.Checkpointer(
         ckpt_dir=save_dir,
         max_to_keep=1,
@@ -24,8 +25,9 @@ def save_checkpointer(save_dir, agent):
     train_checkpointer.initialize_or_restore()
     return train_checkpointer
 
-def load_checkpointer(load_dir, agent):
-    print(f"Init load checkpointer from {load_dir} and load agent")
+def load_checkpointer(load_dir, agent, log=True):
+    if log:
+        print(f"Init load checkpointer from {load_dir} and load agent")
     load_checkpointer = common.Checkpointer(
         ckpt_dir=load_dir,
         max_to_keep=1,
