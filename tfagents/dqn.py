@@ -74,6 +74,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
     all_combs = generate_all_combs(players)
     id_input_map = {i : comb for i, comb in enumerate(all_combs)}
+    all_combs_id = list(id_input_map.keys())
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
@@ -126,7 +127,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             exit()
         if it % 10 == 0:
             train_checkpointer.save(agents[0].train_step_counter)
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, id_input_map, v.num_process,
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process,
                                                  is_testall=True, is_log=False)            
             print(f"collect {len(failed_cases)} failed cases")
             if pass_all:
@@ -137,7 +138,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     ### Phase-1 Verification ###
     print("Phase-1 verification...")
     train_checkpointer.save(agents[0].train_step_counter)
-    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process, is_testall=True,
+    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process, is_testall=True,
                                              is_log=False)
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
@@ -182,7 +183,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, failed_cases, v.num_process,
+        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, remaining, v.num_process,
                                                       is_testall=True, is_log=False)
 
         if coll_it % PROFILE_FRE == 0:
@@ -193,7 +194,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, v.num_process,
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process,
                                                      is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
