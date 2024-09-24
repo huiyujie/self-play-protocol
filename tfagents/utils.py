@@ -36,6 +36,7 @@ def parse_arg():
                         choices=["mlp", "transformer"], default="mlp")
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
+    parser.add_argument("--test_id", type=int, default=None, help="specify the test id that you want to test")
 
     opt = parser.parse_args()
     return opt

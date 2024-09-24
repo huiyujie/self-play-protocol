@@ -184,8 +184,12 @@ if __name__ == "__main__":
     agent = init_agent(tf_envs[0], q_net)
     load_checkpointer(opt.load_dir, agent)
     id_input_map = {i : comb for i, comb in enumerate(all_combs)}
+    if opt.test_id is not None:
+        test_list = [opt.test_id]
+    else:
+        test_list = list(id_input_map.keys())
     s = time.time()
-    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs, list(id_input_map.keys()),
+    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs, test_list,
                                         v.num_process, is_testall=True, is_log=False)
     e = time.time()
     print(res)
