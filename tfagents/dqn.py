@@ -105,7 +105,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     ### Phase-1 Collect data ###
     print("Phase-1 collecting data...")
     if opt.debug:
-        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=True, failed_cases=[0])
+        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=True, failed_cases=[random.choice(all_combs_id)])
     else:
         collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=False, failed_cases=None)
 
@@ -127,9 +127,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             exit()
         if it % 10 == 0:
             train_checkpointer.save(agents[0].train_step_counter)
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process,
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process,
                                                  is_testall=True, is_log=False)            
             print(f"collect {len(failed_cases)} failed cases")
+            print(failed_cases)
             if pass_all:
                 save_and_finish(save_dir, agents[0], train_checkpointer, v)
                 return agents[0]
@@ -138,7 +139,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     ### Phase-1 Verification ###
     print("Phase-1 verification...")
     train_checkpointer.save(agents[0].train_step_counter)
-    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process, is_testall=True,
+    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process, is_testall=True,
                                              is_log=False)
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
@@ -183,24 +184,25 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, remaining = informal_verify(opt, agents[0]._q_network, v, remaining, v.num_process,
+        pass_failed_case, remaining_failed = informal_verify(opt, agents[0]._q_network, v, all_combs, remaining, v.num_process,
                                                       is_testall=True, is_log=False)
 
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
-        print(f"collect {len(failed_cases)} failed cases")
-
+        print(f"collect {len(remaining_failed)} failed cases")
+        print(remaining_failed)
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs_id, v.num_process,
+            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process,
                                                      is_testall=True, is_log=False)
             t.stop()
             verify_seconds = t.elapsed_time()
             remaining = failed_cases
             print(f"[PROFILE]: {verify_seconds:.2f} seconds for verifying all cases")
             print(f"collect new failed cases: {len(failed_cases)}")
+            print(failed_cases)
             if pass_all:
                 save_and_finish(save_dir, agents[0], train_checkpointer, v)
                 return agents[0]

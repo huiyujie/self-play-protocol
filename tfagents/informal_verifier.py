@@ -41,12 +41,17 @@ os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
 os.environ['TF_NUM_INTEROP_THREADS'] = '1'
 
 
-def custom_action(time_step, q_net, protocol):
+def custom_action(time_step, q_net, protocol, round):
     # Note: Force all commit cases to commit for atomic commit protocol
     if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
         return int(AtomicComitState.State.Commit.value) - 1
-
-    logits = q_net(time_step.observation,
+    # if round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalOne.value) in time_step.observation.numpy():
+    #     return int(PrimaryBackup.State.DoNothing_One.value)
+    # elif round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalZero.value) in time_step.observation.numpy():
+    #     return int(PrimaryBackup.State.DoNothing_Zero.value)
+    
+    obs = tf.expand_dims(time_step.observation, 0)
+    logits = q_net(obs,
                    step_type=time_step.step_type,
                    training=False)
     numpy_array = logits[0].numpy()
@@ -55,35 +60,33 @@ def custom_action(time_step, q_net, protocol):
     return index
 
 
-def launch_verify(p_id, q_network, verifier, combs, players, protocol, is_testall=True, is_log=False):
+def launch_verify(p_id, q_network, all_combs, combs_key, players, protocol, is_testall=True, is_log=False):
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
     envs = [None] * players
-    tf_envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
-        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
 
     failed_cnt = 0
     failed = []
     # traverse all possible input space
-    for key in combs:
-        input_setting = verifier.all_combs[key]
+    for key in combs_key:
+        input_setting = all_combs[key]
         log(this_func, f"input: {input_setting}")
         Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
         next_time_steps = [None] * players
         for p_idx in range(players):
-            time_steps[p_idx] = tf_envs[p_idx].reset()
+            time_steps[p_idx] = envs[p_idx].reset()
         while not time_steps[0].is_last():
             for ts in time_steps:
-                log(this_func, f"{ts.observation.numpy().squeeze()}")
+                log(this_func, f"{ts.observation}")
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action = custom_action(time_steps[p_idx], q_network, protocol)
+                action = custom_action(time_steps[p_idx], q_network, protocol, envs[p_idx].current_round)
                 action = envs[0].action_state_map(action)  # Special case for atomic commit
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
@@ -98,7 +101,7 @@ def launch_verify(p_id, q_network, verifier, combs, players, protocol, is_testal
             log(this_func, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
-                next_time_steps[p_idx] = tf_envs[p_idx].step(action_steps[p_idx])
+                next_time_steps[p_idx] = envs[p_idx].step(action_steps[p_idx])
 
             time_steps = next_time_steps[:]
 
@@ -132,16 +135,16 @@ class Verifier():
         self.pool.join()
 
 
-def sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
+def sequential_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
     this_func = "sequential_verify"
-    failed = launch_verify(0, q_network, verifier, combs, opt.players, opt.protocol, is_testall, is_log)
+    failed = launch_verify(0, q_network, all_combs, combs_id, opt.players, opt.protocol, is_testall, is_log)
     return len(failed) == 0, failed
 
-def parallel_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
-    this_func = "informal_verify"
+def parallel_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
+    this_func = "parallel_verify"
     failed = []
-    divide_combs = divide_list(combs, num_process)
-    results = [verifier.pool.apply_async(launch_verify, (i, q_network, verifier, divide_combs[i],
+    divide_combs = divide_list(combs_id, num_process)
+    results = [verifier.pool.apply_async(launch_verify, (i, q_network, all_combs, divide_combs[i],
                                                          opt.players,
                                                          opt.protocol,
                                                          is_testall,
@@ -152,8 +155,8 @@ def parallel_verify(opt, q_network, verifier, combs, num_process, is_testall, is
 
     return len(failed) == 0, failed
 
-def informal_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log):
-    return sequential_verify(opt, q_network, verifier, combs, num_process, is_testall, is_log)
+def informal_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
+    return parallel_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log)
 
 if __name__ == "__main__":
     opt = parse_arg()
@@ -182,7 +185,7 @@ if __name__ == "__main__":
     load_checkpointer(opt.load_dir, agent)
     id_input_map = {i : comb for i, comb in enumerate(all_combs)}
     s = time.time()
-    res, failed_cases = informal_verify(opt, agent._q_network, v, id_input_map,
+    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs, list(id_input_map.keys()),
                                         v.num_process, is_testall=True, is_log=False)
     e = time.time()
     print(res)

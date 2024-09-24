@@ -26,12 +26,12 @@ def generate_pb_transition(players):
     round2_comb = list(itertools.product(r2, repeat=players))
     for comb in round1_comb:
         comb = list(comb)
-        if PBState.LocalOne.value in comb:
+        if set(comb) <= {PBState.LocalOne.value, PBState.Lost.value}:
             print(f"{','.join(map(str, comb))}:{PBState.DoNothing_One.value}")
-        elif PBState.LocalZero.value in comb:
+        elif set(comb) <= {PBState.LocalZero.value, PBState.Lost.value}:
             print(f"{','.join(map(str, comb))}:{PBState.DoNothing_Zero.value}")
         else:
-            print(f"{','.join(map(str, comb))}:")
+            print(f"{','.join(map(str, comb))}:{PBState.DoNothing_One.value}")
 
     for comb in round2_comb:
         comb = list(comb)
@@ -40,7 +40,7 @@ def generate_pb_transition(players):
         elif PBState.Zero.value in comb or PBState.DoNothing_Zero.value in comb:
             print(f"{','.join(map(str, comb))}:{PBState.Zero.value}")
         else:
-            print(f"{','.join(map(str, comb))}:")
+            print(f"{','.join(map(str, comb))}:4")
 
 
 def traverse_combs(combs, policy, env, tf_env, log=False):
@@ -146,17 +146,17 @@ def add_local(combs):
 
 if __name__ == "__main__":
     opt = parse_arg()
-    if opt.load_dir:
-        # print(f"LOAD policy from {opt.load_dir}")
-        policy = restore_policy(opt.load_dir)
-    else:
-        print("ERROR! no load dir provided")
-        exit()
+    # if opt.load_dir:
+    #     # print(f"LOAD policy from {opt.load_dir}")
+    #     policy = restore_policy(opt.load_dir)
+    # else:
+    #     print("ERROR! no load dir provided")
+    #     exit()
 
-    multi_sm = MultiStateMachine(opt.players, opt.protocol)
-    env = AtomicCommitSMEnv(opt.players, 0, multi_sm, None)
-    tf_env = tf_py_environment.TFPyEnvironment(env)
-    player_idx = 0
+    # multi_sm = MultiStateMachine(opt.players, opt.protocol)
+    # env = AtomicCommitSMEnv(opt.players, 0, multi_sm, None)
+    # tf_env = tf_py_environment.TFPyEnvironment(env)
+    # player_idx = 0
     # round1_transition(opt.players, policy, env, tf_env)
     # round2_transition(opt.players, policy, env, tf_env)
-    get_transitions_by_round(opt.players, policy, env, tf_env, log=True)
+    generate_pb_transition(opt.players)
