@@ -13,7 +13,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.idx = index
         self.is_crash = False
         self.players = players
-        self.obs_shape = players
+        self.obs_shape = players * 2
         # Action: 0, and 1 is decision,  2: do nothing
         self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32,
                                                         minimum=0, maximum=3, name="action")
@@ -27,6 +27,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.crash_nodes = set()
 
         self.states = None
+        self.prev_messages = None
         self.is_training = is_training
         self._done = False
 
@@ -50,6 +51,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.state_machine.reset()
         self.crash_nodes = set()
         self.states = None
+        self.prev_messages = None
         self._done = False
 
     def crash(self):

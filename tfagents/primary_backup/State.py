@@ -8,6 +8,7 @@ meaning_mapping = {
     4: "Lost",
     5: "LocalZero",
     6: "LocalOne",
+    7: "Dummy",
 }
 
 
@@ -19,3 +20,4 @@ class State(enum.Enum):
     Lost = 4
     LocalZero = 5
     LocalOne = 6
+    Dummy = 7
