@@ -48,6 +48,20 @@ def collect_data(envs, agent, observer, steps, players, all_combs, is_refine, fa
                                                                           dtype=np.int32))
                     action_steps.append(new_action_step)
                     continue
+
+                # Optinal: if the input is all local commits, then force to Commit
+                # if envs[0].current_round == 1 and int(State.LocalOne.value) in time_steps[i].observation:
+                #     actions.append(int(State.DoNothing_One.value))
+                #     new_action_step = action_step.replace(action=np.array(int(State.DoNothing_One.value),
+                #                                                           dtype=np.int32))
+                #     action_steps.append(new_action_step)
+                #     continue
+                # elif envs[0].current_round == 1 and int(State.LocalZero.value) in time_steps[i].observation:
+                #     actions.append(int(State.DoNothing_Zero.value))
+                #     new_action_step = action_step.replace(action=np.array(int(State.DoNothing_Zero.value),
+                #                                                           dtype=np.int32))
+                #     action_steps.append(new_action_step)
+                #     continue
                 obs_list = hash_observation(time_steps[i].observation.tolist())
                 if obs_list in sa:
                     actions.append(sa[obs_list])

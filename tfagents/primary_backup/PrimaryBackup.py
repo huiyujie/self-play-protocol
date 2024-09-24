@@ -79,6 +79,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     for i in new_crashed_nodes:
         envs[i].crash()
 
+    # Update states for each node
     for i, env in enumerate(envs):
         next_states = input_states[:]
         if i in new_crashed_nodes or i in crash_nodes:
@@ -103,7 +104,25 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
                 if r_comb[alive_id][crash_id] == 0:
                     envs[alive_node].states[crash_node] = State.Lost.value
 
+    # Insert history states of each node and update node state
+    for env in envs:
+        env.states = insert_history(env, env.states)
+
     # Update crash_nodes
     crash_nodes.update(set(new_crashed_nodes))
     for env in envs:
         env.crash_nodes = crash_nodes
+
+    for env in envs:
+        env.prev_messages = input_states[:]
+
+def insert_history(env, input_state):
+    output_state = []
+    for i in range(len(input_state)):
+        output_state.append(input_state[i])
+        if env.prev_messages is None:
+            output_state.append(State.Dummy.value)
+        else:
+            output_state.append(env.prev_messages[i])
+
+    return output_state
