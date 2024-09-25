@@ -1,4 +1,4 @@
-'''
+"""
 Store all the configuration here
 rewards
 players
@@ -9,7 +9,8 @@ all_commits_ratio: percentage that all initial states are local commit during da
 crash_ratio: possibility that a node will crash during data collection
 receive_crash_ratio: possibility that an alive node can receive message from a crashing ndoe.
 is_memory: whether use memorized value as trainning target
-'''
+"""
+
 REWARDS = {
     "Bad": -20,
     "Good": [5] * 10,
@@ -19,15 +20,27 @@ ALL_COMMITS_RATIO = 0.5
 CRASH_RATIO = 0.5
 RECEIVE_CRASH_RATIO = 0.5
 IS_ENCODED_HISTORY = False
-FC_LAYER_PARAMS = (128, 32, 8,)
+FC_LAYER_PARAMS = (
+    128,
+    32,
+    8,
+)
 EPSILON = 0.3
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
 REFINE_THRESH = 1000
-SUPPORT_PROTOCOLS = ["atomic_commit", "distributed_locking", "counter", "math", "primary_backup"]
+SUPPORT_PROTOCOLS = [
+    "atomic_commit",
+    "distributed_locking",
+    "counter",
+    "math",
+    "primary_backup",
+]
 PROFILE_FRE = 500
-class configuration():
+
+
+class configuration:
     def __init__(self, opt):
         self.players = opt.players
         self.protocol = opt.protocol

@@ -5,10 +5,10 @@ import numpy as np
 from multiprocessing import Pool
 import os
 
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # INFO and WARNING messages are not printed
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
 import tensorflow as tf
 
-tf.get_logger().setLevel('INFO')
+tf.get_logger().setLevel("INFO")
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
@@ -34,33 +34,42 @@ class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
+    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
 }
 
-os.environ['TF_NUM_INTRAOP_THREADS'] = '1'
-os.environ['TF_NUM_INTEROP_THREADS'] = '1'
+os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
+os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 
 
 def custom_action(time_step, q_net, protocol, round):
     # Note: Force all commit cases to commit for atomic commit protocol
-    if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
+    if protocol == "atomic_commit" and np.all(
+        time_step.observation == int(AtomicComitState.State.LocalCommit.value)
+    ):
         return int(AtomicComitState.State.Commit.value) - 1
     # if round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalOne.value) in time_step.observation.numpy():
     #     return int(PrimaryBackup.State.DoNothing_One.value)
     # elif round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalZero.value) in time_step.observation.numpy():
     #     return int(PrimaryBackup.State.DoNothing_Zero.value)
-    
+
     obs = tf.expand_dims(time_step.observation, 0)
-    logits = q_net(obs,
-                   step_type=time_step.step_type,
-                   training=False)
+    logits = q_net(obs, step_type=time_step.step_type, training=False)
     numpy_array = logits[0].numpy()
     # Find the index with the largest value in the NumPy array
     index = np.argmax(numpy_array)
     return index
 
 
-def launch_verify(p_id, q_network, all_combs, combs_key, players, protocol, is_testall=True, is_log=False):
+def launch_verify(
+    p_id,
+    q_network,
+    all_combs,
+    combs_key,
+    players,
+    protocol,
+    is_testall=True,
+    is_log=False,
+):
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
@@ -86,15 +95,20 @@ def launch_verify(p_id, q_network, all_combs, combs_key, players, protocol, is_t
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action = custom_action(time_steps[p_idx], q_network, protocol, envs[p_idx].current_round)
-                action = envs[0].action_state_map(action)  # Special case for atomic commit
+                action = custom_action(
+                    time_steps[p_idx], q_network, protocol, envs[p_idx].current_round
+                )
+                action = envs[0].action_state_map(
+                    action
+                )  # Special case for atomic commit
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
                 # ONLY need to print one combination becasue they are all same
                 if is_log:
                     print(
-                        f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}")
+                        f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}"
+                    )
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
                 # action_step.action)]}")
@@ -120,11 +134,11 @@ def launch_verify(p_id, q_network, all_combs, combs_key, players, protocol, is_t
         #     break
 
     if is_testall:
-        assert (failed_cnt == len(failed))
+        assert failed_cnt == len(failed)
     return failed
 
 
-class Verifier():
+class Verifier:
     def __init__(self, num_process, all_combs):
         self.num_process = num_process
         self.pool = Pool(num_process)
@@ -135,38 +149,61 @@ class Verifier():
         self.pool.join()
 
 
-def sequential_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
+def sequential_verify(
+    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+):
     this_func = "sequential_verify"
-    failed = launch_verify(0, q_network, all_combs, combs_id, opt.players, opt.protocol, is_testall, is_log)
+    failed = launch_verify(
+        0, q_network, all_combs, combs_id, opt.players, opt.protocol, is_testall, is_log
+    )
     return len(failed) == 0, failed
 
-def parallel_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
+
+def parallel_verify(
+    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+):
     this_func = "parallel_verify"
     failed = []
     divide_combs = divide_list(combs_id, num_process)
-    results = [verifier.pool.apply_async(launch_verify, (i, q_network, all_combs, divide_combs[i],
-                                                         opt.players,
-                                                         opt.protocol,
-                                                         is_testall,
-                                                         is_log))
-               for i in range(num_process)]
+    results = [
+        verifier.pool.apply_async(
+            launch_verify,
+            (
+                i,
+                q_network,
+                all_combs,
+                divide_combs[i],
+                opt.players,
+                opt.protocol,
+                is_testall,
+                is_log,
+            ),
+        )
+        for i in range(num_process)
+    ]
     for r in results:
         failed.extend(r.get())
 
     return len(failed) == 0, failed
 
-def informal_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log):
-    return parallel_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log)
+
+def informal_verify(
+    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+):
+    return parallel_verify(
+        opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+    )
+
 
 if __name__ == "__main__":
     opt = parse_arg()
     print(opt)
     if not opt.gpu:
         # Set CPU as available physical device
-        tf.config.set_visible_devices([], 'GPU')
+        tf.config.set_visible_devices([], "GPU")
     else:
         # Don't allocate all gpu memory for one process
-        gpus = tf.config.experimental.list_physical_devices('GPU')
+        gpus = tf.config.experimental.list_physical_devices("GPU")
         for gpu in gpus:
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
@@ -183,14 +220,22 @@ if __name__ == "__main__":
     q_net = init_q_net(envs[0])
     agent = init_agent(tf_envs[0], q_net)
     load_checkpointer(opt.load_dir, agent)
-    id_input_map = {i : comb for i, comb in enumerate(all_combs)}
+    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     if opt.test_id is not None:
         test_list = [opt.test_id]
     else:
         test_list = list(id_input_map.keys())
     s = time.time()
-    res, failed_cases = informal_verify(opt, agent._q_network, v, all_combs, test_list,
-                                        v.num_process, is_testall=True, is_log=False)
+    res, failed_cases = informal_verify(
+        opt,
+        agent._q_network,
+        v,
+        all_combs,
+        test_list,
+        v.num_process,
+        is_testall=True,
+        is_log=False,
+    )
     e = time.time()
     print(res)
     for case_id in failed_cases:

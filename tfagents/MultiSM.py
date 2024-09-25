@@ -1,14 +1,16 @@
 from SM import StateMachine
 from config import SUPPORT_PROTOCOLS
 
-'''
+"""
 Warpper that contain multiple state machines.
 Each state machine belongs to one Environment
 Before training, initialize this instance once and then 
 each instance of AtomicCommitSMEnv should have the reference 
 of this instance
-'''
-class MultiStateMachine():
+"""
+
+
+class MultiStateMachine:
     def __init__(self, players, protocol):
         if protocol not in SUPPORT_PROTOCOLS:
             raise Exception(f"Protocol {protocol} is not supported")

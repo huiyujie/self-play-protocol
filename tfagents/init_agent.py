@@ -26,7 +26,8 @@ def init_agent(tf_env, q_net):
         target_update_period=10,
         epsilon_greedy=EPSILON,
         td_errors_loss_fn=loss_fn,
-        train_step_counter=train_step_counter)
+        train_step_counter=train_step_counter,
+    )
 
     agent.initialize()
     log(this_func, f"{agent.collect_data_spec}")

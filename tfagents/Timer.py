@@ -1,8 +1,8 @@
 import time
 
-'''
+"""
 A simple non-nested timer. 
-'''
+"""
 
 
 class Timer:

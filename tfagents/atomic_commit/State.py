@@ -13,6 +13,7 @@ class State(Enum):
     LocalCommit = 7
     Dummy = 0
 
+
 meanings = {
     0: "Dummy",
     1: "C",

@@ -33,7 +33,16 @@ def save_and_finish(save_dir, agent, train_checkpointer, v):
     return
 
 
-def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_dir, load_dir=None):
+def train(
+    opt,
+    num_episodes,
+    iteration,
+    collect_iter,
+    players,
+    protocol,
+    save_dir,
+    load_dir=None,
+):
     # num_paralle_calls should be smaller than batch_size
     if opt.debug:
         batch_size = 1
@@ -42,10 +51,10 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     num_parallel_calls = 16 if batch_size >= 16 else 1
     if not opt.gpu:
         # Set CPU as available physical device
-        tf.config.set_visible_devices([], 'GPU')
+        tf.config.set_visible_devices([], "GPU")
     else:
         # Don't allocate all gpu memory for one process
-        gpus = tf.config.experimental.list_physical_devices('GPU')
+        gpus = tf.config.experimental.list_physical_devices("GPU")
         for gpu in gpus:
             tf.config.experimental.set_memory_growth(gpu, True)
 
@@ -73,17 +82,21 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
     all_combs = generate_all_combs(players)
-    id_input_map = {i : comb for i, comb in enumerate(all_combs)}
+    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     all_combs_id = list(id_input_map.keys())
     agents = [None] * players
     observers = [None] * players
     buffers = [None] * players
 
-    q_net = init_q_net(envs[0]) if opt.model == "mlp" else init_transformer_network(envs[0])
+    q_net = (
+        init_q_net(envs[0]) if opt.model == "mlp" else init_transformer_network(envs[0])
+    )
     for i in range(players):
         agents[i] = init_agent(tf_envs[i], q_net)
 
-    observers[0], buffers[0] = init_reverb_replay_buffer(agents[0], f"uniform_table_{0}")
+    observers[0], buffers[0] = init_reverb_replay_buffer(
+        agents[0], f"uniform_table_{0}"
+    )
 
     # Load saved checkpointer from <load_dir> to agents[0]
     if load_dir:
@@ -95,7 +108,7 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     t = Timer()
     v = Verifier(8, all_combs)
 
-    '''Phase-1 Train with random data'''
+    """Phase-1 Train with random data"""
     random.seed(time.perf_counter())
     if opt.debug:
         iter_num = 1
@@ -105,13 +118,35 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     ### Phase-1 Collect data ###
     print("Phase-1 collecting data...")
     if opt.debug:
-        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=True, failed_cases=[random.choice(all_combs_id)])
+        collect_data(
+            envs,
+            agents,
+            observers,
+            iter_num,
+            players,
+            all_combs,
+            is_refine=True,
+            failed_cases=[random.choice(all_combs_id)],
+        )
     else:
-        collect_data(envs, agents, observers, iter_num, players, all_combs, is_refine=False, failed_cases=None)
+        collect_data(
+            envs,
+            agents,
+            observers,
+            iter_num,
+            players,
+            all_combs,
+            is_refine=False,
+            failed_cases=None,
+        )
 
-    datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
-                                             sample_batch_size=batch_size,
-                                             num_steps=1))
+    datasets[0] = iter(
+        buffers[0].as_dataset(
+            num_parallel_calls=num_parallel_calls,
+            sample_batch_size=batch_size,
+            num_steps=1,
+        )
+    )
 
     ### Phase-1 Training ###
     print("Phase-1 training...")
@@ -127,8 +162,16 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             exit()
         if it % 10 == 0:
             train_checkpointer.save(agents[0].train_step_counter)
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process,
-                                                 is_testall=True, is_log=False)            
+            pass_all, failed_cases = informal_verify(
+                opt,
+                agents[0]._q_network,
+                v,
+                all_combs,
+                all_combs_id,
+                v.num_process,
+                is_testall=True,
+                is_log=False,
+            )
             print(f"collect {len(failed_cases)} failed cases")
             print(failed_cases)
             if pass_all:
@@ -139,8 +182,16 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     ### Phase-1 Verification ###
     print("Phase-1 verification...")
     train_checkpointer.save(agents[0].train_step_counter)
-    pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process, is_testall=True,
-                                             is_log=False)
+    pass_all, failed_cases = informal_verify(
+        opt,
+        agents[0]._q_network,
+        v,
+        all_combs,
+        all_combs_id,
+        v.num_process,
+        is_testall=True,
+        is_log=False,
+    )
     if pass_all:
         save_and_finish(save_dir, agents[0], train_checkpointer, v)
         return agents[0]
@@ -151,7 +202,8 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
     remaining = failed_cases
     collect_round = 200
     inner_iter = math.ceil(
-        collect_round * players * 2 / batch_size)  # Make sure every new data collected can be touched at least once
+        collect_round * players * 2 / batch_size
+    )  # Make sure every new data collected can be touched at least once
     for coll_it in range(collect_iter):
         if coll_it % 500 == 0:
             print(f"Phase-2 training iteration: {coll_it}")
@@ -160,11 +212,23 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
             t.start()
 
         random.seed(time.perf_counter())
-        collect_data(envs, agents, observers, collect_round, players, all_combs,
-                     is_refine=True, failed_cases=remaining)
-        datasets[0] = iter(buffers[0].as_dataset(num_parallel_calls=num_parallel_calls,
-                                                 sample_batch_size=batch_size,
-                                                 num_steps=1))
+        collect_data(
+            envs,
+            agents,
+            observers,
+            collect_round,
+            players,
+            all_combs,
+            is_refine=True,
+            failed_cases=remaining,
+        )
+        datasets[0] = iter(
+            buffers[0].as_dataset(
+                num_parallel_calls=num_parallel_calls,
+                sample_batch_size=batch_size,
+                num_steps=1,
+            )
+        )
         if coll_it % PROFILE_FRE == 0:
             t.stop()
             print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for data collection")
@@ -184,19 +248,37 @@ def train(opt, num_episodes, iteration, collect_iter, players, protocol, save_di
         train_checkpointer.save(agents[0].train_step_counter)
         if coll_it % PROFILE_FRE == 0:
             t.start()
-        pass_failed_case, remaining_failed = informal_verify(opt, agents[0]._q_network, v, all_combs, remaining, v.num_process,
-                                                      is_testall=True, is_log=False)
+        pass_failed_case, remaining_failed = informal_verify(
+            opt,
+            agents[0]._q_network,
+            v,
+            all_combs,
+            remaining,
+            v.num_process,
+            is_testall=True,
+            is_log=False,
+        )
 
         if coll_it % PROFILE_FRE == 0:
             t.stop()
-            print(f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases")
+            print(
+                f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases"
+            )
         print(f"collect {len(remaining_failed)} failed cases")
         print(remaining_failed)
         if pass_failed_case:
             print("all failed cases passed")
             t.start()
-            pass_all, failed_cases = informal_verify(opt, agents[0]._q_network, v, all_combs, all_combs_id, v.num_process,
-                                                     is_testall=True, is_log=False)
+            pass_all, failed_cases = informal_verify(
+                opt,
+                agents[0]._q_network,
+                v,
+                all_combs,
+                all_combs_id,
+                v.num_process,
+                is_testall=True,
+                is_log=False,
+            )
             t.stop()
             verify_seconds = t.elapsed_time()
             remaining = failed_cases
@@ -220,11 +302,13 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    train(opt,
-          num_episodes=opt.num_episodes,
-          iteration=opt.iteration,
-          collect_iter=opt.collect_iter,
-          players=opt.players,
-          protocol=opt.protocol,
-          save_dir=opt.save_dir,
-          load_dir=opt.load_dir)
+    train(
+        opt,
+        num_episodes=opt.num_episodes,
+        iteration=opt.iteration,
+        collect_iter=opt.collect_iter,
+        players=opt.players,
+        protocol=opt.protocol,
+        save_dir=opt.save_dir,
+        load_dir=opt.load_dir,
+    )

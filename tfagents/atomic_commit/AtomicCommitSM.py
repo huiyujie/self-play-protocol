@@ -3,7 +3,12 @@ import time
 
 import numpy as np
 
-from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO, IS_ENCODED_HISTORY
+from config import (
+    ALL_COMMITS_RATIO,
+    CRASH_RATIO,
+    RECEIVE_CRASH_RATIO,
+    IS_ENCODED_HISTORY,
+)
 from atomic_commit.State import State
 from utils import construct_bits_string, log
 
@@ -13,12 +18,11 @@ def reset_envs(envs, players, input=None):
         env.my_reset()
 
     if input is None:
-        s = random.randint(0, 2 ** players - 1)
+        s = random.randint(0, 2**players - 1)
         if random.random() < ALL_COMMITS_RATIO:
-            s = 2 ** players - 1
+            s = 2**players - 1
     else:
         s = input.get_init()
-
 
     # s = 2 ** players - 1
     states = list(construct_bits_string(s, players))
@@ -38,8 +42,7 @@ def reset_envs(envs, players, input=None):
     insert_failure(envs, initial_states, 1, input, nocrash=False)
 
 
-
-def step_envs(envs, actions, players, input = None):
+def step_envs(envs, actions, players, input=None):
     this_func = "step_envs"
     input_states = [None] * players
     sample_env = envs[0]
@@ -59,7 +62,6 @@ def step_envs(envs, actions, players, input = None):
             env._done = True
 
 
-
 def insert_failure(envs, input_states, round, input=None, nocrash=False):
     this_func = "insert failure"
     sample_env = envs[0]
@@ -73,7 +75,9 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
             number_of_crashed_node = 0
         else:
             # number_of_crashed_node = 1
-            number_of_crashed_node = random.randint(1, len(alive_nodes) - 1)  # [start, stop] for randint
+            number_of_crashed_node = random.randint(
+                1, len(alive_nodes) - 1
+            )  # [start, stop] for randint
     if nocrash:
         number_of_crashed_node = 0
     # construct pick probability for each node, and the node has made action will have higher probability to be picked
@@ -89,7 +93,9 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     for i in range(len(prob)):
         prob[i] /= prob_sum
 
-    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, p=prob, replace=False)
+    new_crashed_nodes = np.random.choice(
+        list(alive_nodes), size=number_of_crashed_node, p=prob, replace=False
+    )
     if input is not None:
         crash = input.get_input(round)[0]
         alive = input.get_input(round)[1]
@@ -120,21 +126,19 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         env.states = next_states[:]
 
     if input is not None:
-        assert(len(r_comb) == len(alive))
+        assert len(r_comb) == len(alive)
         for alive_id, alive_node in enumerate(alive):
             for crash_id, crash_node in enumerate(crash):
-
-                log(this_func, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
+                log(
+                    this_func,
+                    f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}",
+                )
                 if r_comb[alive_id][crash_id] == 0:
                     if round == 1:
                         envs[alive_node].states[crash_node] = State.Lost_R1.value
                     else:
                         envs[alive_node].states[crash_node] = State.Lost_R2.value
 
-
-
     crash_nodes.update(set(new_crashed_nodes))
     for env in envs:
         env.crash_nodes = crash_nodes
-
-

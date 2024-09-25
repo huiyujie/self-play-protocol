@@ -1,8 +1,9 @@
 from atomic_commit.State import State as AtomicState
 from primary_backup.State import State as PBState
 
-class StateMachine():
-    def __init__(self, protocol = "atomic_commit"):
+
+class StateMachine:
+    def __init__(self, protocol="atomic_commit"):
         self.cur_state = None
         self.transitions = []
         self.final_decision = None
@@ -16,7 +17,10 @@ class StateMachine():
 
     def transit(self, next_state):
         if self.protocol == "atomic_commit":
-            if next_state == AtomicState.Commit.value or next_state == AtomicState.Abort.value:
+            if (
+                next_state == AtomicState.Commit.value
+                or next_state == AtomicState.Abort.value
+            ):
                 if self.final_decision is None:
                     self.final_decision = next_state
         if self.protocol == "primary_backup":

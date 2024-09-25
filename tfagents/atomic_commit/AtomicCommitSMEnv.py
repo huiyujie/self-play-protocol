@@ -22,11 +22,20 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.conf = None
         # action: transition to any states
         # Note: Real action space is [1,3]
-        self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=2, name="action")
+        self._action_spec = array_spec.BoundedArraySpec(
+            shape=(), dtype=np.int32, minimum=0, maximum=2, name="action"
+        )
         # Input: collect current states of all other state machines, message could be lost
-        self._observation_spec = array_spec.BoundedArraySpec(shape=(self.obs_shape,), dtype=np.int32,
-                                                             minimum=0, maximum=7, name="observation")
-        self._reward_spec = array_spec.ArraySpec(shape=(), dtype=np.float32, name="reward")
+        self._observation_spec = array_spec.BoundedArraySpec(
+            shape=(self.obs_shape,),
+            dtype=np.int32,
+            minimum=0,
+            maximum=7,
+            name="observation",
+        )
+        self._reward_spec = array_spec.ArraySpec(
+            shape=(), dtype=np.float32, name="reward"
+        )
         # Initial input of all State Machines
         self.initial_states = [0] * self.players
         self.current_round = 1
@@ -39,7 +48,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self._done = False
 
     def action_state_map(self, action):
-        assert (State(action + 1).value == action + 1)
+        assert State(action + 1).value == action + 1
         return State(action + 1).value
 
     def action_spec(self):
@@ -80,8 +89,9 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         return output
 
     def _reset(self):
-        return ts.restart(np.array(self.states, dtype=np.int32),
-                          reward_spec=self._reward_spec)
+        return ts.restart(
+            np.array(self.states, dtype=np.int32), reward_spec=self._reward_spec
+        )
 
     def _step(self, action):
         this_func = "step"
@@ -91,11 +101,18 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         if self.is_crash and self.state_machine.final_decision is None:
             reward = 0
         if self._done:
-            return ts.termination(np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32),
-                                  outer_dims=())
+            return ts.termination(
+                np.array(self.states, dtype=np.int32),
+                np.array(reward, dtype=np.float32),
+                outer_dims=(),
+            )
         else:
-            return ts.transition(np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32),
-                                 discount=1.0, outer_dims=())
+            return ts.transition(
+                np.array(self.states, dtype=np.int32),
+                np.array(reward, dtype=np.float32),
+                discount=1.0,
+                outer_dims=(),
+            )
 
     def reward(self):
         this_func = "AtomicCommitSMEnv_reward"
@@ -114,8 +131,14 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         if self.current_round == 2:
             for i in range(self.players):
                 if i is not self.idx:
-                    if self.global_state_machine[i].final_decision is not None and my_decision is not None:
-                        if self.global_state_machine[i].final_decision is not my_decision:
+                    if (
+                        self.global_state_machine[i].final_decision is not None
+                        and my_decision is not None
+                    ):
+                        if (
+                            self.global_state_machine[i].final_decision
+                            is not my_decision
+                        ):
                             log(this_func, "conflict decision")
                             return REWARDS["Bad"]
 

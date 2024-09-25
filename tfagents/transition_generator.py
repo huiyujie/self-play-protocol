@@ -15,10 +15,10 @@ import numpy as np
 from multiprocessing import Pool
 import os
 
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # INFO and WARNING messages are not printed
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
 import tensorflow as tf
 
-tf.get_logger().setLevel('INFO')
+tf.get_logger().setLevel("INFO")
 from tf_agents.environments import tf_py_environment
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
@@ -41,26 +41,41 @@ class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM)
+    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
 }
 
 states_map = {
-    "primary_backup": [[PBState.LocalZero.value, PBState.LocalOne.value, PBState.Lost.value], 
-                       [PBState.Zero.value, PBState.One.value, PBState.Lost.value, PBState.DoNothing_Zero.value, PBState.DoNothing_One.value]]
+    "primary_backup": [
+        [PBState.LocalZero.value, PBState.LocalOne.value, PBState.Lost.value],
+        [
+            PBState.Zero.value,
+            PBState.One.value,
+            PBState.Lost.value,
+            PBState.DoNothing_Zero.value,
+            PBState.DoNothing_One.value,
+        ],
+    ]
 }
 
 
 def generate_pb_transition(players, policy, env, tf_env, log=False):
     from primary_backup.State import State as PBState
+
     r1 = [PBState.LocalZero.value, PBState.LocalOne.value, PBState.Lost.value]
-    r2 = [PBState.Zero.value, PBState.One.value, PBState.Lost.value, PBState.DoNothing_Zero.value, PBState.DoNothing_One.value]
+    r2 = [
+        PBState.Zero.value,
+        PBState.One.value,
+        PBState.Lost.value,
+        PBState.DoNothing_Zero.value,
+        PBState.DoNothing_One.value,
+    ]
     round1_comb = list(itertools.product(r1, repeat=players))
     round2_comb = list(itertools.product(r2, repeat=players))
     for comb in round1_comb:
         comb = list(comb)
         env.states = comb
         time_step = tf_env.reset()
-        action_step = policy.action(time_step)   
+        action_step = policy.action(time_step)
         if log:
             print(f"{','.join(map(str, comb))}:{int(action_step.action)}")
 
@@ -68,7 +83,7 @@ def generate_pb_transition(players, policy, env, tf_env, log=False):
         comb = list(comb)
         env.states = comb
         time_step = tf_env.reset()
-        action_step = policy.action(time_step)   
+        action_step = policy.action(time_step)
         if log:
             print(f"{','.join(map(str, comb))}:{int(action_step.action)}")
 
@@ -88,7 +103,3 @@ if __name__ == "__main__":
     load_checkpointer(opt.load_dir, agent, log=False)
 
     generate_pb_transition(opt.players, agent.policy, env, tf_env, log=True)
-
-
-    
-

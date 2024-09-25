@@ -1,6 +1,7 @@
 import numpy as np
 import tensorflow as tf
 
+
 def compute_expectation(track_dict):
     total_cnt = 0
     track_dict = dict(sorted(track_dict.items()))
@@ -12,9 +13,12 @@ def compute_expectation(track_dict):
             sum += reward * track_dict[action][reward]
             action_cnt += track_dict[action][reward]
         total_cnt += action_cnt
-        print(f"action: {action}  (cnt: {action_cnt}) sum: {sum:.4f}, mean: {sum / action_cnt:.4f}")
+        print(
+            f"action: {action}  (cnt: {action_cnt}) sum: {sum:.4f}, mean: {sum / action_cnt:.4f}"
+        )
         mean_scores.append(sum / action_cnt)
     print(f"total cnt: {total_cnt}")
+
 
 def update_dicts(exp, arrays, track_dict):
     actions, rewards = extract_exp(exp, arrays)
@@ -27,6 +31,7 @@ def update_dicts(exp, arrays, track_dict):
         else:
             track_dict[a] = dict()
             track_dict[a][c] = 1
+
 
 def extract_exp(exp, arrays):
     exp_np = exp.observation.numpy()
@@ -43,6 +48,7 @@ def extract_exp(exp, arrays):
     rewards = exp.reward.numpy()[index, 0]
     actions = exp.action.numpy()[index, 0]
     return actions, rewards
+
 
 def track_one_state(state, py_env, tf_env, agent):
     policy = agent.policy

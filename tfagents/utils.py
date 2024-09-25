@@ -19,27 +19,59 @@ else:
     ENABLE = False
 LEVEL = 1
 
+
 def parse_arg():
     parser = argparse.ArgumentParser()
     parser.add_argument("--players", type=int, help="number of players", required=True)
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
-    parser.add_argument("--collect_iter", type=int, default=10000, help="number of iterations to collect data")
-    parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
-    parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
-    parser.add_argument("--protocol", type=str, help="protocol type",
-                        choices=SUPPORT_PROTOCOLS,
-                        required=True)
-    parser.add_argument("--math_fn", type=str, help="math function to learn (only valid when --protocol == math",
-                        choices=["sum", "min_idx", "max_idx"])
-    parser.add_argument("--model", type=str, help="choose model (MLP or Transformer)",
-                        choices=["mlp", "transformer"], default="mlp")
+    parser.add_argument(
+        "--collect_iter",
+        type=int,
+        default=10000,
+        help="number of iterations to collect data",
+    )
+    parser.add_argument(
+        "--iteration", type=int, default=30000, help="number of iterations to train"
+    )
+    parser.add_argument(
+        "--num_episodes",
+        type=int,
+        default=6000,
+        help="number of episodes to collect data",
+    )
+    parser.add_argument(
+        "--protocol",
+        type=str,
+        help="protocol type",
+        choices=SUPPORT_PROTOCOLS,
+        required=True,
+    )
+    parser.add_argument(
+        "--math_fn",
+        type=str,
+        help="math function to learn (only valid when --protocol == math",
+        choices=["sum", "min_idx", "max_idx"],
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        help="choose model (MLP or Transformer)",
+        choices=["mlp", "transformer"],
+        default="mlp",
+    )
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
-    parser.add_argument("--test_id", type=int, default=None, help="specify the test id that you want to test")
+    parser.add_argument(
+        "--test_id",
+        type=int,
+        default=None,
+        help="specify the test id that you want to test",
+    )
 
     opt = parser.parse_args()
     return opt
+
 
 def construct_bits_string(states, n):
     # states: value for string
@@ -47,15 +79,18 @@ def construct_bits_string(states, n):
     # 0: use 0 to padding
     # n: length to padding
     # b: binary representation
-    s = f'{states:0{n}b}'
+    s = f"{states:0{n}b}"
     return s
 
-'''
+
+"""
     Fill unneeded digits with 0
     state: input e.g., [1,-1,1]
-'''
+"""
+
+
 def pad_input_state(state, players, index):
-    fill_value = 0.
+    fill_value = 0.0
     output = []
     for i in range(players):
         if i == index:
@@ -64,6 +99,7 @@ def pad_input_state(state, players, index):
         else:
             output += [fill_value] * (players + 1)
     return output
+
 
 def map_idx_to_action(act_idx):
     if act_idx == 0:
@@ -92,11 +128,13 @@ def print_digit_information():
     """
     print(msg)
 
+
 def log(func, message):
     if ENABLE:
         print(f"[{func}] {message}")
     else:
         pass
+
 
 def log_level(level, func, message):
     if level <= LEVEL:
@@ -104,64 +142,81 @@ def log_level(level, func, message):
     else:
         pass
 
+
 def compute_coordinator_cases(players):
     all_cases = 0
-    for i in range(players+1):
+    for i in range(players + 1):
         all_cases += nCr(players, i)
-    return all_cases * 2 ** players
+    return all_cases * 2**players
+
 
 def nCr(n, r):
     f = math.factorial
     return f(n) // f(r) // f(n - r)
 
-'''
+
+"""
 Generate all possible inputs for coordinator
-'''
+"""
+
+
 def generate_arrays(length):
     if length == 0:
         return [[]]
     arrays = []
     for array in generate_arrays(length - 1):
-        arrays.append(array + [1.])
-        arrays.append(array + [2.])
-        arrays.append(array + [3.])
+        arrays.append(array + [1.0])
+        arrays.append(array + [2.0])
+        arrays.append(array + [3.0])
     return arrays
 
-'''
+
+"""
 Hash observations in order to make sure that different agents 
 make same action when see same observations during training
-'''
+"""
+
+
 def hash_observation_for_embedding(state):
     return str(sorted(Counter(state).items()))
 
-'''
+
+"""
 Hash by input
-'''
+"""
+
+
 def hash_observation(state):
     return str(state)
+
 
 # map action index to action value
 def action_map(act_index):
     return act_index + 1
 
+
 def extract_failed_cases(log_file):
     # Read the file and filter lines with the specified format
-    with open(log_file, 'r') as file:
-        lines = [line.strip() for line in file if re.match(r'^\d+:\d+$', line)]
+    with open(log_file, "r") as file:
+        lines = [line.strip() for line in file if re.match(r"^\d+:\d+$", line)]
 
     # Extract the first number from each line
-    numbers = [int(line.split(':')[0]) for line in lines]
+    numbers = [int(line.split(":")[0]) for line in lines]
 
     # Create the plot
-    plt.plot(range(len(numbers)), numbers, marker='o', linewidth=0.5, markersize=1)
-    plt.xlabel('Training step')
-    plt.ylabel('Failed Cases')
+    plt.plot(range(len(numbers)), numbers, marker="o", linewidth=0.5, markersize=1)
+    plt.xlabel("Training step")
+    plt.ylabel("Failed Cases")
     # plt.show()
     plt.savefig("min_idx_15p_transformer.png", dpi=300)
 
+
 def get_number_of_parameters(network):
-    size = np.sum([np.prod(v.get_shape().as_list()) for v in network.trainable_variables])
+    size = np.sum(
+        [np.prod(v.get_shape().as_list()) for v in network.trainable_variables]
+    )
     return size
+
 
 def divide_list(lst, n):
     # Calculate the length of each part
@@ -183,6 +238,7 @@ def divide_list(lst, n):
         start = end
 
     return result
+
 
 if __name__ == "__main__":
     extract_failed_cases(sys.argv[1])

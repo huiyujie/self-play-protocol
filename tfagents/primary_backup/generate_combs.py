@@ -1,7 +1,7 @@
 import itertools
 
 
-class PB_input():
+class PB_input:
     def __init__(self, combs):
         s, crash_r1, alive_r1, r1_comb, crash_r2, alive_r2, r2_comb = combs
         self.initial = s
@@ -13,13 +13,23 @@ class PB_input():
         self.r2_comb = r2_comb
 
     def __hash__(self):
-        return hash((self.initial, tuple(self.crash_r1), tuple(self.alive_r1), tuple(self.r1_comb),
-                     tuple(self.crash_r2), tuple(self.alive_r2), tuple(self.r2_comb))
-                    )
+        return hash(
+            (
+                self.initial,
+                tuple(self.crash_r1),
+                tuple(self.alive_r1),
+                tuple(self.r1_comb),
+                tuple(self.crash_r2),
+                tuple(self.alive_r2),
+                tuple(self.r2_comb),
+            )
+        )
 
     def __str__(self):
-        return f"initial: {self.initial}, crash_r1: {self.crash_r1}, alive_r1: {self.alive_r1}, r1_comb: {self.r1_comb}, " \
-               f"crash_r2: {self.crash_r2}, alive_r2: {self.alive_r2}, r2_comb: {self.r2_comb}"
+        return (
+            f"initial: {self.initial}, crash_r1: {self.crash_r1}, alive_r1: {self.alive_r1}, r1_comb: {self.r1_comb}, "
+            f"crash_r2: {self.crash_r2}, alive_r2: {self.alive_r2}, r2_comb: {self.r2_comb}"
+        )
 
     def get_input(self, round):
         if round == 1:
@@ -36,19 +46,29 @@ def get_combinations(lst):
     for r1 in range(len(lst)):  # Include case where no items are selected in round 1
         for round1_selection in itertools.combinations(lst, r1):
             remaining_items_1 = [item for item in lst if item not in round1_selection]
-            for r2 in range(len(remaining_items_1)):  # Include case where no items are selected in round 2
+            for r2 in range(
+                len(remaining_items_1)
+            ):  # Include case where no items are selected in round 2
                 for round2_selection in itertools.combinations(remaining_items_1, r2):
-                    remaining_items_2 = [item for item in remaining_items_1 if item not in round2_selection]
-                    combinations.append((list(round1_selection),
-                                         list(round2_selection),
-                                         remaining_items_1,
-                                         remaining_items_2))
+                    remaining_items_2 = [
+                        item
+                        for item in remaining_items_1
+                        if item not in round2_selection
+                    ]
+                    combinations.append(
+                        (
+                            list(round1_selection),
+                            list(round2_selection),
+                            remaining_items_1,
+                            remaining_items_2,
+                        )
+                    )
     return combinations
 
 
 def generate_all_combs(players):
     all_combs = []
-    all_initials = range(2 ** players)
+    all_initials = range(2**players)
     crash_combs = get_combinations(range(players))
     for comb in crash_combs:
         crash_r1, crash_r2, alive_r1, alive_r2 = comb
@@ -75,8 +95,19 @@ def generate_all_combs(players):
         for r1_comb in all_receive_r1s:
             for r2_comb in all_receive_r2s:
                 for init in all_initials:
-                    all_combs.append(PB_input((init, crash_r1, alive_r1, r1_comb,
-                                               crash_r2, alive_r2, r2_comb)))
+                    all_combs.append(
+                        PB_input(
+                            (
+                                init,
+                                crash_r1,
+                                alive_r1,
+                                r1_comb,
+                                crash_r2,
+                                alive_r2,
+                                r2_comb,
+                            )
+                        )
+                    )
 
     return all_combs
     # for alive_comb in all_receive_r1s:
@@ -94,13 +125,13 @@ def generate_all_combs(players):
 # len(r1_comb[i]) == len(crash_r1)
 def read_combs(all_combs):
     for comb in all_combs:
-        print(f"-------------------------------------")
+        print("-------------------------------------")
         crash_r1, alive_r1, r1_comb = comb.get_input(1)
         crash_r2, alive_r2, r2_comb = comb.get_input(2)
         print(f"initial: {comb.get_init()}")
         print(f"crash_r1: {crash_r1}")
         print(f"alive_r1: {alive_r1}")
-        assert (len(r1_comb) == len(alive_r1))
+        assert len(r1_comb) == len(alive_r1)
         print(f"r1_comb: {r1_comb}")
 
         print(f"crash_r2: {crash_r2}")
@@ -110,6 +141,7 @@ def read_combs(all_combs):
 
 def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
     pass
+
 
 if __name__ == "__main__":
     all_combs = generate_all_combs(3)

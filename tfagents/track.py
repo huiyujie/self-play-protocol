@@ -21,6 +21,7 @@ COMMIT = int(State.Commit.value)
 ABORT = int(State.Abort.value)
 DUMMY = int(State.Dummy.value)
 
+
 class Tracker:
     def __init__(self, players, agent, eval, protocol):
         multi_sm = MultiStateMachine(players, protocol)
@@ -52,24 +53,32 @@ class Tracker:
         time_step = self.tf_env.reset()
         action_step = self.policy.action(time_step)
         print(self.agent._q_network(time_step.observation)[0].numpy())
-        print(f"{state} ({get_meanings(state)}) ---> {int(action_step.action)+1} ({meanings[int(action_step.action)+1]})")
-
+        print(
+            f"{state} ({get_meanings(state)}) ---> {int(action_step.action)+1} ({meanings[int(action_step.action)+1]})"
+        )
 
     def get_action_reward_count(self, exp):
-        self.update_dicts(exp, [self.evaluator.localcommits_lost[0]],
-                          self.localcommits_lost_typ1_dict)
-        self.update_dicts(exp, [self.evaluator.localcommits_lost[1]],
-                          self.localcommits_lost_typ2_dict)
-        self.update_dicts(exp, [self.evaluator.all_localcommits[0]],
-                          self.all_localcommits_dict)
-        self.update_dicts(exp, [self.evaluator.any_localabort[4]],
-                          self.anylocalabort_type1_dict)
-        self.update_dicts(exp, [self.evaluator.donothing_lost[0]],
-                          self.donothing_lost_type1_dict)
-        self.update_dicts(exp, [self.evaluator.donothing_lost[1]],
-                          self.donothing_lost_type2_dict)
-        self.update_dicts(exp, [self.evaluator.all_donothing[0]],
-                          self.all_donothing_dict)
+        self.update_dicts(
+            exp, [self.evaluator.localcommits_lost[0]], self.localcommits_lost_typ1_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.localcommits_lost[1]], self.localcommits_lost_typ2_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.all_localcommits[0]], self.all_localcommits_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.any_localabort[4]], self.anylocalabort_type1_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.donothing_lost[0]], self.donothing_lost_type1_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.donothing_lost[1]], self.donothing_lost_type2_dict
+        )
+        self.update_dicts(
+            exp, [self.evaluator.all_donothing[0]], self.all_donothing_dict
+        )
         self.update_dicts(exp, [[LA, LA, LC]], self.all_dicts[0])
         self.update_dicts(exp, [[LOST1, LA, LC]], self.all_dicts[1])
         self.update_dicts(exp, [[DN, LOST2, DN]], self.all_dicts[2])
@@ -95,6 +104,7 @@ class Tracker:
         actions = exp.action.numpy()[index, 0]
         actions = actions + 1  # Action space is [1,3]
         return actions, rewards
+
     def update_dicts(self, exp, arrays, track_dict):
         actions, rewards = self.extract_exp(exp, arrays)
         for a, c in zip(actions, rewards):
@@ -110,8 +120,10 @@ class Tracker:
     def update_mean(self, exp, arrays, mean_values, counts):
         actions, rewards = self.extract_exp(exp, arrays)
         for a, c in zip(actions, rewards):
-            mean_values[a-1] = (mean_values[a-1] * counts[a-1] + c) / counts[a-1]
-            counts[a-1] += 1
+            mean_values[a - 1] = (mean_values[a - 1] * counts[a - 1] + c) / counts[
+                a - 1
+            ]
+            counts[a - 1] += 1
 
     def compute_expectation(self, track_dict):
         total_cnt = 0
@@ -124,9 +136,12 @@ class Tracker:
                 sum += reward * track_dict[action][reward]
                 action_cnt += track_dict[action][reward]
             total_cnt += action_cnt
-            print(f"action: {action} ({meanings[action]}) (cnt: {action_cnt}) sum: {sum:.4f}, mean: {sum / action_cnt:.4f}")
+            print(
+                f"action: {action} ({meanings[action]}) (cnt: {action_cnt}) sum: {sum:.4f}, mean: {sum / action_cnt:.4f}"
+            )
             mean_scores.append(sum / action_cnt)
         print(f"total cnt: {total_cnt}")
+
     def track_all_states(self):
         print("------------------------------")
         print("|Localcommits and Lost (typ1)|")
@@ -201,7 +216,6 @@ class Tracker:
         self.compute_expectation(self.all_dicts[4])
         self.track_one_state([LOST2, DN, DN])
 
-
     def clear_all(self):
         self.all_localcommits_dict.clear()
         self.localcommits_lost_typ1_dict.clear()
@@ -225,8 +239,9 @@ class Tracker:
         for i, state in enumerate(obs):
             if str(state) in self.track_all_dict.keys():
                 # update mean
-                self.track_all_dict[str(state)][0][actions[i]] += (rewards[i] - self.track_all_dict[str(state)][0][actions[i]])\
-                                                                      / self.track_all_dict[str(state)][1][actions[i]]
+                self.track_all_dict[str(state)][0][actions[i]] += (
+                    rewards[i] - self.track_all_dict[str(state)][0][actions[i]]
+                ) / self.track_all_dict[str(state)][1][actions[i]]
                 # update count
                 self.track_all_dict[str(state)][1][actions[i]] += 1
             else:
@@ -234,17 +249,16 @@ class Tracker:
                 self.track_all_dict[str(state)][0][actions[i]] = rewards[i]
                 self.track_all_dict[str(state)][1][actions[i]] += 1
 
-            #TODO: maybe separate this into a function to replace the reward to mean value
+            # TODO: maybe separate this into a function to replace the reward to mean value
             rewards[i] = self.track_all_dict[str(state)][0][actions[i]]
         rewards = np.reshape(rewards, (len(rewards), 1))
 
         return rewards
 
-
     # Get dict of all states and their mean rewards
     def get_all_states(self):
         print(f"Size of states: {len(self.track_all_dict)}")
-        for i in range(2 ** self.players):
+        for i in range(2**self.players):
             print("----------------------------")
             states = list(construct_bits_string(i, self.players))
             initial_states = [0] * self.players
@@ -262,6 +276,7 @@ class Tracker:
                     print(f"C({states}): {self.track_all_dict[states][1]}")
                     observation = self.construct_input_from_str(states)
                     print(self.policy.wrapped_policy._q_network(observation)[0].numpy())
+
     def construct_input_from_str(self, input):
         input = input.replace("[", "").replace("]", "").replace(" ", "")
         input = input.split(",")
