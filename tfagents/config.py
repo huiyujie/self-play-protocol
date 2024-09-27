@@ -29,7 +29,7 @@ EPSILON = 0.3
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
-REFINE_THRESH = 1000
+REFINE_THRESH = 10000
 SUPPORT_PROTOCOLS = [
     "atomic_commit",
     "distributed_locking",

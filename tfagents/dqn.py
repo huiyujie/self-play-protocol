@@ -266,6 +266,7 @@ def train(
             )
         print(f"collect {len(remaining_failed)} failed cases")
         print(remaining_failed)
+        remaining = remaining_failed
         if pass_failed_case:
             print("all failed cases passed")
             t.start()

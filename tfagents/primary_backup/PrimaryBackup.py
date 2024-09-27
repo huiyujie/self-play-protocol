@@ -109,6 +109,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
                 if r_comb[alive_id][crash_id] == 0:
                     envs[alive_node].states[crash_node] = State.Lost.value
 
+    final_messages = [None] * players
+    for i, env in enumerate(envs):
+        final_messages[i] = env.states[:]
+
     # Insert history states of each node and update node state
     for env in envs:
         env.states = insert_history(env, env.states)
@@ -118,8 +122,9 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     for env in envs:
         env.crash_nodes = crash_nodes
 
-    for env in envs:
-        env.prev_messages = input_states[:]
+    # Have to update env.prev_messages after insert_history, because insert_history will use env.prev_messages
+    for i, env in enumerate(envs):
+        env.prev_messages = final_messages[i][:]
 
 def insert_history(env, input_state):
     output_state = []
