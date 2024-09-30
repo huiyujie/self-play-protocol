@@ -62,6 +62,7 @@ def parse_arg():
     )
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
+    parser.add_argument("--verbose", type=bool, help="verbose mode", default=False)
     parser.add_argument(
         "--test_id",
         type=int,

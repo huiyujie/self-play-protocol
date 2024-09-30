@@ -55,7 +55,7 @@ def collect_data(
                     continue
 
                 # Optinal: if the input is all local commits, then force to Commit
-                # if envs[0].current_round == 1 and int(State.LocalOne.value) in time_steps[i].observation:
+                # if envs[0].current_round == 1 and set(time_steps[i].observation) <= {int(State.LocalOne.value)}:
                 #     actions.append(int(State.DoNothing_One.value))
                 #     new_action_step = action_step.replace(action=np.array(int(State.DoNothing_One.value),
                 #                                                           dtype=np.int32))

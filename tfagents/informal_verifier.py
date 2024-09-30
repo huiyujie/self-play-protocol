@@ -25,7 +25,7 @@ from tfagents.config import configuration, LEARNING_RATE, LOSS_FN, EPSILON
 from tfagents.custom_dqn_agent import DqnAgent
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
-from utils import log, parse_arg, divide_list
+from utils import hash_observation, log, parse_arg, divide_list
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from atomic_commit import AtomicCommitSM
 from atomic_commit import State as AtomicComitState
@@ -41,15 +41,15 @@ os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 
 
-def custom_action(time_step, q_net, protocol, round):
+def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     # Note: Force all commit cases to commit for atomic commit protocol
     if protocol == "atomic_commit" and np.all(
         time_step.observation == int(AtomicComitState.State.LocalCommit.value)
     ):
         return int(AtomicComitState.State.Commit.value) - 1
-    # if round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalOne.value) in time_step.observation.numpy():
+    # if round == 1 and protocol == "primary_backup" and set(time_step.observation) <= {int(PrimaryBackup.State.LocalOne.value)}:
     #     return int(PrimaryBackup.State.DoNothing_One.value)
-    # elif round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalZero.value) in time_step.observation.numpy():
+    # elif round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalZero.value) in time_step.observation:
     #     return int(PrimaryBackup.State.DoNothing_Zero.value)
 
     obs = tf.expand_dims(time_step.observation, 0)
@@ -57,7 +57,15 @@ def custom_action(time_step, q_net, protocol, round):
     numpy_array = logits[0].numpy()
     # Find the index with the largest value in the NumPy array
     index = np.argmax(numpy_array)
+    if verbose:
+        update_map(time_step.observation.tolist(), index, logits, mapping, round)
     return index
+
+
+def update_map(state, action, logits, mapping, round):
+    obs_list = hash_observation(state)
+    if obs_list not in mapping[round]:
+        mapping[round][obs_list] = (logits[0].numpy().tolist(), action)
 
 
 def launch_verify(
@@ -69,7 +77,10 @@ def launch_verify(
     protocol,
     is_testall=True,
     is_log=False,
+    verbose=False,
 ):
+    state_action = {1: {}, 2: {}}
+
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
@@ -96,7 +107,12 @@ def launch_verify(
             actions = []
             for p_idx in range(players):
                 action = custom_action(
-                    time_steps[p_idx], q_network, protocol, envs[p_idx].current_round
+                    time_steps[p_idx],
+                    q_network,
+                    protocol,
+                    state_action,
+                    envs[p_idx].current_round,
+                    verbose,
                 )
                 action = envs[0].action_state_map(
                     action
@@ -135,6 +151,13 @@ def launch_verify(
 
     if is_testall:
         assert failed_cnt == len(failed)
+
+    if verbose:
+        for round in state_action:
+            print(f"Round {round} Observation-Action Mapping:")
+            for obs in state_action[round]:
+                print(f"{obs}: {state_action[round][obs]}")
+
     return failed
 
 
@@ -150,17 +173,41 @@ class Verifier:
 
 
 def sequential_verify(
-    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+    opt,
+    q_network,
+    verifier,
+    all_combs,
+    combs_id,
+    num_process,
+    is_testall,
+    is_log,
+    is_verbose,
 ):
     this_func = "sequential_verify"
     failed = launch_verify(
-        0, q_network, all_combs, combs_id, opt.players, opt.protocol, is_testall, is_log
+        0,
+        q_network,
+        all_combs,
+        combs_id,
+        opt.players,
+        opt.protocol,
+        is_testall,
+        is_log,
+        is_verbose,
     )
     return len(failed) == 0, failed
 
 
 def parallel_verify(
-    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+    opt,
+    q_network,
+    verifier,
+    all_combs,
+    combs_id,
+    num_process,
+    is_testall,
+    is_log,
+    is_verbose,
 ):
     this_func = "parallel_verify"
     failed = []
@@ -177,6 +224,7 @@ def parallel_verify(
                 opt.protocol,
                 is_testall,
                 is_log,
+                is_verbose,
             ),
         )
         for i in range(num_process)
@@ -188,10 +236,26 @@ def parallel_verify(
 
 
 def informal_verify(
-    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+    opt,
+    q_network,
+    verifier,
+    all_combs,
+    combs_id,
+    num_process,
+    is_testall,
+    is_log,
+    is_verbose=False,
 ):
     return parallel_verify(
-        opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log
+        opt,
+        q_network,
+        verifier,
+        all_combs,
+        combs_id,
+        num_process,
+        is_testall,
+        is_log,
+        is_verbose,
     )
 
 
@@ -208,7 +272,7 @@ if __name__ == "__main__":
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
     all_combs = generate_all_combs(opt.players)
-    v = Verifier(20, all_combs)
+    v = Verifier(1, all_combs)
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
     envs = [None] * opt.players
@@ -235,9 +299,10 @@ if __name__ == "__main__":
         v.num_process,
         is_testall=True,
         is_log=False,
+        is_verbose=opt.verbose,
     )
     e = time.time()
-    print(res)
+    print(failed_cases)
     for case_id in failed_cases:
         print(case_id)
         print(id_input_map[case_id])
