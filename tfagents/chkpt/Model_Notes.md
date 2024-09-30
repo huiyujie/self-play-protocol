@@ -7,7 +7,8 @@
 - dqn_7p_strict_v0.0: 7-node, stricter rules, no encoded history.
 - dqn_9p_strict_v0.0/.2/.3: 9-node, stricter rules, no encoded history.
 ## Primary Backup
-- pb_3p_v3.4: history encoded, no enforcement
+- pb_3p_v3.4: history encoded, no enforcement, [6,6,6] -> 1, [6,6,5] -> 1
+- pb_3p_v3.6: history encoded, no enforcement, only [6,6,6] -> 1
 - pb_3p_v4.0: history encoded, force all 1st round to be correct
 - pb_3p_v4.1: history encoded, force all 1st that include localone goes to donothing_one
 - pb_3p_v4.2: history encoded, force all localone goes to donothing_one
