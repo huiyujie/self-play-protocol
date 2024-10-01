@@ -19,10 +19,8 @@ def reset_envs(envs, players, input=None):
     initial_states = [0] * players
     for i in range(players):
         if int(states[i]) == 0:
-            # abort
             initial_states[i] = int(State.LocalZero.value)
         if int(states[i]) == 1:
-            # commit
             initial_states[i] = int(State.LocalOne.value)
 
     for i, env in enumerate(envs):

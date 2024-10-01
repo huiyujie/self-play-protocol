@@ -1,0 +1,2788 @@
+Namespace(collect_iter=10000, debug=False, gpu=False, iteration=30000, load_dir=None, math_fn=None, model='mlp', num_episodes=6000, players=3, protocol='atomic_commit', save_dir='chkpt/ac_3p_v0.0', test_id=None, verbose=False)
+protocol:  atomic_commit
+rewards:  {'Bad': -20, 'Good': [5, 5, 5, 5, 5, 5, 5, 5, 5, 5], 'Neutral': -1}
+players:  3
+collect_iter:  10000
+collect_episodes:  6000
+iterations:  30000
+model type:  mlp
+fc_layer_params:  (128, 32, 8)
+epsilon:  0.3
+learning_rate:  0.001
+loss_fn:  element_wise_squared_loss
+is_refine:  True
+use gpu:  False
+iteration to start refinement training:  10000
+all_commmits_ratio:  0.5
+crash_ratio:  0.5
+receive_crash_ratio:  0.5
+is_memory:  False
+is_encoded_history:  False
+Init save checkpointer from chkpt/ac_3p_v0.0
+Phase-1 collecting data...
+Phase-1 training...
+Phase-1 training iteration: 0
+collect 8 failed cases
+[0, 1, 2, 3, 4, 5, 6, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 1000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 1500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 2000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 2500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 3000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 3500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 4000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 4500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 5000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 5500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 6000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 6500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 7000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 7500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 8000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 8500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 9000
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 training iteration: 9500
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+Phase-1 verification...
+collect 1 new failed cases
+Phase-2 training...
+Phase-2 training iteration: 0
+[PROFILE]: 3.35 seconds for data collection
+[PROFILE]: 0.63 seconds for training
+[PROFILE]: 0.04 seconds for verifying all failed cases
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.17 seconds for verifying all cases
+collect new failed cases: 7
+[0, 1, 2, 3, 4, 5, 6]
+collect 7 failed cases
+[0, 1, 2, 3, 4, 5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 11
+[0, 1, 2, 3, 4, 5, 6, 319, 479, 591, 639]
+collect 7 failed cases
+[0, 1, 2, 3, 4, 5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 24
+[3, 5, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 2 failed cases
+[3, 5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 11
+[0, 1, 2, 3, 4, 5, 6, 319, 479, 591, 639]
+collect 2 failed cases
+[3, 5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 38
+[143, 175, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 351, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 511, 535, 543, 575, 583, 591, 599, 607, 639, 647, 655, 663, 671, 743, 775]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.10 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 17
+[2, 3, 5, 6, 319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 1 failed cases
+[5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 11
+[0, 1, 2, 3, 4, 5, 6, 319, 479, 591, 639]
+collect 1 failed cases
+[3]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 34
+[175, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 511, 535, 543, 575, 583, 591, 599, 639, 647, 655, 663, 671, 775]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 17
+[3, 5, 6, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 431, 479, 591, 639]
+collect 3 failed cases
+[3, 5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 25
+[6, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 543, 591, 599, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 2
+[5, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 10
+[0, 1, 3, 4, 5, 6, 319, 479, 591, 639]
+collect 1 failed cases
+[5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 9
+[3, 4, 5, 6, 319, 431, 479, 591, 639]
+collect 7 failed cases
+[3, 4, 5, 6, 479, 591, 639]
+collect 1 failed cases
+[5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 24
+[5, 6, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 6 failed cases
+[5, 6, 319, 479, 591, 639]
+collect 2 failed cases
+[5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 9
+[0, 1, 3, 4, 5, 6, 479, 591, 639]
+collect 2 failed cases
+[3, 5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 11
+[0, 1, 3, 4, 5, 6, 271, 319, 479, 591, 639]
+collect 3 failed cases
+[1, 3, 5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 30
+[215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 535, 543, 575, 583, 591, 599, 639, 647, 655, 663]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 3
+[3, 5, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 17
+[3, 5, 6, 271, 319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 1 failed cases
+[5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 17
+[3, 5, 6, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 431, 479, 591, 639]
+collect 3 failed cases
+[3, 5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 8
+[3, 5, 6, 319, 431, 479, 591, 639]
+collect 3 failed cases
+[3, 5, 6]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 9
+[5, 271, 319, 431, 479, 543, 591, 639, 663]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 7
+[3, 5, 319, 431, 479, 591, 639]
+collect 1 failed cases
+[3]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 16
+[3, 5, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 431, 479, 591, 639]
+collect 7 failed cases
+[5, 271, 319, 431, 479, 591, 639]
+collect 3 failed cases
+[5, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 13
+[319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 2
+[5, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 15
+[5, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 431, 479, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 23
+[5, 271, 319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 535, 543, 575, 583, 591, 599, 639, 647, 655, 663]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 15
+[5, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 431, 479, 591, 639]
+collect 1 failed cases
+[5]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 5
+[3, 5, 479, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 5
+[5, 271, 319, 431, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.24 seconds for verifying all cases
+collect new failed cases: 14
+[5, 319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 4 failed cases
+[431, 479, 591, 639]
+collect 1 failed cases
+[479]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.18 seconds for verifying all cases
+collect new failed cases: 16
+[271, 319, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 543, 591, 639, 663]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 2
+[5, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 4
+[5, 271, 319, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 3
+[3, 431, 479]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 13
+[5, 215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 591, 639]
+collect 3 failed cases
+[5, 271, 319]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 22
+[215, 223, 255, 263, 271, 279, 319, 327, 335, 343, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 591, 639]
+collect 3 failed cases
+[319, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 2
+[431, 479]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.11 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 50
+[15, 23, 31, 79, 87, 95, 119, 143, 151, 159, 175, 191, 223, 231, 271, 279, 295, 319, 335, 343, 351, 359, 375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 511, 535, 543, 551, 575, 583, 591, 599, 607, 615, 639, 647, 655, 663, 671, 679, 743, 775]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 5
+[5, 271, 319, 591, 639]
+collect 3 failed cases
+[271, 591, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 6
+[223, 343, 431, 479, 535, 583]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.10 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 2
+[319, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 12
+[375, 383, 415, 423, 431, 439, 479, 487, 495, 503, 543, 663]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.12 seconds for verifying all cases
+collect new failed cases: 2
+[5, 7]
+collect 2 failed cases
+[5, 7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 1 failed cases
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.15 seconds for verifying all cases
+collect new failed cases: 2
+[5, 271]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 1
+[7]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.14 seconds for verifying all cases
+collect new failed cases: 5
+[3, 5, 431, 479, 639]
+collect 0 failed cases
+[]
+all failed cases passed
+[PROFILE]: 1.13 seconds for verifying all cases
+collect new failed cases: 0
+[]
+Saved policy to chkpt/ac_3p_v0.0_policy
+PASS ALL

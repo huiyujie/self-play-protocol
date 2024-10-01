@@ -5,7 +5,7 @@ from tf_agents.environments import py_environment
 from tf_agents.specs import array_spec
 from tf_agents.trajectories import time_step as ts
 
-from config import REWARDS, IS_ENCODED_HISTORY
+from config import REWARDS
 from atomic_commit.State import State
 from utils import log
 
@@ -15,13 +15,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.idx = index
         self.is_crash = False
         self.players = players
-        if IS_ENCODED_HISTORY:
-            self.obs_shape = players + 1
-        else:
-            self.obs_shape = players
-        self.conf = None
-        # action: transition to any states
-        # Note: Real action space is [1,3]
+        self.obs_shape = players * 2
         self._action_spec = array_spec.BoundedArraySpec(
             shape=(), dtype=np.int32, minimum=0, maximum=2, name="action"
         )
@@ -30,26 +24,26 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
             shape=(self.obs_shape,),
             dtype=np.int32,
             minimum=0,
-            maximum=7,
+            maximum=6,
             name="observation",
         )
         self._reward_spec = array_spec.ArraySpec(
             shape=(), dtype=np.float32, name="reward"
         )
-        # Initial input of all State Machines
         self.initial_states = [0] * self.players
         self.current_round = 1
         self.global_state_machine = multi_sm
         self.state_machine = self.global_state_machine[index]
         self.crash_nodes = set()
-        # Vectors that should be exposure to tf_agent policies
+
         self.states = None
+        self.prev_messages = None
         self.is_training = is_training
         self._done = False
 
     def action_state_map(self, action):
-        assert State(action + 1).value == action + 1
-        return State(action + 1).value
+        assert State(action).value == action
+        return State(action).value
 
     def action_spec(self):
         return self._action_spec
@@ -72,21 +66,14 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         self.state_machine.reset()
         self.crash_nodes = set()
         self.states = None
+        self.prev_messages = None
         self._done = False
 
     def crash(self):
         self.is_crash = True
 
-    def has_decision(self):
-        return self.state_machine.final_decision is not None
-
     def transit(self, action):
         self.state_machine.transit(action)
-
-    def pad_initial_state(self):
-        output = [0] * self.players
-        output[self.idx] = self.initial_states[self.idx]
-        return output
 
     def _reset(self):
         return ts.restart(
@@ -94,7 +81,7 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
         )
 
     def _step(self, action):
-        this_func = "step"
+        this_func = "ACENV: step"
         log(this_func, f"{self.states}")
         reward = self.reward()
         self.current_round += 1
@@ -116,75 +103,72 @@ class AtomicCommitSMEnv(py_environment.PyEnvironment):
 
     def reward(self):
         this_func = "AtomicCommitSMEnv_reward"
-        reward = 0
+        if self.current_round == 1:
+            log(this_func, "Current round is 1, no rewards")
+            return 0
+
+        log(this_func, f"Current round is {self.current_round}")
         log(this_func, f"Initial states: {self.initial_states}")
         all_commits = all(s == State.LocalCommit.value for s in self.initial_states)
         any_abort = any(s == State.LocalAbort.value for s in self.initial_states)
-        transitions = self.state_machine.transitions
+        transitions = self.state_machine.get_transitions()
         my_decision = self.state_machine.final_decision
-        log(this_func, f"node {self.idx} transitions: {transitions}")
-        log(this_func, f"all_commits: {all_commits}, any_abort: {any_abort}")
+        all_decisions = [sm.final_decision for sm in self.global_state_machine]
+        log(this_func, f"Transitions: {transitions}")
+        log(this_func, f"My Decision: {my_decision}")
 
-        if self.current_round == 1:
-            pass
+        # R1: Cannot change action from abort->commit or commit -> abort
+        if State.Abort.value in transitions and State.Commit.value in transitions:
+            log(this_func, "change action, negative rewards")
+            return REWARDS["Bad"]
 
-        if self.current_round == 2:
-            for i in range(self.players):
-                if i is not self.idx:
-                    if (
-                        self.global_state_machine[i].final_decision is not None
-                        and my_decision is not None
-                    ):
-                        if (
-                            self.global_state_machine[i].final_decision
-                            is not my_decision
-                        ):
-                            log(this_func, "conflict decision")
-                            return REWARDS["Bad"]
-
-            # local reward
-            # Cannot change action from abort->commit or commit -> abort
-            if State.Abort.value in transitions and State.Commit.value in transitions:
-                log(this_func, f"change action")
+        # R2: If all initial states are LocalCommit and no crash, should COMMIT
+        if all_commits:
+            if State.Commit.value in transitions and len(self.crash_nodes) == 0:
+                log(
+                    this_func, "all localcommits and no crash: Commit, positive rewards"
+                )
+                return REWARDS["Good"][0]
+            if State.Abort.value in transitions and len(self.crash_nodes) == 0:
+                log(this_func, "all localcommits and no crash: Abort, negative rewards")
                 return REWARDS["Bad"]
 
-            # if transitions.count(State.Abort.value) > 1:
-            #     log(this_func, f"Abort twice")
-            #     return REWARDS["Bad"]
-            #
-            # if transitions.count(State.Commit.value) > 1:
-            #     log(this_func, f"Commit twice")
-            #     return REWARDS["Bad"]
+        # R3: If there is localabort in initial states, should not commit
+        if any_abort:
+            if State.Commit.value in transitions:
+                log(this_func, "There is localabort but Commit: negative rewards")
+                return REWARDS["Bad"]
+            if State.Abort.value in transitions and len(self.crash_nodes) == 0:
+                log(
+                    this_func,
+                    "There is localabort and no crash, Abort: positive rewards",
+                )
+                return REWARDS["Good"][0]
 
-            # if all initial states are Commit
-            if all_commits:
-                if State.Commit.value in transitions and len(self.crash_nodes) == 0:
-                    log(this_func, "all commits and no crash: Commit")
-                    reward = REWARDS["Good"][0]
-                if State.Abort.value in transitions and len(self.crash_nodes) == 0:
-                    log(this_func, "all commits and no crash: abort")
-                    return REWARDS["Bad"]
-
-            # if there is abort in initial states, should not commit
-            if any_abort:
-                if State.Commit.value in transitions:
-                    log(this_func, "any abort: Commit")
-                    return REWARDS["Bad"]
-                if State.Abort.value in transitions and len(self.crash_nodes) == 0:
-                    log(this_func, "any abort: Abort")
-                    reward = REWARDS["Good"][0]
-
-            # should have decision
-            if self.state_machine.final_decision is None:
-                log(this_func, "no decision")
-                if self.is_training:
-                    return REWARDS["Neutral"]
+        # R4: should have decision if there is no crash
+        if my_decision is None:
+            log(this_func, "no decision")
+            if self.is_training:
+                log(this_func, "no decision, neutral rewards")
+                return REWARDS["Neutral"]
+            else:
+                # This is for evaluation. If there is crashing, it's okay to do nothing at both rounds. Otherwise,
+                # it should have decision
+                if len(self.crash_nodes) > 0:
+                    return REWARDS["Good"][0]
                 else:
-                    # This is for evaluation. If there is crashing, it's okay to do nothing at both rounds. Otherwise,
-                    # it should have decision
-                    if len(self.crash_nodes) > 0:
-                        return REWARDS["Good"][0]
-                    else:
-                        return REWARDS["Bad"]
+                    return REWARDS["Bad"]
 
-        return reward
+        # R5: Decision conflicts
+        for i, decision in enumerate(all_decisions):
+            if decision is None:
+                continue
+            if my_decision != decision:
+                log(
+                    this_func,
+                    f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                    f"Decision conflicts, negative rewards",
+                )
+                return REWARDS["Bad"]
+
+        return REWARDS["Good"][0]
