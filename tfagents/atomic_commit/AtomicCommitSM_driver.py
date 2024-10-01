@@ -55,15 +55,6 @@ def collect_data(
                     action_steps.append(new_action_step)
                     continue
 
-                # Optinal: if the input is all local commits, then force to Commit
-                # if np.all(time_steps[i].observation == int(State.LocalCommit.value)):
-                #     actions.append(int(State.Commit.value))
-                #     new_action_step = action_step.replace(
-                #         action=np.array(int(State.Commit.value), dtype=np.int32)
-                #     )
-                #     action_steps.append(new_action_step)
-                #     continue
-
                 obs_list = hash_observation(time_steps[i].observation.tolist())
                 # have seen same observation with other agents, so they should make same decisions
                 if obs_list in sa:
