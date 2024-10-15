@@ -1,4 +1,5 @@
 import itertools
+import copy
 from typing import List
 
 
@@ -42,6 +43,7 @@ class PBInfo:
         return crash_info.crash, crash_info.alive, crash_info.receive
 
     def get_init(self):
+        assert len(self.crash_infos) == self.num_round
         return self.initial
 
 
@@ -81,7 +83,6 @@ def recursive_get_combintaions(
 def dfs_create_crash_info(
     crash_comb: List[List[int]],
     initial_state: int,
-    receive: tuple,
     round: int,  # 0-based round index
     num_round: int,
     pb_info: PBInfo = None,
@@ -112,15 +113,16 @@ def dfs_create_crash_info(
     all_receive = list(itertools.product(receive_per_node, repeat=len(alive)))
     for receive_comb in all_receive:
         if round == 0:
-            pb_info = PBInfo(initial_state, num_round)
-        pb_info.add_crash_info(CrashInfo(crash, alive, receive_comb, round))
+            new_pb_info = PBInfo(initial_state, num_round)
+        else:
+            new_pb_info = copy.deepcopy(pb_info)
+        new_pb_info.add_crash_info(CrashInfo(crash, alive, receive_comb, round))
         dfs_create_crash_info(
             crash_comb,
             initial_state,
-            receive_comb,
             round + 1,
             num_round,
-            pb_info,
+            new_pb_info,
             all_combs,
         )
 
@@ -136,9 +138,8 @@ def generate_all_combs(players, num_round):
             """
                 comb: [[crash_r1], [alive_r1], [crash_r2], [alive_r2], ...]
             """
-            dfs_create_crash_info(
-                comb, init_states, None, 0, num_round, None, all_combs
-            )
+            assert len(comb) == num_round * 2
+            dfs_create_crash_info(comb, init_states, 0, num_round, None, all_combs)
 
     return all_combs
 
@@ -166,4 +167,7 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 if __name__ == "__main__":
     all_combs = generate_all_combs(players=4, num_round=3)
     print(len(all_combs))
+    # for comb in all_combs:
+    #     print(comb)
+    print(all_combs[1307])
     # print(all_combs)
