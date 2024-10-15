@@ -23,6 +23,7 @@ LEVEL = 1
 def parse_arg():
     parser = argparse.ArgumentParser()
     parser.add_argument("--players", type=int, help="number of players", required=True)
+    parser.add_argument("--rounds", type=int, default=2, help="number of rounds")
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
     parser.add_argument(

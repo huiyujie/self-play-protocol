@@ -9,7 +9,7 @@ from tfagents.utils import log
 
 
 class PrimaryBackupEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, multi_sm, is_training=True):
+    def __init__(self, players, index, num_round, multi_sm, is_training=True):
         self.idx = index
         self.is_crash = False
         self.players = players
@@ -30,6 +30,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         )
         self.initial_states = [0] * self.players
         self.current_round = 1
+        self.num_round = num_round
         self.global_state_machine = multi_sm
         self.state_machine = self.global_state_machine[index]
         self.crash_nodes = set()
@@ -96,8 +97,11 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
 
     def reward(self):
         this_func = f"PrimaryBackupEnv_reward: Node {self.idx}"
-        if self.current_round == 1:
-            log(this_func, "Current round is 1, no rewards")
+        if not self._done:
+            log(
+                this_func,
+                f"Protocol is not done. Current round is {self.current_round}, no rewards",
+            )
             return 0
 
         log(this_func, f"Current round is {self.current_round}")

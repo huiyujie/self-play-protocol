@@ -33,6 +33,7 @@ def reset_envs(envs, players, input=None):
 def step_envs(envs, actions, players, input=None):
     this_func = "PB: step_envs"
     current_round = envs[0].current_round
+    num_round = envs[0].num_round
 
     # replace actions to lost if the node is crashed
     for i in range(players):
@@ -42,12 +43,12 @@ def step_envs(envs, actions, players, input=None):
     for i in range(players):
         envs[i].transit(actions[i])
 
-    if current_round == 1:
-        insert_failure(envs, actions[:], 2, input, nocrash=False)
-    elif current_round == 2:
+    if current_round == num_round:
         for env in envs:
             env.states = actions[:]
             env._done = True
+    else:
+        insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
 
 
 def insert_failure(envs, input_states, round, input=None, nocrash=False):
@@ -71,9 +72,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         list(alive_nodes), size=number_of_crashed_node, replace=False
     )
     if input is not None:
-        crash = input.get_input(round)[0]
-        alive = input.get_input(round)[1]
-        r_comb = input.get_input(round)[2]
+        crash, alive, r_comb = input.get_crash_info(round)
         new_crashed_nodes = crash
     log(this_func, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
@@ -123,6 +122,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     # Have to update env.prev_messages after insert_history, because insert_history will use env.prev_messages
     for i, env in enumerate(envs):
         env.prev_messages = final_messages[i][:]
+
 
 def insert_history(env, input_state):
     output_state = []

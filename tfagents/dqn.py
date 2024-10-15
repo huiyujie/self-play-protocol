@@ -2,6 +2,7 @@ import math
 import multiprocessing
 import random
 import time
+from typing import List
 
 import tensorflow as tf
 
@@ -21,7 +22,7 @@ from tfagents.informal_verifier import Verifier, informal_verify, sequential_ver
 from tfagents.init_agent import init_agent
 from tfagents.init_network import init_q_net, init_transformer_network
 from tfagents.primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from tfagents.primary_backup.generate_combs import generate_all_combs
+from tfagents.primary_backup.generate_combs import PBInfo, generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
 
@@ -33,16 +34,14 @@ def save_and_finish(save_dir, agent, train_checkpointer, v):
     return
 
 
-def train(
-    opt,
-    num_episodes,
-    iteration,
-    collect_iter,
-    players,
-    protocol,
-    save_dir,
-    load_dir=None,
-):
+def train(opt):
+    players = opt.players
+    num_round = opt.rounds
+    collect_iter = opt.collect_iter
+    protocol = opt.protocol
+    save_dir = opt.save_dir
+    load_dir = opt.load_dir
+
     # num_paralle_calls should be smaller than batch_size
     if opt.debug:
         batch_size = 1
@@ -60,7 +59,7 @@ def train(
 
     conf = configuration(opt)
     # import functions based on protocol
-    collect_data = import_driver(protocol)
+    collect_data = import_driver(opt.protocol)
 
     conf.log(opt)
     this_func = "TRAIN"
@@ -78,10 +77,12 @@ def train(
         elif protocol == "math":
             envs[i] = MathEnv(players, i, multi_sm, is_training=True)
         elif protocol == "primary_backup":
-            envs[i] = PrimaryBackupEnv(players, i, multi_sm, is_training=True)
+            envs[i] = PrimaryBackupEnv(
+                players, i, num_round, multi_sm, is_training=True
+            )
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
-    all_combs = generate_all_combs(players)
+    all_combs: List[PBInfo] = generate_all_combs(players, num_round)
     id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     all_combs_id = list(id_input_map.keys())
     agents = [None] * players
@@ -173,7 +174,7 @@ def train(
                 is_log=False,
             )
             print(f"collect {len(failed_cases)} failed cases")
-            print(failed_cases)
+            # print(failed_cases)
             if pass_all:
                 save_and_finish(save_dir, agents[0], train_checkpointer, v)
                 return agents[0]
@@ -265,7 +266,7 @@ def train(
                 f"[PROFILE]: {t.elapsed_time():.2f} seconds for verifying all failed cases"
             )
         print(f"collect {len(remaining_failed)} failed cases")
-        print(remaining_failed)
+        # print(remaining_failed)
         remaining = remaining_failed
         if pass_failed_case:
             print("all failed cases passed")
@@ -285,7 +286,7 @@ def train(
             remaining = failed_cases
             print(f"[PROFILE]: {verify_seconds:.2f} seconds for verifying all cases")
             print(f"collect new failed cases: {len(failed_cases)}")
-            print(failed_cases)
+            # print(failed_cases)
             if pass_all:
                 save_and_finish(save_dir, agents[0], train_checkpointer, v)
                 return agents[0]
@@ -303,13 +304,4 @@ if __name__ == "__main__":
     # num_episodes: number of episodes for data collection
     # iteration: training iteration in each collect_iter
     # collect_iter: iterations to collect new data
-    train(
-        opt,
-        num_episodes=opt.num_episodes,
-        iteration=opt.iteration,
-        collect_iter=opt.collect_iter,
-        players=opt.players,
-        protocol=opt.protocol,
-        save_dir=opt.save_dir,
-        load_dir=opt.load_dir,
-    )
+    train(opt)
