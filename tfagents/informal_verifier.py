@@ -1,5 +1,6 @@
 import multiprocessing
 import sys
+from typing import Dict
 
 import numpy as np
 from multiprocessing import Pool
@@ -68,18 +69,38 @@ def update_map(state, action, logits, mapping, round):
         mapping[round][obs_list] = (logits[0].numpy().tolist(), action)
 
 
+def get_action(state, cache: Dict[str, int]):
+    hashed_state = hash_observation(state)
+    if hashed_state in cache:
+        return cache[hashed_state]
+    return None
+
+
+def cache_action(state, cache: Dict[str, int], action: int):
+    hashed_state = hash_observation(state)
+    if hashed_state in cache:
+        assert cache[hashed_state] == action
+    else:
+        cache[hashed_state] = action
+    return action
+
+
 def launch_verify(
     p_id,
     q_network,
     all_combs,
     combs_key,
     players,
+    num_round,
     protocol,
     is_testall=True,
     is_log=False,
     verbose=False,
 ):
-    state_action = {1: {}, 2: {}}
+    state_action = {}
+    for i in range(num_round):
+        state_action[i + 1] = {}
+    action_cache = {}
 
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
@@ -87,7 +108,7 @@ def launch_verify(
     envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = ProtocolEnv(players, i, multi_sm, is_training=False)
+        envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
     failed_cnt = 0
     failed = []
@@ -106,17 +127,17 @@ def launch_verify(
             action_steps = []
             actions = []
             for p_idx in range(players):
-                action = custom_action(
-                    time_steps[p_idx],
-                    q_network,
-                    protocol,
-                    state_action,
-                    envs[p_idx].current_round,
-                    verbose,
-                )
-                action = envs[0].action_state_map(
-                    action
-                )  # Special case for atomic commit
+                action = get_action(time_steps[p_idx].observation, action_cache)
+                if action is None:
+                    action = custom_action(
+                        time_steps[p_idx],
+                        q_network,
+                        protocol,
+                        state_action,
+                        envs[p_idx].current_round,
+                        verbose,
+                    )
+                    cache_action(time_steps[p_idx].observation, action_cache, action)
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
@@ -141,7 +162,6 @@ def launch_verify(
                 if not is_testall:
                     return [key]
                 else:
-                    ret = False
                     failed_cnt += 1
                     failed.append(key)
                     break
@@ -190,6 +210,7 @@ def sequential_verify(
         all_combs,
         combs_id,
         opt.players,
+        opt.rounds,
         opt.protocol,
         is_testall,
         is_log,
@@ -211,7 +232,7 @@ def parallel_verify(
 ):
     this_func = "parallel_verify"
     failed = []
-    divide_combs = divide_list(combs_id, num_process)
+    divided_id = divide_list(combs_id, num_process)
     results = [
         verifier.pool.apply_async(
             launch_verify,
@@ -219,8 +240,9 @@ def parallel_verify(
                 i,
                 q_network,
                 all_combs,
-                divide_combs[i],
+                divided_id[i],
                 opt.players,
+                opt.rounds,
                 opt.protocol,
                 is_testall,
                 is_log,
@@ -271,24 +293,29 @@ if __name__ == "__main__":
         for gpu in gpus:
             tf.config.experimental.set_memory_growth(gpu, True)
     conf = configuration(opt)
-    all_combs = generate_all_combs(opt.players)
-    v = Verifier(1, all_combs)
+
+    all_combs = generate_all_combs(opt.players, opt.rounds)
+    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
+    if opt.test_id is not None:
+        test_list = [opt.test_id]
+    else:
+        test_list = list(id_input_map.keys())
+
+    v = Verifier(8, all_combs)
+
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
     envs = [None] * opt.players
     tf_envs = [None] * opt.players
     multi_sm = MultiStateMachine(opt.players, opt.protocol)
     for i in range(opt.players):
-        envs[i] = ProtocolEnv(opt.players, i, multi_sm, is_training=False)
+        envs[i] = ProtocolEnv(opt.players, i, opt.rounds, multi_sm, is_training=False)
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
+
     q_net = init_q_net(envs[0])
     agent = init_agent(tf_envs[0], q_net)
     load_checkpointer(opt.load_dir, agent)
-    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
-    if opt.test_id is not None:
-        test_list = [opt.test_id]
-    else:
-        test_list = list(id_input_map.keys())
+
     s = time.time()
     res, failed_cases = informal_verify(
         opt,
@@ -302,10 +329,10 @@ if __name__ == "__main__":
         is_verbose=opt.verbose,
     )
     e = time.time()
-    print(failed_cases)
-    for case_id in failed_cases:
-        print(case_id)
-        print(id_input_map[case_id])
+    if opt.verbose:
+        for case_id in failed_cases:
+            print(case_id)
+            print(id_input_map[case_id])
     print(f"elapsed time: {e - s} seconds")
     print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
     v.finish()
