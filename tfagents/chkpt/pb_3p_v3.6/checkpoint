@@ -1,0 +1,4 @@
+model_checkpoint_path: "ckpt-259552"
+all_model_checkpoint_paths: "ckpt-259552"
+all_model_checkpoint_timestamps: 1727722722.262565
+last_preserved_timestamp: 1727710698.1026902
