@@ -3,9 +3,9 @@ from tf_agents.environments import py_environment
 from tf_agents.specs import array_spec
 from tf_agents.trajectories import time_step as ts
 
-from tfagents.config import REWARDS
-from tfagents.primary_backup.State import State
-from tfagents.utils import log
+from config import REWARDS
+from primary_backup.State import State
+from utils import log
 
 
 class PrimaryBackupEnv(py_environment.PyEnvironment):

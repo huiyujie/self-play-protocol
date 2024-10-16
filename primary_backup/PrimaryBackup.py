@@ -1,9 +1,9 @@
 import random
 import numpy as np
 
-from tfagents.config import CRASH_RATIO, RECEIVE_CRASH_RATIO
-from tfagents.primary_backup.State import State
-from tfagents.utils import construct_bits_string, log
+from config import CRASH_RATIO, RECEIVE_CRASH_RATIO
+from primary_backup.State import State
+from utils import construct_bits_string, log
 
 
 def reset_envs(envs, players, input=None):

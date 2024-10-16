@@ -1,15 +1,3 @@
-import multiprocessing
-import sys
-from typing import Dict
-
-import numpy as np
-from multiprocessing import Pool
-import os
-
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
-import tensorflow as tf
-
-tf.get_logger().setLevel("INFO")
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
@@ -21,15 +9,25 @@ from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
 from primary_backup.generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
-from tfagents.checkpoint import restore_policy, load_checkpointer
-from tfagents.config import configuration, LEARNING_RATE, LOSS_FN, EPSILON
-from tfagents.custom_dqn_agent import DqnAgent
-from tfagents.init_agent import init_agent
-from tfagents.init_network import init_q_net, init_transformer_network
+from checkpoint import load_checkpointer
+from config import configuration
+from init_agent import init_agent
+from init_network import init_q_net
 from utils import hash_observation, log, parse_arg, divide_list
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from atomic_commit import AtomicCommitSM
 from atomic_commit import State as AtomicComitState
+from typing import Dict
+
+import numpy as np
+from multiprocessing import Pool
+import os
+
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
+import tensorflow as tf
+
+tf.get_logger().setLevel("INFO")
+
 
 class_map = {
     "math": (MathEnv, Math),

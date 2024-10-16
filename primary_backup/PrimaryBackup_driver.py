@@ -5,9 +5,9 @@ import random
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.trajectories import trajectory
 
-from tfagents.primary_backup.PrimaryBackup import reset_envs, step_envs
-from tfagents.primary_backup.State import State
-from tfagents.utils import log, hash_observation
+from primary_backup.PrimaryBackup import reset_envs, step_envs
+from primary_backup.State import State
+from utils import log, hash_observation
 
 
 def collect_data(

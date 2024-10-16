@@ -3,7 +3,7 @@ import tensorflow as tf
 from tf_agents.networks import sequential
 from tf_agents.specs import tensor_spec
 
-from tfagents.config import FC_LAYER_PARAMS
+from config import FC_LAYER_PARAMS
 
 
 def init_q_net(env):

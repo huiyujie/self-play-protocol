@@ -6,14 +6,14 @@ from tf_agents.networks import q_network
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.specs import tensor_spec
 
-from CoordinatorEnv import CoordinatorEnv
+from coordinator.CoordinatorEnv import CoordinatorEnv
 from tf_agents.environments import utils, tf_py_environment
 from tf_agents.utils import common
 
 from tf_agents.networks import sequential
 from tf_agents.train.utils import strategy_utils
 from replay_buffer import init_reverb_replay_buffer
-from coordinator_eval import extensive_evaluate
+from coordinator.coordinator_eval import extensive_evaluate
 from checkpoint import save_policy, restore_policy
 from utils import parse_arg
 

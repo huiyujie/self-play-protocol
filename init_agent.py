@@ -1,11 +1,11 @@
 import tensorflow as tf
 
-from tfagents.config import LEARNING_RATE, LOSS_FN, EPSILON
+from config import LEARNING_RATE, LOSS_FN, EPSILON
 
 from tf_agents.utils import common
 
-from tfagents.custom_dqn_agent import DqnAgent
-from tfagents.utils import log
+from custom_dqn_agent import DqnAgent
+from utils import log
 
 
 def init_agent(tf_env, q_net):

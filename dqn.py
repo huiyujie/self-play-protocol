@@ -17,12 +17,12 @@ from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier, print_states
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
 from math_func.MathEnv import MathEnv
-from tfagents.Timer import Timer
-from tfagents.informal_verifier import Verifier, informal_verify, sequential_verify
-from tfagents.init_agent import init_agent
-from tfagents.init_network import init_q_net, init_transformer_network
-from tfagents.primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from tfagents.primary_backup.generate_combs import PBInfo, generate_all_combs
+from Timer import Timer
+from informal_verifier import Verifier, informal_verify, sequential_verify
+from init_agent import init_agent
+from init_network import init_q_net, init_transformer_network
+from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
+from primary_backup.generate_combs import PBInfo, generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
 

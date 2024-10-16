@@ -1,4 +1,4 @@
-from CoordinatorEnv import Stat
+from coordinator.CoordinatorEnv import Stat
 from utils import generate_arrays
 
 
