@@ -1,6 +1,8 @@
 from tf_agents.environments import tf_py_environment
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from informal_verifier import Verifier, informal_verify
+from primary_backup.generate_combs import generate_all_combs
 from utils import parse_arg
 import itertools
 from primary_backup.State import State as PBState
@@ -10,9 +12,9 @@ from math_func.MathEnv import MathEnv
 from math_func import Math
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
-from tfagents.checkpoint import load_checkpointer
-from tfagents.init_agent import init_agent
-from tfagents.init_network import init_q_net
+from checkpoint import load_checkpointer
+from init_agent import init_agent
+from init_network import init_q_net
 from atomic_commit import AtomicCommitSM
 
 import os
@@ -59,6 +61,29 @@ def generate_pb_transition(players, policy, env, tf_env, log=False):
             print(f"{','.join(map(str, comb))}:{int(action_step.action)}")
 
 
+def generate_from_verifier(opt, agent):
+    all_combs = generate_all_combs(opt.players, opt.rounds)
+    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
+    if opt.test_id is not None:
+        test_list = [opt.test_id]
+    else:
+        test_list = list(id_input_map.keys())
+
+    v = Verifier(8, all_combs)
+
+    res, failed_cases = informal_verify(
+        opt,
+        agent._q_network,
+        v,
+        all_combs,
+        test_list,
+        v.num_process,
+        is_testall=True,
+        is_log=True,
+        is_verbose=opt.verbose,
+    )
+
+
 if __name__ == "__main__":
     opt = parse_arg()
 
@@ -66,11 +91,12 @@ if __name__ == "__main__":
     Protocol = class_map.get(opt.protocol)[1]
 
     multi_sm = MultiStateMachine(opt.players, opt.protocol)
-    env = ProtocolEnv(opt.players, 0, multi_sm, is_training=False)
+    env = ProtocolEnv(opt.players, 0, opt.rounds, multi_sm, is_training=False)
     tf_env = tf_py_environment.TFPyEnvironment(env)
 
     q_net = init_q_net(env)
     agent = init_agent(tf_env, q_net)
     load_checkpointer(opt.load_dir, agent, log=False)
 
-    generate_pb_transition(opt.players, agent.policy, env, tf_env, log=True)
+    # generate_pb_transition(opt.players, agent.policy, env, tf_env, log=True)
+    generate_from_verifier(opt, agent)

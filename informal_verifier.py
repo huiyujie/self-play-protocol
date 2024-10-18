@@ -142,7 +142,7 @@ def launch_verify(
                 # ONLY need to print one combination becasue they are all same
                 if is_log:
                     print(
-                        f"{','.join(map(str, time_steps[p_idx].observation.numpy().squeeze()))}:{int(action_step.action)}"
+                        f"{','.join(map(str, time_steps[p_idx].observation.squeeze()))}:{int(action_step.action)}"
                     )
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
