@@ -1,3 +1,4 @@
+import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
@@ -91,10 +92,13 @@ def launch_verify(
     players,
     num_round,
     protocol,
+    shared_action_cache,
     is_testall=True,
     is_log=False,
     verbose=False,
 ):
+    # is_log: used to print out transition lists
+    # verbose: track the observation-action mapping and the q values of each action (TODO: probablly can combine with is_log flag in the future)
     state_action = {}
     for i in range(num_round):
         state_action[i + 1] = {}
@@ -139,11 +143,6 @@ def launch_verify(
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
-                # ONLY need to print one combination becasue they are all same
-                if is_log:
-                    print(
-                        f"{','.join(map(str, time_steps[p_idx].observation.squeeze()))}:{int(action_step.action)}"
-                    )
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
                 # action_step.action)]}")
@@ -175,6 +174,12 @@ def launch_verify(
             print(f"Round {round} Observation-Action Mapping:")
             for obs in state_action[round]:
                 print(f"{obs}: {state_action[round][obs]}")
+
+    if is_log:
+        for obs in action_cache:
+            if obs not in shared_action_cache:
+                shared_action_cache[obs] = action_cache[obs]
+
 
     return failed
 
@@ -231,6 +236,10 @@ def parallel_verify(
     this_func = "parallel_verify"
     failed = []
     divided_id = divide_list(combs_id, num_process)
+
+    manager = multiprocessing.Manager()
+    shared_action_cache = manager.dict()
+
     results = [
         verifier.pool.apply_async(
             launch_verify,
@@ -242,6 +251,7 @@ def parallel_verify(
                 opt.players,
                 opt.rounds,
                 opt.protocol,
+                shared_action_cache,
                 is_testall,
                 is_log,
                 is_verbose,
@@ -251,6 +261,11 @@ def parallel_verify(
     ]
     for r in results:
         failed.extend(r.get())
+
+    if is_log:
+        for obs in shared_action_cache:
+            formatted_obs = obs.replace("[", "").replace("]", "").replace(" ", ",")
+            print(f"{formatted_obs}:{shared_action_cache[obs]}")
 
     return len(failed) == 0, failed
 

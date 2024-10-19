@@ -1,6 +1,8 @@
 #include "verifier.h"
+
 #include <fstream>
 #include <iostream>
+
 #include "properties.h"
 #include "util.h"
 #include "z3_util.h"
@@ -109,15 +111,17 @@ void SMVerifier::run_protocol(State state) {
     z3::expr_vector start_states = start();
 
     std::cout << "Simulate the whole protocol" << std::endl;
-    z3::expr_vector prev_states = start_states;
+    z3::expr_vector prev_actions = start_states;
+    std::vector<z3::expr_vector> prev_states;
     for (int i = 0; i < num_rounds; ++i) {
-        std::vector<z3::expr_vector> out_states = message_exchange(i, prev_states);
+        std::vector<z3::expr_vector> out_states = message_exchange(i, prev_actions);
         all_messages.push_back(out_states);
-        z3::expr_vector action = take_action(out_states, i);
+        z3::expr_vector action = take_action(out_states, prev_states, i);
         all_decisions.push_back(action);
-        prev_states = action;
+        prev_actions = action;
+        prev_states = out_states;
     }
-    z3::expr_vector end_states = prev_states;
+    z3::expr_vector end_states = prev_actions;
 
     solver.add(z3::mk_and(constrains));
 
@@ -161,7 +165,7 @@ z3::expr_vector SMVerifier::start() {
     return start;
 }
 
-std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, z3::expr_vector prev_states) {
+std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, const z3::expr_vector& prev_actions) {
     std::vector<z3::expr_vector> out_states;
     for (int i = 0; i < num_nodes; ++i) {
         std::stringstream name;
@@ -173,14 +177,14 @@ std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, z3::expr_ve
         for (int j = 0; j < num_nodes; ++j) {
             z3::expr_vector or_expr(context);
             if (i != j && lost_types.size() > 0) {
-                or_expr.push_back(out_states[j][i] == prev_states[i]);
+                or_expr.push_back(out_states[j][i] == prev_actions[i]);
                 if (lost_types.size() > 1) {
                     or_expr.push_back(out_states[j][i] == lost_types[round]);
                 } else {
                     or_expr.push_back(out_states[j][i] == lost_types[0]);
                 }
             } else {
-                or_expr.push_back(out_states[j][i] == prev_states[i]);
+                or_expr.push_back(out_states[j][i] == prev_actions[i]);
             }
             constrains.push_back(z3::mk_or(or_expr));
         }
@@ -189,7 +193,8 @@ std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, z3::expr_ve
     return out_states;
 }
 
-z3::expr_vector SMVerifier::take_action(std::vector<z3::expr_vector> curr_states, int round) {
+z3::expr_vector SMVerifier::take_action(const std::vector<z3::expr_vector>& curr_states,
+                                        const std::vector<z3::expr_vector>& prev_states, int round) {
     z3::expr_vector decision(context);
     for (int i = 0; i < num_nodes; ++i) {
         std::stringstream name;
@@ -213,7 +218,14 @@ z3::expr_vector SMVerifier::take_action(std::vector<z3::expr_vector> curr_states
             z3::expr_vector match_states(context);
             if (encode_id == 1) match_states.push_back(tran->id == context.int_val(i));
             for (int k = 0; k < curr_states[i].size(); ++k) {
-                match_states.push_back(tran->combs[k] == curr_states[i][k]);
+                match_states.push_back(tran->combs[k * 2] == curr_states[i][k]);
+                if (is_history_encoded) {
+                    if (prev_states.empty()) {
+                        match_states.push_back(tran->combs[k * 2 + 1] == get_type("Dummy"));
+                    } else {
+                        match_states.push_back(tran->combs[k * 2 + 1] == prev_states[i][k]);
+                    }
+                }
             }
             constrains.push_back(z3::implies(z3::mk_and(match_states), decision[i] == tran->action));
         }
