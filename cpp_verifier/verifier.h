@@ -88,6 +88,8 @@ class SMVerifier {
 
     z3::expr_vector get_lost_types() { return lost_types; }
 
+    int get_num_rounds() { return num_rounds; }
+
    private:
     void build_state_mapping(const std::vector<std::string>& states);
 

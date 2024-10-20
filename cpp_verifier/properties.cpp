@@ -1,5 +1,7 @@
 #include "properties.h"
+
 #include <iostream>
+
 #include "verifier.h"
 z3::expr distributed_locking(z3::expr_vector start_states, z3::expr_vector end_states,
                              std::vector<z3::expr_vector> all_decisions,
@@ -144,7 +146,7 @@ z3::expr primary_backup(z3::expr_vector start_states, z3::expr_vector end_states
     int num_nodes = ver.get_num_nodes();
     z3::expr_vector final_ret(context);
 
-    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, 2, num_nodes, context, ver);
+    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, ver.get_num_rounds(), num_nodes, context, ver);
     z3::expr_vector reach_one =
         reach_state_with_failure(all_decisions, crash_info, ver.get_type("One"), num_nodes, context);
     z3::expr_vector reach_zero =
