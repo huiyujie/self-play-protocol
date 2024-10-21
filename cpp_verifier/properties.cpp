@@ -1,5 +1,7 @@
 #include "properties.h"
+
 #include <iostream>
+
 #include "verifier.h"
 z3::expr distributed_locking(z3::expr_vector start_states, z3::expr_vector end_states,
                              std::vector<z3::expr_vector> all_decisions,
@@ -144,7 +146,7 @@ z3::expr primary_backup(z3::expr_vector start_states, z3::expr_vector end_states
     int num_nodes = ver.get_num_nodes();
     z3::expr_vector final_ret(context);
 
-    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, 2, num_nodes, context, ver);
+    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, ver.get_num_rounds(), num_nodes, context, ver);
     z3::expr_vector reach_one =
         reach_state_with_failure(all_decisions, crash_info, ver.get_type("One"), num_nodes, context);
     z3::expr_vector reach_zero =
@@ -174,7 +176,7 @@ z3::expr primary_backup(z3::expr_vector start_states, z3::expr_vector end_states
     z3::expr_vector prop3(context);
     for (int i = 0; i < num_nodes; ++i) {
         // If it's crashed, we don't need to check whether it's reach a decision or not.
-        prop3.push_back(z3::implies(!crash_info[1][i], (reach_one[i] || reach_zero[i])));
+        prop3.push_back(z3::implies(!crash_info[ver.get_num_rounds() - 1][i], (reach_one[i] || reach_zero[i])));
     }
     final_ret.push_back(z3::mk_and(prop3));
 
@@ -191,34 +193,38 @@ z3::expr primary_backup_protocol_constraints(std::vector<z3::expr_vector> all_de
     z3::context& context = ver.get_context();
     int num_nodes = ver.get_num_nodes();
     z3::expr_vector final_ret(context);
-    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, 2, num_nodes, context, ver);
+    std::vector<z3::expr_vector> crash_info = node_crash(all_messages, ver.get_num_rounds(), num_nodes, context, ver);
 
     // No Recovery
     // If a node losses a message, all messages from that node must be lost
-    z3::expr_vector node_crash(context);
-    for (int i = 0; i < num_nodes; ++i) {
-        z3::expr_vector or_expr(context);
-        for (int j = 0; j < num_nodes; ++j) {
-            or_expr.push_back(all_messages[0][j][i] == ver.get_type("Lost"));
-        }
-        node_crash.push_back(z3::mk_or(or_expr));
-    }
-    z3::expr_vector all_lost(context);
-    for (int i = 0; i < num_nodes; ++i) {
-        z3::expr_vector and_expr(context);
-        for (int j = 0; j < num_nodes; ++j) {
-            if (i != j) {
-                and_expr.push_back(all_messages[1][j][i] == ver.get_type("Lost"));
+    for (int r = 0; r < ver.get_num_rounds() - 1; ++r) {
+        z3::expr_vector node_crash(context);
+        for (int i = 0; i < num_nodes; ++i) {
+            z3::expr_vector or_expr(context);
+            for (int j = 0; j < num_nodes; ++j) {
+                or_expr.push_back(all_messages[r][j][i] == ver.get_type("Lost"));
             }
+            node_crash.push_back(z3::mk_or(or_expr));
         }
-        all_lost.push_back(z3::mk_and(and_expr));
+        z3::expr_vector all_lost(context);
+        for (int i = 0; i < num_nodes; ++i) {
+            z3::expr_vector and_expr(context);
+            for (int j = 0; j < num_nodes; ++j) {
+                if (i != j) {
+                    and_expr.push_back(all_messages[r + 1][j][i] == ver.get_type("Lost"));
+                }
+            }
+            all_lost.push_back(z3::mk_and(and_expr));
+        }
+
+        z3::expr_vector and_expr(context);
+        for (int i = 0; i < num_nodes; ++i) {
+            and_expr.push_back(z3::implies(node_crash[i], all_lost[i]));
+        }
+        final_ret.push_back(z3::mk_and(and_expr));
     }
 
-    z3::expr_vector and_expr(context);
-    for (int i = 0; i < num_nodes; ++i) {
-        and_expr.push_back(z3::implies(node_crash[i], all_lost[i]));
-    }
-    final_ret.push_back(z3::mk_and(and_expr));
+    // TODO: at least one node should be alive in each round (Need to use imply)
 
     return z3::mk_and(final_ret);
 }

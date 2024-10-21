@@ -1,9 +1,10 @@
 #ifndef VERIFIER_H
 #define VERIFIER_H
 
+#include <z3++.h>
+
 #include <unordered_map>
 
-#include <z3++.h>
 #include "properties.h"
 #include "states.h"
 #include "transition.h"
@@ -16,6 +17,9 @@ class SMVerifier {
     int num_nodes;
     int num_rounds;
     int encode_id;
+    // flag to indicate whether the history is encoded in the input, no command line argument so far
+    // By default, it is true
+    bool is_history_encoded = true;
     std::string protocol_name;
     std::vector<TransitionZ3Ptr> my_transitions;
 
@@ -27,7 +31,10 @@ class SMVerifier {
     z3::expr_vector lost_types;
     z3::expr_vector decision_types;
     // key: name of state; value: idx of the state in *all_types*
+    // e.g. "Commit": 1
     std::unordered_map<std::string, int> name_value_mapping;
+    // key: idx in string; value: name of state
+    // e.g: "1": "Commit"
     std::unordered_map<std::string, std::string> value_name_mapping;
 
     /*
@@ -81,6 +88,8 @@ class SMVerifier {
 
     z3::expr_vector get_lost_types() { return lost_types; }
 
+    int get_num_rounds() { return num_rounds; }
+
    private:
     void build_state_mapping(const std::vector<std::string>& states);
 
@@ -93,10 +102,11 @@ class SMVerifier {
     z3::expr_vector start();
 
     // Simulate message exchange for one round
-    std::vector<z3::expr_vector> message_exchange(int round, z3::expr_vector prev_states);
+    std::vector<z3::expr_vector> message_exchange(int round, const z3::expr_vector& prev_states);
 
     // Take actions based on current state and transition lists
-    z3::expr_vector take_action(std::vector<z3::expr_vector> curr_states, int round);
+    z3::expr_vector take_action(const std::vector<z3::expr_vector>& curr_states,
+                                const std::vector<z3::expr_vector>& prev_states, int round);
 
     z3::expr_vector create_states(std::string prefix_name);
 };
