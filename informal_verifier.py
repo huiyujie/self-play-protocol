@@ -18,6 +18,7 @@ from utils import hash_observation, log, parse_arg, divide_list
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from atomic_commit import AtomicCommitSM
 from atomic_commit import State as AtomicComitState
+import primary_backup.State as PBState
 from typing import Dict
 
 import numpy as np
@@ -39,6 +40,31 @@ class_map = {
 
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
 os.environ["TF_NUM_INTEROP_THREADS"] = "1"
+
+
+# Get gt action for primary backup at this point. TODO: Add more protocols
+def gt_action(obs, round):
+    if round == 1:
+        if PBState.State.LocalOne.value in obs:
+            return int(PBState.State.DoNothing_One.value)
+        elif PBState.State.LocalZero.value in obs:
+            return int(PBState.State.DoNothing_Zero.value)
+        else:
+            return int(PBState.State.DoNothing_One.value)
+    if round == 2:
+        if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
+            return int(PBState.State.DoNothing_One.value)
+        else:
+            return int(PBState.State.DoNothing_Zero.value)
+    else:
+        if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
+            return int(PBState.State.One.value)
+        elif (
+            PBState.State.DoNothing_Zero.value in obs or PBState.State.Zero.value in obs
+        ):
+            return int(PBState.State.Zero.value)
+        else:
+            return int(PBState.State.DoNothing_One.value)
 
 
 def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
@@ -96,9 +122,15 @@ def launch_verify(
     is_testall=True,
     is_log=False,
     verbose=False,
+    is_gt=False,
 ):
     # is_log: used to print out transition lists
-    # verbose: track the observation-action mapping and the q values of each action (TODO: probablly can combine with is_log flag in the future)
+    ###
+    # verbose: track the observation-action mapping and the q values of each action
+    # (TODO: probablly can combine with is_log flag in the future)
+    ###
+    # is_gt: ground truth flag, if True, the model will always return the human defined action (no nerual network involved)
+
     state_action = {}
     for i in range(num_round):
         state_action[i + 1] = {}
@@ -131,14 +163,19 @@ def launch_verify(
             for p_idx in range(players):
                 action = get_action(time_steps[p_idx].observation, action_cache)
                 if action is None:
-                    action = custom_action(
-                        time_steps[p_idx],
-                        q_network,
-                        protocol,
-                        state_action,
-                        envs[p_idx].current_round,
-                        verbose,
-                    )
+                    if is_gt:
+                        action = gt_action(
+                            time_steps[p_idx].observation, envs[p_idx].current_round
+                        )
+                    else:
+                        action = custom_action(
+                            time_steps[p_idx],
+                            q_network,
+                            protocol,
+                            state_action,
+                            envs[p_idx].current_round,
+                            verbose,
+                        )
                     cache_action(time_steps[p_idx].observation, action_cache, action)
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
@@ -179,7 +216,6 @@ def launch_verify(
         for obs in action_cache:
             if obs not in shared_action_cache:
                 shared_action_cache[obs] = action_cache[obs]
-
 
     return failed
 
@@ -232,6 +268,7 @@ def parallel_verify(
     is_testall,
     is_log,
     is_verbose,
+    is_gt=False,
 ):
     this_func = "parallel_verify"
     failed = []
@@ -255,6 +292,7 @@ def parallel_verify(
                 is_testall,
                 is_log,
                 is_verbose,
+                is_gt,
             ),
         )
         for i in range(num_process)
@@ -280,6 +318,7 @@ def informal_verify(
     is_testall,
     is_log,
     is_verbose=False,
+    is_gt=False,
 ):
     return parallel_verify(
         opt,
@@ -291,6 +330,7 @@ def informal_verify(
         is_testall,
         is_log,
         is_verbose,
+        is_gt,
     )
 
 

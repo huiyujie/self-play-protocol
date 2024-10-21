@@ -81,6 +81,7 @@ def generate_from_verifier(opt, agent):
         is_testall=True,
         is_log=True,
         is_verbose=opt.verbose,
+        is_gt=False,
     )
 
 
@@ -96,7 +97,8 @@ if __name__ == "__main__":
 
     q_net = init_q_net(env)
     agent = init_agent(tf_env, q_net)
-    load_checkpointer(opt.load_dir, agent, log=False)
+    if opt.load_dir:
+        load_checkpointer(opt.load_dir, agent, log=False)
 
     # generate_pb_transition(opt.players, agent.policy, env, tf_env, log=True)
     generate_from_verifier(opt, agent)
