@@ -9,8 +9,8 @@
 ## Atomic commit: (New Version)
 - ac_3p_v0.0: history encoded
 ## Primary Backup
-- pb_3p_v3.4: history encoded, no enforcement, [6,6,6] -> 1, [6,6,5] -> 1
-- pb_3p_v3.6: history encoded, no enforcement, only [6,6,6] -> 1
+- pb_3p_v3.4: history encoded, no enforcement, special results: [6,6,6] -> 1, [6,6,5] -> 1
+- pb_3p_v3.6: history encoded, no enforcement, special results: only [6,6,6] -> 1
 - pb_3p_v4.0: history encoded, force all 1st round to be correct
 - pb_3p_v4.1: history encoded, force all 1st that include localone goes to donothing_one
 - pb_3p_v4.2: history encoded, force all localone goes to donothing_one
