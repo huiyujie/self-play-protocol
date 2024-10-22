@@ -14,6 +14,7 @@ def collect_data(
     envs, agent, observer, steps, players, all_combs, is_refine, failed_cases
 ):
     this_func = "PrimaryBackup_collect_data"
+    num_round = envs[0].num_round
     num_steps = 0
     policy = py_tf_eager_policy.PyTFEagerPolicy(
         agent[0].collect_policy, use_tf_function=True
@@ -28,9 +29,10 @@ def collect_data(
             setting = None
         reset_envs(envs, players, input=setting)
 
+        cur_round_idx = 0
         time_steps = [None] * players
         next_time_steps = [None] * players
-        trajs = [[None] * 2 for i in range(players)]
+        trajs = [[None] * num_round for i in range(players)]
 
         for i in range(players):
             time_steps[i] = envs[i].reset()
@@ -72,24 +74,33 @@ def collect_data(
                 traj = trajectory.from_transition(
                     time_steps[i], action_steps[i], next_time_steps[i]
                 )
-                trajs[i][time_steps[i].step_type] = traj
+                trajs[i][cur_round_idx] = traj
+            cur_round_idx += 1
             time_steps = next_time_steps[:]
 
         for i in range(players):
-            # For those nodes that make decision at 1st round but crash at 2nd round
-            # Should also consider them
-            if i in envs[0].crash_nodes:
-                if envs[i].state_machine.final_decision is not None:
-                    trajs[i][0] = trajs[i][0].replace(
-                        reward=np.array(trajs[i][1].reward, dtype=np.float32)
-                    )
-                    log(this_func, f"Store {trajs[i][0]} into buffer 0")
-                    observer[0](trajs[i][0])
-                continue
-            trajs[i][0] = trajs[i][0].replace(
-                reward=np.array(trajs[i][1].reward, dtype=np.float32)
-            )
-            for traj in trajs[i]:
-                log(this_func, f"Store {traj} into buffer 0")
-                observer[0](traj)
+            buffer_trace(envs[i], i, observer, trajs[i])
         num_steps += 1
+
+def buffer_trace(env, idx, observer, traj_list):
+    # env: my PrimaryBackupEnv
+    # idx: the node index
+    # observer: training data buffer
+    this_func = "PrimaryBackup_buffer_trace"
+
+    # For those nodes that make decision and crashed, we should store their trajectories
+    if idx in env.crash_nodes:
+        if env.state_machine.final_decision is not None:
+            # transitions: [initial_state, action_1, action_2, ...], if action_1 == Lost, then this node crashed at 1st round
+            transitions = env.state_machine.get_transitions()
+            assert(State.Lost.value in transitions)
+            crashed_round = transitions.index(State.Lost.value) - 1
+            for i in range(crashed_round):
+                traj_list[i] = traj_list[i].replace(reward=np.array(traj_list[-1].reward, dtype=np.float32))
+                log(this_func, f"Store {traj_list[i]} into buffer")
+                observer[0](traj_list[i])
+    else:
+        for traj in traj_list:
+            traj = traj.replace(reward=np.array(traj_list[-1].reward, dtype=np.float32))
+            log(this_func, f"Store {traj} into buffer")
+            observer[0](traj)
