@@ -82,6 +82,7 @@ def collect_data(
             buffer_trace(envs[i], i, observer, trajs[i])
         num_steps += 1
 
+
 def buffer_trace(env, idx, observer, traj_list):
     # env: my PrimaryBackupEnv
     # idx: the node index
