@@ -218,13 +218,15 @@ z3::expr_vector SMVerifier::take_action(const std::vector<z3::expr_vector>& curr
             z3::expr_vector match_states(context);
             if (encode_id == 1) match_states.push_back(tran->id == context.int_val(i));
             for (int k = 0; k < curr_states[i].size(); ++k) {
-                match_states.push_back(tran->combs[k * 2] == curr_states[i][k]);
                 if (is_history_encoded) {
+                    match_states.push_back(tran->combs[k * 2] == curr_states[i][k]);
                     if (prev_states.empty()) {
                         match_states.push_back(tran->combs[k * 2 + 1] == get_type("Dummy"));
                     } else {
                         match_states.push_back(tran->combs[k * 2 + 1] == prev_states[i][k]);
                     }
+                } else {
+                    match_states.push_back(tran->combs[k] == curr_states[i][k]);
                 }
             }
             constrains.push_back(z3::implies(z3::mk_and(match_states), decision[i] == tran->action));
