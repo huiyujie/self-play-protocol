@@ -109,6 +109,10 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         transitions = self.state_machine.get_transitions()
         my_decision = self.state_machine.final_decision
         all_decisions = [sm.final_decision for sm in self.global_state_machine]
+        one_cnt = all_decisions.count(State.One.value)
+        zero_cnt = all_decisions.count(State.Zero.value)
+        majority_decision = State.One.value if one_cnt > zero_cnt else State.Zero.value
+        majority_decision_cnt = one_cnt if one_cnt > zero_cnt else zero_cnt
         majority = (
             1
             if self.initial_states.count(State.LocalOne.value)
@@ -150,17 +154,25 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             return REWARDS["Bad"]
 
         # R4: Decision conflicts
-        # TODO: if other node doesn't be punished by other rules, then consider this rule
+        # my_decision and majority_decision should be ONE or ZERO when reach this point
         for i, decision in enumerate(all_decisions):
             if decision is None:
                 continue
             if my_decision != decision:
-                log(
-                    this_func,
-                    f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                    f"Decision conflicts, negative rewards",
-                )
-                return REWARDS["Bad"]
+                if my_decision == majority_decision:
+                    log(
+                        this_func,
+                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                        f"I'm the majority decision but Decision conflicts, negative rewards",
+                    )
+                    return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
+                else:
+                    log(
+                        this_func,
+                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                        f"Decision conflicts, negative rewards",
+                    )
+                    return REWARDS["Bad"]
 
         # R5: Majority decision
         # if my_decision == majority:

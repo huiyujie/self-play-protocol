@@ -161,23 +161,6 @@ def train(opt):
         if opt.debug:
             print_states(protocol)
             exit()
-        if it % 10 == 0:
-            train_checkpointer.save(agents[0].train_step_counter)
-            pass_all, failed_cases = informal_verify(
-                opt,
-                agents[0]._q_network,
-                v,
-                all_combs,
-                all_combs_id,
-                v.num_process,
-                is_testall=True,
-                is_log=False,
-            )
-            print(f"collect {len(failed_cases)} failed cases")
-            # print(failed_cases)
-            if pass_all:
-                save_and_finish(save_dir, agents[0], train_checkpointer, v)
-                return agents[0]
     buffers[0].clear()
 
     ### Phase-1 Verification ###
