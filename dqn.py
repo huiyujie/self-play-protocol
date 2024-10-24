@@ -208,6 +208,7 @@ def train(opt):
             envs,
             agents,
             observers,
+            freezer,
             collect_round,
             players,
             all_combs,
