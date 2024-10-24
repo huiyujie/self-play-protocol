@@ -11,7 +11,7 @@ from utils import log, hash_observation
 
 
 def collect_data(
-    envs, agent, observer, steps, players, all_combs, is_refine, failed_cases
+    envs, agent, observer, freezer, steps, players, all_combs, is_refine, failed_cases
 ):
     this_func = "PrimaryBackup_collect_data"
     num_round = envs[0].num_round
@@ -47,6 +47,8 @@ def collect_data(
             # If node crashed, it will always choose Lost
             for i in range(players):
                 action_step = policy.action(time_steps[i])
+
+                # if the node crashed, it will always choose Lost
                 if i in envs[0].crash_nodes:
                     # assume crash nodes' action is Lost
                     actions.append(int(State.Lost.value))
@@ -56,6 +58,16 @@ def collect_data(
                     action_steps.append(new_action_step)
                     continue
 
+                # Freeze some states to choose the desired action all the time
+                if freezer.is_freezed():
+                    action = freezer.apply_freeze_rules(time_steps[i].observation)
+                    if action is not None:
+                        actions.append(action)
+                        new_action_step = action_step.replace(action=np.array(action, dtype=np.int32))
+                        action_steps.append(new_action_step)
+                        continue
+
+                # Regular action selection
                 obs_list = hash_observation(time_steps[i].observation.tolist())
                 if obs_list in sa:
                     actions.append(sa[obs_list])

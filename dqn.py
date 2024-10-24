@@ -8,6 +8,7 @@ import tensorflow as tf
 
 from tf_agents.environments import tf_py_environment
 
+from action_freezer import ActionFreezer
 from replay_buffer import init_reverb_replay_buffer
 from MultiSM import MultiStateMachine
 from checkpoint import save_policy, save_checkpointer, load_checkpointer
@@ -107,12 +108,17 @@ def train(opt):
         train_checkpointer = save_checkpointer(save_dir, agents[0])
 
     t = Timer()
-    v = Verifier(8, all_combs)
+    freezer = ActionFreezer(protocol, enable_freeze=opt.freeze)
+    v = Verifier(8, all_combs, freezer)
 
     """Phase-1 Train with random data"""
     random.seed(time.perf_counter())
     if opt.debug:
         iter_num = 1
+        if opt.test_id:
+            test_case_id = opt.test_id
+        else:
+            test_case_id = random.choice(all_combs_id)
     else:
         iter_num = 2000
 
@@ -123,17 +129,19 @@ def train(opt):
             envs,
             agents,
             observers,
+            freezer,
             iter_num,
             players,
             all_combs,
             is_refine=True,
-            failed_cases=[random.choice(all_combs_id)],
+            failed_cases=[test_case_id],
         )
     else:
         collect_data(
             envs,
             agents,
             observers,
+            freezer,
             iter_num,
             players,
             all_combs,
