@@ -2,6 +2,7 @@ import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
+from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
 from math_func.MathEnv import MathEnv
@@ -113,6 +114,7 @@ def cache_action(state, cache: Dict[str, int], action: int):
 def launch_verify(
     p_id,
     q_network,
+    freezer,
     all_combs,
     combs_key,
     players,
@@ -162,20 +164,35 @@ def launch_verify(
             actions = []
             for p_idx in range(players):
                 action = get_action(time_steps[p_idx].observation, action_cache)
+
+                # if the node crashed
+                if p_idx in envs[0].crash_nodes:
+                    actions.append(int(PBState.State.Lost.value))
+                    action_step = policy_step.PolicyStep(
+                        action=int(PBState.State.Lost.value)
+                    )
+                    action_steps.append(action_step)
+                    continue
+
                 if action is None:
                     if is_gt:
                         action = gt_action(
                             time_steps[p_idx].observation, envs[p_idx].current_round
                         )
                     else:
-                        action = custom_action(
-                            time_steps[p_idx],
-                            q_network,
-                            protocol,
-                            state_action,
-                            envs[p_idx].current_round,
-                            verbose,
-                        )
+                        if freezer.is_freezed():
+                            action = freezer.apply_freeze_rules(
+                                time_steps[p_idx].observation
+                            )
+                        if action is None:
+                            action = custom_action(
+                                time_steps[p_idx],
+                                q_network,
+                                protocol,
+                                state_action,
+                                envs[p_idx].current_round,
+                                verbose,
+                            )
                     cache_action(time_steps[p_idx].observation, action_cache, action)
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
@@ -221,10 +238,11 @@ def launch_verify(
 
 
 class Verifier:
-    def __init__(self, num_process, all_combs):
+    def __init__(self, num_process, all_combs, freezer):
         self.num_process = num_process
         self.pool = Pool(num_process)
         self.all_combs = all_combs
+        self.freezer = freezer
 
     def finish(self):
         self.pool.close()
@@ -246,6 +264,7 @@ def sequential_verify(
     failed = launch_verify(
         0,
         q_network,
+        verifier.freezer,
         all_combs,
         combs_id,
         opt.players,
@@ -283,6 +302,7 @@ def parallel_verify(
             (
                 i,
                 q_network,
+                verifier.freezer,
                 all_combs,
                 divided_id[i],
                 opt.players,
@@ -354,7 +374,8 @@ if __name__ == "__main__":
     else:
         test_list = list(id_input_map.keys())
 
-    v = Verifier(8, all_combs)
+    freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
+    v = Verifier(8, all_combs, freezer)
 
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
