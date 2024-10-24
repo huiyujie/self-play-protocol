@@ -164,6 +164,16 @@ def launch_verify(
             actions = []
             for p_idx in range(players):
                 action = get_action(time_steps[p_idx].observation, action_cache)
+
+                # if the node crashed
+                if p_idx in envs[0].crash_nodes:
+                    actions.append(int(PBState.State.Lost.value))
+                    action_step = policy_step.PolicyStep(
+                        action=int(PBState.State.Lost.value)
+                    )
+                    action_steps.append(action_step)
+                    continue
+
                 if action is None:
                     if is_gt:
                         action = gt_action(
