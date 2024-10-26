@@ -15,41 +15,23 @@ class ActionFreezer:
         self.protocol = protocol
         self.enable_freeze = enable_freeze
 
-    def apply_freeze_rules(self, state):
-        return self.freeze_action(state)
+    def apply_freeze_rules(self, state, players):
+        return self.freeze_action(state, players)
 
     def is_freezed(self):
         return self.enable_freeze
 
 
 # Define any customized freeze_action function here
-def primary_backup_freeze_action_rules(state):
-    # rule1
-    if np.array_equal(
-        state,
-        [
-            PBState.LocalOne.value,
-            PBState.Dummy.value,
-            PBState.LocalOne.value,
-            PBState.Dummy.value,
-            PBState.LocalOne.value,
-            PBState.Dummy.value,
-        ],
-    ):
+def primary_backup_freeze_action_rules(state, players):
+    # input_1 to be freezed: all local one
+    input_1 = [PBState.LocalOne.value, PBState.Dummy.value] * players
+    if np.array_equal(state, input_1):
         return PBState.DoNothing_One.value
 
-    # rule2
-    if np.array_equal(
-        state,
-        [
-            PBState.LocalZero.value,
-            PBState.Dummy.value,
-            PBState.LocalZero.value,
-            PBState.Dummy.value,
-            PBState.LocalZero.value,
-            PBState.Dummy.value,
-        ],
-    ):
+    # input_2 to be freezed: all local zero
+    input_2 = [PBState.LocalZero.value, PBState.Dummy.value] * players
+    if np.array_equal(state, input_2):
         return PBState.DoNothing_Zero.value
 
     return None

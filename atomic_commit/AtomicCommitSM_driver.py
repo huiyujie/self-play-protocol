@@ -59,7 +59,7 @@ def collect_data(
 
                 # Freeze some states to choose the desired action all the time
                 if freezer.is_freezed():
-                    action = freezer.apply_freeze_rules(time_steps[i].observation)
+                    action = freezer.apply_freeze_rules(time_steps[i].observation.tolist(), players)
                     if action is not None:
                         actions.append(action)
                         new_action_step = action_step.replace(action=np.array(action, dtype=np.int32))

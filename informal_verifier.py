@@ -182,7 +182,7 @@ def launch_verify(
                     else:
                         if freezer.is_freezed():
                             action = freezer.apply_freeze_rules(
-                                time_steps[p_idx].observation
+                                time_steps[p_idx].observation.tolist(), players
                             )
                         if action is None:
                             action = custom_action(
