@@ -371,11 +371,13 @@ if __name__ == "__main__":
     id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     if opt.test_id is not None:
         test_list = [opt.test_id]
+        num_process = 1
     else:
         test_list = list(id_input_map.keys())
+        num_process = 8
 
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
-    v = Verifier(8, all_combs, freezer)
+    v = Verifier(num_process, all_combs, freezer)
 
     ProtocolEnv = class_map.get(opt.protocol)[0]
     Protocol = class_map.get(opt.protocol)[1]
