@@ -1,5 +1,6 @@
 from tf_agents.environments import tf_py_environment
 from MultiSM import MultiStateMachine
+from action_freezer import ActionFreezer
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from informal_verifier import Verifier, informal_verify
 from primary_backup.generate_combs import generate_all_combs
@@ -69,7 +70,8 @@ def generate_from_verifier(opt, agent):
     else:
         test_list = list(id_input_map.keys())
 
-    v = Verifier(8, all_combs)
+    freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
+    v = Verifier(8, all_combs, freezer)
 
     res, failed_cases = informal_verify(
         opt,
@@ -81,7 +83,7 @@ def generate_from_verifier(opt, agent):
         is_testall=True,
         is_log=True,
         is_verbose=opt.verbose,
-        is_gt=False,
+        is_gt=True,
     )
 
 
