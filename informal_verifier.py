@@ -121,6 +121,7 @@ def launch_verify(
     num_round,
     protocol,
     shared_action_cache,
+    lock,
     is_testall=True,
     is_log=False,
     verbose=False,
@@ -224,15 +225,17 @@ def launch_verify(
         assert failed_cnt == len(failed)
 
     if verbose:
-        for round in state_action:
-            print(f"Round {round} Observation-Action Mapping:")
-            for obs in state_action[round]:
-                print(f"{obs}: {state_action[round][obs]}")
+        with lock:
+            for round in state_action:
+                for obs in state_action[round]:
+                    if obs not in shared_action_cache[round]:
+                        shared_action_cache[round][obs] = state_action[round][obs]
 
     if is_log:
-        for obs in action_cache:
-            if obs not in shared_action_cache:
-                shared_action_cache[obs] = action_cache[obs]
+        with lock:
+            for obs in action_cache:
+                if obs not in shared_action_cache:
+                    shared_action_cache[obs] = action_cache[obs]
 
     return failed
 
@@ -295,6 +298,10 @@ def parallel_verify(
 
     manager = multiprocessing.Manager()
     shared_action_cache = manager.dict()
+    if is_verbose:
+        for i in range(opt.rounds):
+            shared_action_cache[i + 1] = manager.dict()
+    lock = manager.Lock()
 
     results = [
         verifier.pool.apply_async(
@@ -309,6 +316,7 @@ def parallel_verify(
                 opt.rounds,
                 opt.protocol,
                 shared_action_cache,
+                lock,
                 is_testall,
                 is_log,
                 is_verbose,
@@ -319,6 +327,13 @@ def parallel_verify(
     ]
     for r in results:
         failed.extend(r.get())
+
+    if is_verbose:
+        for round in shared_action_cache:
+            print(f"Round {round} mapping")
+            sub_dict = dict(shared_action_cache[round])
+            for obs in sub_dict:
+                print(f"{obs}:{sub_dict[obs]}")
 
     if is_log:
         for obs in shared_action_cache:
@@ -340,6 +355,9 @@ def informal_verify(
     is_verbose=False,
     is_gt=False,
 ):
+    assert (
+        (is_log and is_verbose) is False
+    )  # cannot have both flags on becuase shared_action_cache would have different structure
     return parallel_verify(
         opt,
         q_network,
