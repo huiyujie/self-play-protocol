@@ -14,3 +14,4 @@
 - pb_3p_v4.0: history encoded, force all 1st round to be correct
 - pb_3p_v4.1: history encoded, force all 1st that include localone goes to donothing_one
 - pb_3p_v4.2: history encoded, force all localone goes to donothing_one
+- pb_4p_v5.2/3: history encoded, freeze actions of 2 input states in 1st round, not working
