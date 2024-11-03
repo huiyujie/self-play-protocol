@@ -121,6 +121,7 @@ def launch_verify(
     num_round,
     protocol,
     shared_action_cache,
+    shared_state_cnt,
     lock,
     is_testall=True,
     is_log=False,
@@ -138,6 +139,7 @@ def launch_verify(
     for i in range(num_round):
         state_action[i + 1] = {}
     action_cache = {}
+    state_cnt = {}
 
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
@@ -151,6 +153,7 @@ def launch_verify(
     failed = []
     # traverse all possible input space
     for key in combs_key:
+        all_obs = [[] for _ in range(players)]
         input_setting = all_combs[key]
         log(this_func, f"input: {input_setting}")
         Protocol.reset_envs(envs, players, input=input_setting)
@@ -198,15 +201,21 @@ def launch_verify(
                 action_step = policy_step.PolicyStep(action=action)
                 action_steps.append(action_step)
                 actions.append(action)
-                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
-                # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
-                # action_step.action)]}")
+                all_obs[p_idx].append(time_steps[p_idx].observation.tolist())
             log(this_func, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
                 next_time_steps[p_idx] = envs[p_idx].step(action_steps[p_idx])
 
             time_steps = next_time_steps[:]
+
+        for index, ts in enumerate(time_steps):
+            if ts.reward < 0:
+                for obs in all_obs[index]:
+                    if hash_observation(obs) in state_cnt:
+                        state_cnt[hash_observation(obs)] += 1
+                    else:
+                        state_cnt[hash_observation(obs)] = 1
 
         # check final time_steps to check if the model is correct
         for ts in time_steps:
@@ -236,6 +245,13 @@ def launch_verify(
             for obs in action_cache:
                 if obs not in shared_action_cache:
                     shared_action_cache[obs] = action_cache[obs]
+
+    with lock:
+        for obs in state_cnt:
+            if obs in shared_state_cnt:
+                shared_state_cnt[obs] += state_cnt[obs]
+            else:
+                shared_state_cnt[obs] = state_cnt[obs]
 
     return failed
 
@@ -298,6 +314,7 @@ def parallel_verify(
 
     manager = multiprocessing.Manager()
     shared_action_cache = manager.dict()
+    shared_state_cnt = manager.dict()
     if is_verbose:
         for i in range(opt.rounds):
             shared_action_cache[i + 1] = manager.dict()
@@ -316,6 +333,7 @@ def parallel_verify(
                 opt.rounds,
                 opt.protocol,
                 shared_action_cache,
+                shared_state_cnt,
                 lock,
                 is_testall,
                 is_log,
@@ -339,6 +357,10 @@ def parallel_verify(
         for obs in shared_action_cache:
             formatted_obs = obs.replace("[", "").replace("]", "").replace(" ", ",")
             print(f"{formatted_obs}:{shared_action_cache[obs]}")
+
+    sorted_state_cnt = dict(sorted(shared_state_cnt.items(), key=lambda item: item[1], reverse=True))
+    for obs in sorted_state_cnt:
+        print(f"{obs}:{sorted_state_cnt[obs]}")
 
     return len(failed) == 0, failed
 

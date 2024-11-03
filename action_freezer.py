@@ -25,14 +25,22 @@ class ActionFreezer:
 # Define any customized freeze_action function here
 def primary_backup_freeze_action_rules(state, players):
     # input_1 to be freezed: all local one
-    input_1 = [PBState.LocalOne.value, PBState.Dummy.value] * players
-    if np.array_equal(state, input_1):
-        return PBState.DoNothing_One.value
+    # input_1 = [PBState.LocalOne.value, PBState.Dummy.value] * players
+    # if np.array_equal(state, input_1):
+    #     return PBState.DoNothing_One.value
 
-    # input_2 to be freezed: all local zero
-    input_2 = [PBState.LocalZero.value, PBState.Dummy.value] * players
-    if np.array_equal(state, input_2):
-        return PBState.DoNothing_Zero.value
+    # # input_2 to be freezed: all local zero
+    # input_2 = [PBState.LocalZero.value, PBState.Dummy.value] * players
+    # if np.array_equal(state, input_2):
+    #     return PBState.DoNothing_Zero.value
+    
+    input_3 = [6, 7, 6, 7, 6, 7, 5, 7]
+    if np.array_equal(state, input_3):
+        return PBState.Zero.value
+    
+    input_4 = [6, 7, 6, 7, 6, 7, 4, 7]
+    if np.array_equal(state, input_4):
+        return PBState.Zero.value
 
     return None
 
