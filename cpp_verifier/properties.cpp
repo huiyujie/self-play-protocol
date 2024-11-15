@@ -60,6 +60,7 @@ z3::expr atomic_commit(z3::expr_vector start_states, z3::expr_vector end_states,
         }
     }
     z3::expr any_lost = z3::mk_or(or_expr);
+    // std::cout << Z3_ast_to_string(any_lost.ctx(), any_lost) << std::endl;
 
     // Rule1: If there is NOT a lost message, then all local commits shoudl result in all commits
     // Any COMMIT at both rounds

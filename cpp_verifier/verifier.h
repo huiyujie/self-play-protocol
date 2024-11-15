@@ -8,6 +8,7 @@
 #include "properties.h"
 #include "states.h"
 #include "transition.h"
+#include <set>
 
 class SMVerifier {
    public:
@@ -18,8 +19,8 @@ class SMVerifier {
     int num_rounds;
     int encode_id;
     // flag to indicate whether the history is encoded in the input, no command line argument so far
-    // By default, it is true
-    bool is_history_encoded = true;
+    // By default, it is true 
+    bool is_history_encoded = false;
     std::string protocol_name;
     std::vector<TransitionZ3Ptr> my_transitions;
 
@@ -66,7 +67,7 @@ class SMVerifier {
     /*
      mode = 1: Encode node id at the beginning of input
     */
-    std::vector<TransitionPtr> read_from_transitions_file(const std::string& path);
+    std::map<std::string,std::set<TransitionPtr>> read_from_transitions_file(const std::string& path,State state);
 
     void add_transitions(const std::vector<TransitionPtr>& transitions);
 

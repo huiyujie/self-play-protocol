@@ -2,10 +2,28 @@
 
 #include <fstream>
 #include <iostream>
+#include <set>
+#include <algorithm>
 
 #include "properties.h"
 #include "util.h"
 #include "z3_util.h"
+
+void print_z3_vector(z3::expr_vector vec){
+    for(int i=0;i<vec.size();i+=1){
+        std::cout << Z3_ast_to_string(vec[i].ctx(), vec[i]) << ",";
+    }
+    std::cout<<std::endl;
+}
+void print_z3_Ptr(std::vector<TransitionZ3Ptr> vec){
+    for(int i=0;i<5;i+=1){
+        std::cout<<"Transition:"<<std::endl;
+        std::cout <<vec[i]->id<<",";
+        print_z3_vector(vec[i]->combs);
+        std::cout << Z3_ast_to_string(vec[i]->action.ctx(), vec[i]->action) << std::endl;
+    }
+    std::cout<<std::endl;
+}
 
 void SMVerifier::build_state_mapping(const std::vector<std::string>& states) {
     for (int i = 0; i < states.size(); ++i) {
@@ -43,7 +61,12 @@ SMVerifier::SMVerifier(const std::vector<std::string>& states, std::string& prot
     build_protocol_mapping();
 }
 
-std::vector<TransitionPtr> SMVerifier::read_from_transitions_file(const std::string& path) {
+std::map<std::string,std::set<TransitionPtr>> SMVerifier::read_from_transitions_file(const std::string& path,State state) {
+    std::map<std::string,std::set<TransitionPtr>> splits;
+    for(int i=0;i<state.initial.size();i+=1){
+        splits[state.initial[i]]=std::set<TransitionPtr>();
+    }
+    std::cout<<"Map size: "<<splits.size()<<std::endl;
     std::vector<TransitionPtr> transitions;
     std::ifstream file(path);
     std::string str;
@@ -60,11 +83,27 @@ std::vector<TransitionPtr> SMVerifier::read_from_transitions_file(const std::str
             for (int i = 1; i < inputs.size(); ++i) comb.push_back(value_name_mapping[inputs[i]]);
         }
         std::string action = value_name_mapping[edge[1]];
-
         TransitionPtr transition = std::make_shared<Transition>(comb, action, id);
+        // std::cout<<"Inside read transitions"<<std::endl;
+        if(std::find(state.initial.begin(), state.initial.end(), std::string(inputs[0])) != state.initial.end())
+        {
+            std::cout<<"Inside if"<<std::endl;
+            splits[inputs[0]].insert(transition);
+        }
+        if(std::find(state.initial.begin(), state.initial.end(), std::string(inputs[1])) != state.initial.end())
+        {
+            std::cout<<"Inside if"<<std::endl;
+            splits[inputs[1]].insert(transition);
+        }
+        if(std::find(state.initial.begin(), state.initial.end(), std::string(inputs[2])) != state.initial.end())
+        {
+            std::cout<<"Inside if"<<std::endl;
+            splits[inputs[2]].insert(transition);
+        }
+        // splits[inputs[0]].insert(transition);
         transitions.push_back(transition);
     }
-    return transitions;
+    return splits;
 }
 
 void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) {
@@ -79,6 +118,8 @@ void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) 
         }
         my_transitions.push_back(tran_z3);
     }
+    std::cout<<"Transitions:"<<std::endl;
+    print_z3_Ptr(my_transitions);
 }
 
 bool SMVerifier::verify() {
@@ -113,6 +154,8 @@ void SMVerifier::run_protocol(State state) {
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
     std::vector<z3::expr_vector> prev_states;
+    std::cout<<"Printing start states :"<<std::endl;
+    print_z3_vector(start_states);
     for (int i = 0; i < num_rounds; ++i) {
         std::vector<z3::expr_vector> out_states = message_exchange(i, prev_actions);
         all_messages.push_back(out_states);
@@ -124,7 +167,7 @@ void SMVerifier::run_protocol(State state) {
     z3::expr_vector end_states = prev_actions;
 
     solver.add(z3::mk_and(constrains));
-
+    std::cout<<"\nTransitions size:"<<my_transitions.size()<<std::endl;
     std::cout << "Add protocol constraints" << std::endl;
     PropertyFn properties = get_property_fn(protocol_name);
     if (properties) {
@@ -135,6 +178,18 @@ void SMVerifier::run_protocol(State state) {
         solver.add(protocol_constraints(all_decisions, all_messages, *this));
     }
 }
+
+// std::map<std::string,std::vector<TransitionPtr>>SMVerifier:: splitTransitions(State state){
+//     std::map<std::string,std::vector<TransitionPtr>> splits;
+//     for(int i=0;i<state.all.size();i+=1){
+//         splits[state.all[i]].push_back(std::make_shared<Transition>());
+//     }
+//     for(int i=0;i<my_transitions.size();i+=1){
+//         splits[my_transitions[i]->].push_back()
+//     }
+
+//     return NULL;
+// }
 
 void SMVerifier::initialize_states(State state) {
     // start types
@@ -164,7 +219,16 @@ z3::expr_vector SMVerifier::start() {
     constrains.push_back(z3::mk_and(and_expr));
     return start;
 }
-
+/*
+Summary
+out_states Initialization: Initializes states for each node’s messages for the current round.
+Message Constraints: Creates constraints based on possible message loss:
+If i != j and lost_types is non-empty, the message can either reflect the previous action or a lost message type.
+Otherwise, the message reflects the previous action directly.
+Return: The function returns out_states, which contains the possible states of all messages after accounting for potential message loss.
+This function helps to model the possible outcomes of message exchanges in a round, including scenarios where messages may be lost. It uses Z3 expressions to define these possibilities for symbolic verification.
+It will check if there are any lost types in that protocol. If there are any, it will check if the out_state between that pair of nodes is equal to any of the lost types and add an or condition for that.
+*/
 std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, const z3::expr_vector& prev_actions) {
     std::vector<z3::expr_vector> out_states;
     for (int i = 0; i < num_nodes; ++i) {
@@ -172,8 +236,12 @@ std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, const z3::e
         name << "m" << round << "n" << i << "s";
         out_states.push_back(create_states(name.str()));
     }
-
+    std::cout<<std::endl<<"Size: "<<out_states.size()<<std::endl;
     for (int i = 0; i < num_nodes; ++i) {
+        std::cout<<std::endl<<"Previous actions"<<std::endl;
+        print_z3_vector(prev_actions);
+        std::cout<<std::endl<<std::endl<<"Out states"<<std::endl;
+        print_z3_vector(out_states[i]);
         for (int j = 0; j < num_nodes; ++j) {
             z3::expr_vector or_expr(context);
             if (i != j && lost_types.size() > 0) {
@@ -188,6 +256,8 @@ std::vector<z3::expr_vector> SMVerifier::message_exchange(int round, const z3::e
             }
             constrains.push_back(z3::mk_or(or_expr));
         }
+        std::cout<<"Constraints:"<<std::endl;
+        print_z3_vector(constrains);
     }
 
     return out_states;
