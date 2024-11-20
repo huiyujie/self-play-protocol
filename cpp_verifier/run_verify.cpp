@@ -3,14 +3,7 @@
 #include "verifier.h"
 #include <omp.h>
 
-void finalize_results(std::vector<bool> results,int start_states_count){
-    int cnt = 0;
-    #pragma omp parallel for reduction(+:cnt)
-    for (int i = 0; i < results.size(); i++) {
-        if (results[i] == true) {
-            cnt += 1;
-        }
-    }
+void finalize_results(int cnt,int start_states_count){
     std::cout<<"\nResults:"<<std::endl;
     if (cnt<start_states_count) {
         std::cout << "System is sat, so there ARE inputs that violate correctness:" << std::endl;
@@ -37,17 +30,19 @@ int main(int argc, char *argv[]) {
     std::cout << "Adding transitions" << std::endl;
     ver.add_transitions(ver.read_from_transitions_file(transition_file));
     std::cout << "Asserting protocol" << std::endl;
+
     ver.initialize_states(state);
-    bool fail_flag=false;
-    std::vector<bool> results;
-    #pragma omp parallel for
+    // Executing the protocol and verification process in parallel and collecting the success results into a counter to make a decision on the final result.
+    int cnt = 0;
+    #pragma omp parallel for reduction(+:cnt)
     for(int i=0;i<ver.get_start_types().size();i+=1){
         std::cout<<"\nStart state: "<<ver.get_start_types()[i]<<std::endl;
         ver.run_protocol(state,i);
         std::cout << "Verifying" << std::endl;
-        #pragma omp critical
-        results.push_back(ver.verify());
+        if(ver.verify()){
+            cnt += 1;
+        }
     }
-    finalize_results(results,ver.get_start_types().size());
+    finalize_results(cnt,ver.get_start_types().size());
     Z3_finalize_memory();
 }
