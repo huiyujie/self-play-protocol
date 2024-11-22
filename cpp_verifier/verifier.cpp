@@ -84,31 +84,25 @@ void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) 
 bool SMVerifier::verify() {
     auto result = solver.check();
     if (result == z3::sat) {
-        std::cout << "system is sat, so there ARE inputs that violate correctness:" << std::endl;
-        std::cout << "protocol is INCORRECT" << std::endl;
         z3::model model = solver.get_model();
         print_model(model, num_nodes, num_rounds, context);
         std::cout << "Solver statistics:" << std::endl;
         std::cout << solver.statistics() << std::endl;
         return false;
     } else if (result == z3::unsat) {
-        std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
-        std::cout << "protocol is CORRECT" << std::endl;
         return true;
     } else {
-        std::cout << "unknown solution: couldn't identify whether there was a solution" << std::endl;
         return false;
     }
 }
 
-void SMVerifier::run_protocol(State state) {
+void SMVerifier::run_protocol(State state,int start_index) {
     // Push type expression to corresponding expr_vector
     std::cout << "Initialize states" << std::endl;
-    initialize_states(state);
 
     // Create start states
     std::cout << "Create start states" << std::endl;
-    z3::expr_vector start_states = start();
+    z3::expr_vector start_states = start(start_index);
 
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
@@ -147,7 +141,7 @@ void SMVerifier::initialize_states(State state) {
     for (auto s : state.decision) decision_types.push_back(get_type(s));
 }
 
-z3::expr_vector SMVerifier::start() {
+z3::expr_vector SMVerifier::start(int start_index) {
     z3::expr_vector start = create_states("s_n");
 
     // Add constrains for start states
@@ -155,6 +149,11 @@ z3::expr_vector SMVerifier::start() {
     for (int i = 0; i < start.size(); ++i) {
         z3::expr s = start[i];
         z3::expr_vector or_expr(context);
+        if(i==0){
+            z3::expr conj = s==start_types[start_index];
+            and_expr.push_back(conj);
+            continue;
+;       }
         for (int j = 0; j < start_types.size(); ++j) {
             z3::expr conj = s == start_types[j];
             or_expr.push_back(conj);
