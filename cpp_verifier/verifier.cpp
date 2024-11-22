@@ -149,8 +149,16 @@ z3::expr_vector SMVerifier::start(int start_index) {
     for (int i = 0; i < start.size(); ++i) {
         z3::expr s = start[i];
         z3::expr_vector or_expr(context);
-        z3::expr conj = s == start_types[start_index];
-        and_expr.push_back(conj);
+        if(i==0){
+            z3::expr conj = s==start_types[start_index];
+            and_expr.push_back(conj);
+            continue;
+;       }
+        for (int j = 0; j < start_types.size(); ++j) {
+            z3::expr conj = s == start_types[j];
+            or_expr.push_back(conj);
+        }
+        and_expr.push_back(z3::mk_or(or_expr));
     }
     constrains.push_back(z3::mk_and(and_expr));
     return start;
