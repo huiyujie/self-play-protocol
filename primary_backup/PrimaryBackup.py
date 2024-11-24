@@ -45,7 +45,7 @@ def step_envs(envs, actions, players, input=None):
 
     if current_round == num_round:
         for env in envs:
-            env.states = actions[:]
+            # env.states = actions[:]
             env._done = True
     else:
         insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)

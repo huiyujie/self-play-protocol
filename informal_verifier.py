@@ -2,6 +2,7 @@ import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
+from model import AlphaNet
 from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
@@ -26,10 +27,10 @@ import numpy as np
 from multiprocessing import Pool
 import os
 
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # INFO and WARNING messages are not printed
 import tensorflow as tf
 
-tf.get_logger().setLevel("INFO")
+tf.get_logger().setLevel("ERROR")
 
 
 class_map = {
@@ -88,6 +89,13 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
         update_map(time_step.observation.tolist(), index, logits, mapping, round)
     return index
 
+def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
+    obs = tf.expand_dims(time_step.observation, 0)
+    values, _ = q_net(obs)
+    index = np.argmax(values)
+    if verbose:
+        update_map(time_step.observation.tolist(), index, values, mapping, round)
+    return index
 
 def update_map(state, action, logits, mapping, round):
     obs_list = hash_observation(state)
@@ -146,6 +154,9 @@ def launch_verify(
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
+    curr_model = AlphaNet(players * 2, 4)
+    curr_model.load(q_network)
+
     failed_cnt = 0
     failed = []
     # traverse all possible input space
@@ -185,9 +196,9 @@ def launch_verify(
                                 time_steps[p_idx].observation.tolist(), players
                             )
                         if action is None:
-                            action = custom_action(
+                            action = mcts_custom_action(
                                 time_steps[p_idx],
-                                q_network,
+                                curr_model.model,
                                 protocol,
                                 state_action,
                                 envs[p_idx].current_round,
@@ -395,7 +406,7 @@ if __name__ == "__main__":
     s = time.time()
     res, failed_cases = informal_verify(
         opt,
-        agent._q_network,
+        opt.load_dir,
         v,
         all_combs,
         test_list,
@@ -405,10 +416,8 @@ if __name__ == "__main__":
         is_verbose=opt.verbose,
     )
     e = time.time()
-    if opt.verbose:
-        for case_id in failed_cases:
-            print(case_id)
-            print(id_input_map[case_id])
+
+
     print(f"elapsed time: {e - s} seconds")
     print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
     v.finish()
