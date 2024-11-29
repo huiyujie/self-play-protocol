@@ -10,13 +10,12 @@ print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import tensorflow as tf
 import random
 import numpy as np
-from Database import Database
 from Enviroment import EnvManager
 from MCTS import MCTS
 from model import AlphaNet
 from utils import log, parse_arg
+from primary_backup.State import State
 from action_freezer import ActionFreezer
-from tensorflow.keras.models import Sequential
 from informal_verifier import Verifier, informal_verify
 from primary_backup.generate_combs import PBInfo, generate_all_combs
 
@@ -25,18 +24,24 @@ tf.get_logger().setLevel("ERROR")
 
 
 def prepare_train_data(
-    train_samples, env_mgr, model, actions, states, policies, reward
+    train_samples, env_mgr, model, actions, states, policies, rewards
 ):
+    func = "prepare_train_data"
     assert len(states) == len(policies)
-    for i in range(len(states)):
-        np_state = np.array(states[i]).reshape(1, -1)
-        value, _ = model.predict(np_state)
-        value_target = np.squeeze(value)
-        value_target[actions[i]] = reward
-        train_samples.append((states[i], policies[i], value_target))
-        if states[i] == [6, 7, 6, 7, 6, 7]:
-            print(
-                f"state: {states[i]}, action: {actions[i]}, policy: {policies[i]}, value_target: {value_target}"
+    assert len(states[0]) == len(actions[0])
+    for round in range(len(states)):
+        for i in range(len(states[round])):
+            if actions[round][i] is State.Lost.value:
+                continue
+            np_state = np.array(states[round][i]).reshape(1, -1)
+            value, _ = model.predict(np_state)
+            value_target = np.squeeze(value)
+            value_target[actions[round][i]] = rewards[i]
+            train_samples.append((states[round][i], policies[round][i], value_target))
+            log(
+                func,
+                1,
+                f"Store train sample: {states[round][i]}, {policies[round][i]}, {value_target}",
             )
 
 
@@ -44,34 +49,33 @@ def self_play(opt, model):
     func = "self_play"
     players = opt.players
     train_samples = []
-    for self_play_idx in range(100):
+    for self_play_idx in range(10):
         env_mgr = EnvManager(players, opt.protocol)
         env_mgr.init()
         mcts = MCTS(model, players, env_mgr.get_crash_nodes())
-        states = []
-        policies = []
-        actions = []
+        states = [[] for _ in range(opt.rounds)]
+        policies = [[] for _ in range(opt.rounds)]
+        actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
-            action, pi_target = mcts.execute(env_mgr, 200)
+            current_round = env_mgr.get_zero_based_round()
+            action, pi_target = mcts.execute(env_mgr, 400)
 
-            log(func, f"pi: {pi_target}")
-            log(func, f"selected move, actions: {action}")
+            log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
-                if i in env_mgr.get_alive_nodes():
-                    states.append(env_mgr.get_env(i).states)
-                    policies.append(pi_target[i])
-                    actions.append(action[i])
+                states[current_round].append(env_mgr.get_env(i).states)
+                policies[current_round].append(pi_target[i])
+                actions[current_round].append(action[i])
             env_mgr.step(action)
+            if env_mgr.is_done():
+                break
             mcts.update_tree(env_mgr, action)
+        env_mgr.print_current_states()
         mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
-        log(func, f"rewards: {rewards}")
+        log(func, 1, f"rewards: {rewards}")
         prepare_train_data(
             train_samples, env_mgr, model, actions, states, policies, rewards
         )
-        log(func, f"train_samples: {train_samples}")
-        if self_play_idx == 5:
-            exit()
     return train_samples
 
 
@@ -124,6 +128,8 @@ def main():
 
     # Init model
     curr_model = AlphaNet(opt.players * 2, 4)
+    if opt.load_dir:
+        curr_model.load(opt.load_dir)
 
     # Generate all inputs
     all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
@@ -131,11 +137,13 @@ def main():
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
     v = Verifier(1, all_combs, freezer)
-    for iter_idx in range(30):
+    for iter_idx in range(500):
+        if iter_idx % 10 == 0:
+            print(f"Iteration: {iter_idx}")
         train_data = self_play(opt, curr_model)
-        curr_model.train(train_data, 1)
+        curr_model.train(train_data, 10)
 
-        sample_prediction(curr_model)
+        # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)
         pass_all, failed_cases = evaluate(opt, v)

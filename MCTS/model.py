@@ -73,9 +73,9 @@ class AlphaNet:
         states = np.array(states)
         policies = np.array(policies)
         values = np.array(values)
-        log(func, f"states: {states}")
-        log(func, f"policies: {policies}")
-        log(func, f"values: {values}")
+        log(func, 2, f"states: {states}")
+        log(func, 2, f"policies: {policies}")
+        log(func, 2, f"values: {values}")
         targets = {"value_head": values, "policy_head": policies}
         fit = self.model.fit(
             states, targets, epochs=epochs, verbose=2, validation_split=0, batch_size=32

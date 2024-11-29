@@ -15,9 +15,12 @@ from config import SUPPORT_PROTOCOLS
 
 if os.getenv("LOG") == "1":
     ENABLE = True
+    LEVEL = 1
+elif os.getenv("LOG") == "2":
+    ENABLE = True
+    LEVEL = 2
 else:
     ENABLE = False
-LEVEL = 1
 
 
 def parse_arg():
@@ -132,8 +135,8 @@ def print_digit_information():
     print(msg)
 
 
-def log(func, message):
-    if ENABLE:
+def log(func, level, message):
+    if ENABLE and level <= LEVEL:
         print(f"[{func}] {message}")
     else:
         pass

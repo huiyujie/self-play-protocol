@@ -3,7 +3,7 @@ import numpy as np
 import copy
 from Enviroment import EnvManager
 from primary_backup.State import State
-from util import get_min
+from util import get_min_pi_softmax, get_min_w, softmax
 from utils import log
 
 
@@ -89,19 +89,22 @@ class MCTS:
         return policies, values
 
     # Update Q value and visit count of all visited nodes
-    def backprop(self, visited_nodes, r, players):
+    def backprop(self, visited_nodes, rewards, players):
         for node in visited_nodes:
             node.n += 1
             if node.action is None:  # The root node
                 continue
             for i in range(players):
                 if node.action[i] != State.Lost.value:
-                    node.w[i] += r
+                    node.w[i] += rewards[i]
 
     def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
         sum_n = np.sqrt(parent.parent.n)
         pnw = np.array(
-            [[get_min(child.p), child.n, get_min(child.w)] for child in parent.childs]
+            [
+                [get_min_pi_softmax(child.p), child.n, get_min_w(child.w)]
+                for child in parent.childs
+            ]
         )
         p = pnw[:, 0]  # priors
         n = pnw[:, 1]  # visit count
@@ -131,13 +134,18 @@ class MCTS:
                 if count[i][j] > 0:
                     target[i][j] /= count[i][j]
 
+        # Apply softmax to pi training target
+        for i in range(env_mgr.players):
+            target[i] = softmax(target[i])
+
         return target
 
     def select_move(self, childs):
         n = np.array([child.n for child in childs])
-        log("MCTS: select_move", f"n: {n}")
+        log("MCTS: select_move", 1, f"n: {n}")
         pi = n / np.sum(n)
-        idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
+        # idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
+        idx = np.argmax(pi)
         return idx, pi
 
     def policy(self, env_mgr: EnvManager, visited_nodes):
@@ -149,9 +157,8 @@ class MCTS:
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
-                log(func, "Reach leaf nodes, expand the tree")
                 actions = env_mgr.get_actions()  # get possible actions
-                log(func, actions)
+                log(func, 2, actions)
                 ps, ws = self.compute_mcts_wp(
                     env_mgr, actions
                 )  # compute policy and value
@@ -159,11 +166,10 @@ class MCTS:
                     MCTSNode(a, ps[i], env_mgr.players, {})
                     for i, a in enumerate(actions)
                 ]
-                return node, 0
+                return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, None, ucb_c=0.5)
+            ucb = self.get_ucb(node, None, ucb_c=1)
             idx = np.argmax(ucb)
-            log(func, f"selected action: {node.childs[idx].action}, idx: {idx}")
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
             # _, ws = self.compute_mcts_wp(env_mgr, [node.action])
@@ -179,23 +185,23 @@ class MCTS:
                 node.crashed_nodes_map[key] = crash_node
                 node = crash_node
 
-        reward = env_mgr.get_rewards()
+        rewards = env_mgr.get_rewards()
 
-        return node, reward
+        return node, rewards
 
     def execute(self, env_mgr, iterations):
         func = "MCTS: execute"
         for i in range(iterations):
-            log(func, f"####Iteration {i}#####")
+            log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
             cenv_mgr = copy.deepcopy(
                 env_mgr
             )  # copy env_mgr to avoid changing the original one
-            _, reward = self.policy(cenv_mgr, policy_nodes)
-            self.backprop(policy_nodes, reward, env_mgr.players)
+            _, rewards = self.policy(cenv_mgr, policy_nodes)
+            self.backprop(policy_nodes, rewards, env_mgr.players)
 
             for node in policy_nodes:
-                log(func, node)
+                log(func, 2, node)
 
         # select move
         idx, pi = self.select_move(self.sub_root.childs)
@@ -208,22 +214,22 @@ class MCTS:
     def update_tree(self, env_mgr, action):
         # Get MCTSNode based on action
         if len(self.sub_root.childs) == 0:
-            log("MCTS: update_tree", "Action not found in tree, expand the tree")
+            log("MCTS: update_tree", 1, "Action not found in tree, expand the tree")
             self.sub_root.childs = [MCTSNode(action, 1, env_mgr.players, {})]
             self.sub_root = self.sub_root.childs[0]
         else:
             for child in self.sub_root.childs:
                 if child.action == action:
-                    log("MCTS: update_tree", "Action found in tree")
+                    log("MCTS: update_tree", 1, "Action found in tree")
                     self.sub_root = child
 
         key = tuple(env_mgr.get_crash_nodes())
         if key in self.sub_root.crashed_nodes_map:
-            log("MCTS: update_tree", "Find next CrashNode")
+            log("MCTS: update_tree", 1, "Find next CrashNode")
             self.sub_root = self.sub_root.crashed_nodes_map[key]
             return
         else:
-            log("MCTS: update_tree", "Create new CrashNode")
+            log("MCTS: update_tree", 1, "Create new CrashNode")
             crash_node = CrashNode(self.sub_root, key)
             self.sub_root.crashed_nodes_map[key] = crash_node
             self.sub_root = crash_node
@@ -233,7 +239,8 @@ class MCTS:
 
     def visualize_tree(self, root, level=0):
         if isinstance(root, MCTSNode):
-            print("\t" * level, root)
+            if root.n > 0:
+                print("\t" * level, root)
             for crash_child in root.crashed_nodes_map.values():
                 self.visualize_tree(crash_child, level + 1)
         elif isinstance(root, CrashNode):

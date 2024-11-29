@@ -12,8 +12,8 @@ is_memory: whether use memorized value as trainning target
 """
 
 REWARDS = {
-    "Bad": -20,
-    "Good": [5] * 10,
+    "Bad": -1,
+    "Good": [1] * 1,
     "Neutral": -1,
 }
 ALL_COMMITS_RATIO = 0.5

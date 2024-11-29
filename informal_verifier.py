@@ -162,7 +162,7 @@ def launch_verify(
     # traverse all possible input space
     for key in combs_key:
         input_setting = all_combs[key]
-        log(this_func, f"input: {input_setting}")
+        log(this_func, 2, f"input: {input_setting}")
         Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
         next_time_steps = [None] * players
@@ -170,7 +170,7 @@ def launch_verify(
             time_steps[p_idx] = envs[p_idx].reset()
         while not time_steps[0].is_last():
             for ts in time_steps:
-                log(this_func, f"{ts.observation}")
+                log(this_func, 2, f"{ts.observation}")
             action_steps = []
             actions = []
             for p_idx in range(players):
@@ -211,7 +211,7 @@ def launch_verify(
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
                 # action_step.action)]}")
-            log(this_func, f"action selected: {actions}")
+            log(this_func, 2, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
                 next_time_steps[p_idx] = envs[p_idx].step(action_steps[p_idx])

@@ -74,7 +74,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     if input is not None:
         crash, alive, r_comb = input.get_crash_info(round)
         new_crashed_nodes = crash
-    log(this_func, f"new crashed nodes: {new_crashed_nodes}")
+    log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()
 
@@ -101,6 +101,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
             for crash_id, crash_node in enumerate(crash):
                 log(
                     this_func,
+                    2,
                     f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}",
                 )
                 if r_comb[alive_id][crash_id] == 0:
