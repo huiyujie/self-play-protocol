@@ -112,8 +112,8 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         final_messages[i] = env.states[:]
 
     # Insert history states of each node and update node state
-    for env in envs:
-        env.states = insert_history(env, env.states)
+    for i, env in enumerate(envs):
+        env.states = [i] + insert_history(env, env.states)
 
     # Update crash_nodes
     crash_nodes.update(set(new_crashed_nodes))

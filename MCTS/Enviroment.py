@@ -78,6 +78,10 @@ class EnvManager:
     def get_env(self, id):
         assert id < self.players
         return self.envs[id]
+
+    def get_states(self, id):
+        assert id < self.players
+        return self.envs[id].states
     
     def get_zero_based_round(self):
         return self.round

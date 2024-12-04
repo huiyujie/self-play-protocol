@@ -63,7 +63,7 @@ class MCTS:
         value_output = []
         policy_output = []
         for i in range(env_mgr.players):
-            np_state = np.array(env_mgr.get_env(i).states).reshape(1, -1)
+            np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
             value, policy = self.model.predict(np_state)
             value_output.append(value)
             policy_output.append(policy)
@@ -144,8 +144,7 @@ class MCTS:
         n = np.array([child.n for child in childs])
         log("MCTS: select_move", 1, f"n: {n}")
         pi = n / np.sum(n)
-        # idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
-        idx = np.argmax(pi)
+        idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
         return idx, pi
 
     def policy(self, env_mgr: EnvManager, visited_nodes):

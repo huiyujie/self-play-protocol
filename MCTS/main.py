@@ -38,6 +38,7 @@ def prepare_train_data(
             value_target = np.squeeze(value)
             value_target[actions[round][i]] = rewards[i]
             train_samples.append((states[round][i], policies[round][i], value_target))
+            print(f"Training target. state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}")
             log(
                 func,
                 1,
@@ -62,7 +63,7 @@ def self_play(opt, model):
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
-                states[current_round].append(env_mgr.get_env(i).states)
+                states[current_round].append(env_mgr.get_states(i))
                 policies[current_round].append(pi_target[i])
                 actions[current_round].append(action[i])
             env_mgr.step(action)
@@ -127,7 +128,7 @@ def main():
     print(opt)
 
     # Init model
-    curr_model = AlphaNet(opt.players * 2, 4)
+    curr_model = AlphaNet(opt.players * 2 + 1, 4)
     if opt.load_dir:
         curr_model.load(opt.load_dir)
 
@@ -142,7 +143,7 @@ def main():
             print(f"Iteration: {iter_idx}")
         train_data = self_play(opt, curr_model)
         curr_model.train(train_data, 10)
-
+        train_data.clear()
         # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)
