@@ -20,6 +20,7 @@ class EnvManager:
             PrimaryBackupEnv(players, i, 2, multi_sm, is_training=True)
             for i in range(players)
         ]
+        self.action_map = {}
 
     def get_actions(self):
         """
@@ -56,6 +57,7 @@ class EnvManager:
         self.round += 1
 
     def init(self):
+        self.round = 0
         reset_envs(self.envs, self.players)
 
     def get_rewards(self):

@@ -1,6 +1,6 @@
+import gc
 import sys
 import os
-
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 from typing import List
 
@@ -38,7 +38,7 @@ def prepare_train_data(
             value_target = np.squeeze(value)
             value_target[actions[round][i]] = rewards[i]
             train_samples.append((states[round][i], policies[round][i], value_target))
-            print(f"Training target. state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}")
+            # print(f"Training target. state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}")
             log(
                 func,
                 1,
@@ -50,8 +50,8 @@ def self_play(opt, model):
     func = "self_play"
     players = opt.players
     train_samples = []
+    env_mgr = EnvManager(players, opt.protocol)
     for self_play_idx in range(10):
-        env_mgr = EnvManager(players, opt.protocol)
         env_mgr.init()
         mcts = MCTS(model, players, env_mgr.get_crash_nodes())
         states = [[] for _ in range(opt.rounds)]
@@ -70,13 +70,15 @@ def self_play(opt, model):
             if env_mgr.is_done():
                 break
             mcts.update_tree(env_mgr, action)
-        env_mgr.print_current_states()
-        mcts.visualize_tree(mcts.root, 0)
+        if opt.debug:
+            env_mgr.print_current_states()
+            mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
         log(func, 1, f"rewards: {rewards}")
         prepare_train_data(
             train_samples, env_mgr, model, actions, states, policies, rewards
         )
+        del mcts
     return train_samples
 
 
@@ -139,11 +141,10 @@ def main():
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
     v = Verifier(1, all_combs, freezer)
     for iter_idx in range(500):
-        if iter_idx % 10 == 0:
-            print(f"Iteration: {iter_idx}")
         train_data = self_play(opt, curr_model)
         curr_model.train(train_data, 10)
-        train_data.clear()
+        del train_data
+        gc.collect()
         # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)

@@ -4,7 +4,7 @@ import copy
 from Enviroment import EnvManager
 from primary_backup.State import State
 from util import get_min_pi_softmax, get_min_w, softmax
-from utils import log
+from utils import hash_observation, log
 
 
 class MCTSNode:
@@ -64,7 +64,12 @@ class MCTS:
         policy_output = []
         for i in range(env_mgr.players):
             np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
-            value, policy = self.model.predict(np_state)
+            hashed_state = hash_observation(np_state)
+            if hashed_state in env_mgr.action_map:
+                value, policy = env_mgr.action_map[hashed_state]
+            else:
+                value, policy = self.model.predict(np_state)
+                env_mgr.action_map[hashed_state] = (value, policy)
             value_output.append(value)
             policy_output.append(policy)
 
