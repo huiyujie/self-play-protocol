@@ -16,7 +16,8 @@ class AlphaNet:
         self.hidden_sizes = [128, 64, 32]
         self.learning_rate = 0.001
 
-        self.model = self._build_model()
+        self.value_model = self._build_value_model()
+        self.policy_model = self._build_policy_model()
 
     def policy_head(self, x):
         x = Dense(
@@ -30,7 +31,7 @@ class AlphaNet:
 
     def value_head(self, x):
         x = Dense(
-            self.output_dim,
+            1,
             use_bias=False,
             activation="linear",
             kernel_regularizer=regularizers.l2(0.0001),
@@ -38,6 +39,39 @@ class AlphaNet:
         )(x)
         return x
 
+    def _build_value_model(self):
+        inputs = Input(shape=(self.input_dim + 1,), name="input")
+        for i, hidden_size in enumerate(self.hidden_sizes):
+            if i == 0:
+                x = Dense(hidden_size, activation="relu", name="dense_0")(inputs)
+            else:
+                x = Dense(hidden_size, activation="relu", name=f"dense_{i}")(x)
+
+        x = self.value_head(x)
+        model = Model(inputs=inputs, outputs=x)
+        model.compile(
+            loss="mean_squared_error",
+            optimizer=Adam(learning_rate=self.learning_rate),
+        )
+        return model
+
+    def _build_policy_model(self):
+        inputs = Input(shape=(self.input_dim,), name="input")
+        for i, hidden_size in enumerate(self.hidden_sizes):
+            if i == 0:
+                x = Dense(hidden_size, activation="relu", name="dense_0")(inputs)
+            else:
+                x = Dense(hidden_size, activation="relu", name=f"dense_{i}")(x)
+
+        x = self.policy_head(x)
+        model = Model(inputs=inputs, outputs=x)
+        model.compile(
+            loss=tf.nn.softmax_cross_entropy_with_logits,
+            optimizer=Adam(learning_rate=self.learning_rate),
+        )
+        return model
+
+    # This function is deprecated but leave it here for reference in case
     def _build_model(self):
         inputs = Input(shape=(self.input_dim,), name="input")
         for i, hidden_size in enumerate(self.hidden_sizes):
@@ -61,31 +95,40 @@ class AlphaNet:
 
         return model
 
-    def predict(self, state):
-        value, policy = self.model.predict(state, verbose=0)
-        return value, policy
+    def predict_value(self, state):
+        value = self.value_model.predict(state, verbose=0)
+        return value
+    
+    def predict_policy(self, state):
+        policy = self.policy_model.predict(state, verbose=0)
+        return policy
 
     def train(self, train_samples, epochs):
         func = "train"
-        states, policies, values = list(
+        states, policies, values, actions = list(
             zip(*[train_samples[i] for i in range(len(train_samples))])
         )
         states = np.array(states)
         policies = np.array(policies)
         values = np.array(values)
+        actions = np.array(actions)
+        value_states = np.hstack((states, actions.reshape(-1, 1)))
         log(func, 2, f"states: {states}")
         log(func, 2, f"policies: {policies}")
         log(func, 2, f"values: {values}")
-        targets = {"value_head": values, "policy_head": policies}
-        fit = self.model.fit(
-            states, targets, epochs=epochs, verbose=2, validation_split=0, batch_size=32
+        self.value_model.fit(
+            value_states, values, epochs=epochs, verbose=2, validation_split=0, batch_size=32
+        )
+        self.policy_model.fit(
+            states, policies, epochs=epochs, verbose=2, validation_split=0, batch_size=32
         )
 
     def save(self, path):
         """Save model weight"""
         print(os.path.join(path, "weights", "weights"))
-        self.model.save_weights(os.path.join(path, "weights"))
+        self.value_model.save_weights(os.path.join(path, "value"))
+        self.policy_model.save_weights(os.path.join(path, "policy"))
 
     def load(self, path):
         """Load model weight"""
-        self.model.load_weights(os.path.join(path, "weights"))
+        self.value_model.load_weights(os.path.join(path, "value"))

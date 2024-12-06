@@ -20,7 +20,7 @@ class EnvManager:
             PrimaryBackupEnv(players, i, 2, multi_sm, is_training=True)
             for i in range(players)
         ]
-        self.action_map = {}
+        self.policy_map = {}
 
     def get_actions(self):
         """

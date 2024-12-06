@@ -91,8 +91,13 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
 
 def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     obs = tf.expand_dims(time_step.observation, 0)
-    values, _ = q_net(obs)
-    index = np.argmax(values)
+    values = []
+    # TODO: Don't hard code the number of actions
+    for a in range(4):
+        value_states = np.append(obs, [[a]], axis=1)
+        q_value  = q_net(value_states)
+        values.append(q_value)
+    index = np.argmax(np.array(values))
     if verbose:
         update_map(time_step.observation.tolist(), index, values, mapping, round)
     return index
@@ -198,7 +203,7 @@ def launch_verify(
                         if action is None:
                             action = mcts_custom_action(
                                 time_steps[p_idx],
-                                curr_model.model,
+                                curr_model.value_model,
                                 protocol,
                                 state_action,
                                 envs[p_idx].current_round,

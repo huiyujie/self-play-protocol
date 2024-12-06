@@ -60,38 +60,24 @@ class MCTS:
         calculated action values by taking average of all states
         policies: action distribution based on current state of each env
         """
-        value_output = []
         policy_output = []
         for i in range(env_mgr.players):
             np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
-            hashed_state = hash_observation(np_state)
-            if hashed_state in env_mgr.action_map:
-                value, policy = env_mgr.action_map[hashed_state]
-            else:
-                value, policy = self.model.predict(np_state)
-                env_mgr.action_map[hashed_state] = (value, policy)
-            value_output.append(value)
+            policy = self.model.predict_policy(np_state)
             policy_output.append(policy)
 
-        value_output = np.array(value_output)
-        policy_output = np.array(policy_output)
 
         policies = []
-        values = []
         for action in actions:
             p = []
-            w = []
             for i in range(env_mgr.players):
                 if i in env_mgr.get_alive_nodes():
                     p.append(policy_output[i][0][action[i]])
-                    w.append(value_output[i][0][action[i]])
                 else:
                     p.append(0)
-                    w.append(0)
-            policies.append(np.array(p))
-            values.append(np.array(w))
+            policies.append(p)
 
-        return policies, values
+        return policies
 
     # Update Q value and visit count of all visited nodes
     def backprop(self, visited_nodes, rewards, players):
@@ -163,7 +149,7 @@ class MCTS:
             if len(node.childs) == 0:
                 actions = env_mgr.get_actions()  # get possible actions
                 log(func, 2, actions)
-                ps, ws = self.compute_mcts_wp(
+                ps = self.compute_mcts_wp(
                     env_mgr, actions
                 )  # compute policy and value
                 node.childs = [

@@ -1,6 +1,7 @@
 import gc
 import sys
 import os
+
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 from typing import List
 
@@ -31,25 +32,24 @@ def prepare_train_data(
     assert len(states[0]) == len(actions[0])
     for round in range(len(states)):
         for i in range(len(states[round])):
+            # If it crashed at this around, we don't need to put it into training buffer.
+            # But if it make some decision at previous round, we need to put it into training buffer.
             if actions[round][i] is State.Lost.value:
                 continue
-            np_state = np.array(states[round][i]).reshape(1, -1)
-            value, _ = model.predict(np_state)
-            value_target = np.squeeze(value)
-            value_target[actions[round][i]] = rewards[i]
-            train_samples.append((states[round][i], policies[round][i], value_target))
-            # print(f"Training target. state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}")
+            value_target = rewards[i]
+            train_samples.append(
+                (states[round][i], policies[round][i], value_target, actions[round][i])
+            )
             log(
                 func,
                 1,
-                f"Store train sample: {states[round][i]}, {policies[round][i]}, {value_target}",
+                f"Store train sample: state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}, action: {actions[round][i]}",
             )
 
 
-def self_play(opt, model):
+def self_play(opt, model, buffer):
     func = "self_play"
     players = opt.players
-    train_samples = []
     env_mgr = EnvManager(players, opt.protocol)
     for self_play_idx in range(10):
         env_mgr.init()
@@ -75,11 +75,9 @@ def self_play(opt, model):
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
         log(func, 1, f"rewards: {rewards}")
-        prepare_train_data(
-            train_samples, env_mgr, model, actions, states, policies, rewards
-        )
+        prepare_train_data(buffer, env_mgr, model, actions, states, policies, rewards)
         del mcts
-    return train_samples
+    return
 
 
 def evaluate(opt, verifier):
@@ -139,12 +137,17 @@ def main():
 
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
-    v = Verifier(1, all_combs, freezer)
-    for iter_idx in range(500):
-        train_data = self_play(opt, curr_model)
-        curr_model.train(train_data, 10)
-        del train_data
-        gc.collect()
+    v = Verifier(8, all_combs, freezer)
+    train_buffer = []
+    buffer_size = 1000
+
+    for iter_idx in range(1):
+        self_play(
+            opt, curr_model, train_buffer
+        )  # self-play and write training data to buffer
+        curr_model.train(train_buffer, 10)
+        if len(train_buffer) > buffer_size:
+            train_buffer = train_buffer[-(buffer_size / 2) :]
         # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)
