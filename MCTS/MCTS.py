@@ -3,7 +3,7 @@ import numpy as np
 import copy
 from Enviroment import EnvManager
 from primary_backup.State import State
-from util import get_min_pi_softmax, get_min_w, softmax
+from util import get_min, masked_softmax, softmax
 from utils import hash_observation, log
 
 
@@ -62,10 +62,16 @@ class MCTS:
         """
         policy_output = []
         for i in range(env_mgr.players):
-            np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
-            policy = self.model.predict_policy(np_state)
-            policy_output.append(policy)
+            state = hash_observation(env_mgr.get_states(i))
+            if state in env_mgr.policy_map:
+                policy_output.append(env_mgr.policy_map[state])
+            else:
+                np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
+                policy = self.model.predict_policy(np_state)
+                policy_output.append(policy)
+                env_mgr.policy_map[state] = policy
 
+        policy_output = np.array(policy_output)
 
         policies = []
         for action in actions:
@@ -75,7 +81,8 @@ class MCTS:
                     p.append(policy_output[i][0][action[i]])
                 else:
                     p.append(0)
-            policies.append(p)
+            
+            policies.append(masked_softmax(np.array(p)))
 
         return policies
 
@@ -93,7 +100,7 @@ class MCTS:
         sum_n = np.sqrt(parent.parent.n)
         pnw = np.array(
             [
-                [get_min_pi_softmax(child.p), child.n, get_min_w(child.w)]
+                [get_min(child.p), child.n, get_min(child.w)]
                 for child in parent.childs
             ]
         )
@@ -112,23 +119,14 @@ class MCTS:
 
     def get_policy_train_dnn(self, env_mgr, actions, pis):
         target = np.zeros((env_mgr.players, env_mgr.action_space))
-        count = np.zeros((env_mgr.players, env_mgr.action_space))
         for action_set, pi in zip(actions, pis):
             for i in range(env_mgr.players):
                 if i in env_mgr.get_alive_nodes():
                     action_value = action_set[i]
                     target[i][action_value] += pi
-                    count[i][action_value] += 1
-
-        for i in range(env_mgr.players):
-            for j in range(env_mgr.action_space):
-                if count[i][j] > 0:
-                    target[i][j] /= count[i][j]
-
-        # Apply softmax to pi training target
-        for i in range(env_mgr.players):
-            target[i] = softmax(target[i])
-
+        row_sums = np.sum(target, axis=1, keepdims=True)
+        row_sums[row_sums == 0] = 1
+        target = target / row_sums
         return target
 
     def select_move(self, childs):
@@ -136,7 +134,7 @@ class MCTS:
         log("MCTS: select_move", 1, f"n: {n}")
         pi = n / np.sum(n)
         idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
-        return idx, pi
+        return idx, n
 
     def policy(self, env_mgr: EnvManager, visited_nodes):
         func = "MCTS: policy"
@@ -158,7 +156,7 @@ class MCTS:
                 ]
                 return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, None, ucb_c=1)
+            ucb = self.get_ucb(node, None, ucb_c=0.5)
             idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
@@ -193,10 +191,10 @@ class MCTS:
             for node in policy_nodes:
                 log(func, 2, node)
 
-        # select move
-        idx, pi = self.select_move(self.sub_root.childs)
+        # select move, and return visited counts of all child nodes
+        idx, ns = self.select_move(self.sub_root.childs)
         policy_target = self.get_policy_train_dnn(
-            env_mgr, [child.action for child in self.sub_root.childs], pi
+            env_mgr, [child.action for child in self.sub_root.childs], ns
         )
 
         return self.sub_root.childs[idx].action, policy_target

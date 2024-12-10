@@ -8,6 +8,7 @@ from typing import List
 # Add the project root directory to sys.path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from Timer import Timer
 import tensorflow as tf
 import random
 import numpy as np
@@ -20,12 +21,12 @@ from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
 from primary_backup.generate_combs import PBInfo, generate_all_combs
 
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
-tf.get_logger().setLevel("ERROR")
+# os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+# tf.get_logger().setLevel("ERROR")
 
 
 def prepare_train_data(
-    train_samples, env_mgr, model, actions, states, policies, rewards
+    train_samples, actions, states, policies, rewards, debug=False
 ):
     func = "prepare_train_data"
     assert len(states) == len(policies)
@@ -36,10 +37,20 @@ def prepare_train_data(
             # But if it make some decision at previous round, we need to put it into training buffer.
             if actions[round][i] is State.Lost.value:
                 continue
+
+            # If rewards is 0, it means it crashed and no decision have been made
+            if rewards[i] == 0:
+                continue
+
+
             value_target = rewards[i]
             train_samples.append(
                 (states[round][i], policies[round][i], value_target, actions[round][i])
             )
+            if debug:
+                print(
+                    f"Store train sample: state: {states[round][i]}, policy: {policies[round][i]}, value: {value_target}, action: {actions[round][i]}"
+                )
             log(
                 func,
                 1,
@@ -47,12 +58,15 @@ def prepare_train_data(
             )
 
 
-def self_play(opt, model, buffer):
+def self_play(opt, model, buffer, all_combs, failed_id):
     func = "self_play"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol)
-    for self_play_idx in range(10):
-        env_mgr.init()
+    for self_play_idx in range(100):
+        if random.random() < 0.5:
+            env_mgr.init(all_combs[random.choices(failed_id, k=1)[0]])
+        else:
+            env_mgr.init()
         mcts = MCTS(model, players, env_mgr.get_crash_nodes())
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
@@ -75,8 +89,9 @@ def self_play(opt, model, buffer):
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
         log(func, 1, f"rewards: {rewards}")
-        prepare_train_data(buffer, env_mgr, model, actions, states, policies, rewards)
+        prepare_train_data(buffer, actions, states, policies, rewards, opt.debug)
         del mcts
+
     return
 
 
@@ -134,20 +149,20 @@ def main():
 
     # Generate all inputs
     all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
+    failed_cases = range(len(all_combs))
 
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
     v = Verifier(8, all_combs, freezer)
     train_buffer = []
     buffer_size = 1000
-
-    for iter_idx in range(1):
+    for iter_idx in range(300):
         self_play(
-            opt, curr_model, train_buffer
+            opt, curr_model, train_buffer, all_combs, failed_cases
         )  # self-play and write training data to buffer
         curr_model.train(train_buffer, 10)
         if len(train_buffer) > buffer_size:
-            train_buffer = train_buffer[-(buffer_size / 2) :]
+            train_buffer = train_buffer[-int(buffer_size / 2) :]
         # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)

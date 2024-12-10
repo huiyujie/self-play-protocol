@@ -96,7 +96,7 @@ def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False
     for a in range(4):
         value_states = np.append(obs, [[a]], axis=1)
         q_value  = q_net(value_states)
-        values.append(q_value)
+        values.append(np.squeeze(q_value.numpy()).tolist())
     index = np.argmax(np.array(values))
     if verbose:
         update_map(time_step.observation.tolist(), index, values, mapping, round)
@@ -105,7 +105,7 @@ def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False
 def update_map(state, action, logits, mapping, round):
     obs_list = hash_observation(state)
     if obs_list not in mapping[round]:
-        mapping[round][obs_list] = (logits[0].numpy().tolist(), action)
+        mapping[round][obs_list] = (logits, action)
 
 
 def get_action(state, cache: Dict[str, int]):

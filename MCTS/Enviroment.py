@@ -56,9 +56,9 @@ class EnvManager:
             env.current_round += 1
         self.round += 1
 
-    def init(self):
+    def init(self, input_setting=None):
         self.round = 0
-        reset_envs(self.envs, self.players)
+        reset_envs(self.envs, self.players, input_setting)
 
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]

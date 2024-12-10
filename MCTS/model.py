@@ -65,8 +65,12 @@ class AlphaNet:
 
         x = self.policy_head(x)
         model = Model(inputs=inputs, outputs=x)
+        
+        def custom_loss(y_true, logits):
+            return tf.reduce_mean(tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits))
+
         model.compile(
-            loss=tf.nn.softmax_cross_entropy_with_logits,
+            loss=custom_loss,
             optimizer=Adam(learning_rate=self.learning_rate),
         )
         return model
@@ -132,3 +136,7 @@ class AlphaNet:
     def load(self, path):
         """Load model weight"""
         self.value_model.load_weights(os.path.join(path, "value"))
+        self.policy_model.load_weights(os.path.join(path, "policy"))
+
+    def load_policy_model(self, path):
+        self.policy_model.load_weights(os.path.join(path, "policy"))

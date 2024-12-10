@@ -12,12 +12,16 @@ from utils import parse_arg
 
 def evaluate(opt, verifier):
     all_combs_id = range(len(verifier.all_combs))
+    if opt.test_id is not None:
+        test_list = [opt.test_id]
+    else:
+        test_list = all_combs_id
     pass_all, failed_cases = informal_verify(
         opt,
         opt.load_dir,
         verifier,
         verifier.all_combs,
-        all_combs_id,
+        test_list,
         verifier.num_process,
         is_testall=True,
         is_log=False,
@@ -36,6 +40,9 @@ def main():
     pass_all, failed_cases = evaluate(opt, v)
     print(f"pass_all: {pass_all}")
     print(f"failed_cases: {len(failed_cases)}")
+    if opt.verbose:
+        for case in failed_cases:
+            print(case)
 
 
 if __name__ == "__main__":
