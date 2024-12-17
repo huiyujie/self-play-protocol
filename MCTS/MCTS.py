@@ -68,7 +68,8 @@ class MCTS:
             else:
                 np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
                 policy = self.model.predict_policy(np_state)
-                policy_output.append(policy)
+                policy = np.squeeze(policy)
+                policy_output.append(softmax(policy))
                 env_mgr.policy_map[state] = policy
 
         policy_output = np.array(policy_output)
@@ -78,12 +79,11 @@ class MCTS:
             p = []
             for i in range(env_mgr.players):
                 if i in env_mgr.get_alive_nodes():
-                    p.append(policy_output[i][0][action[i]])
+                    p.append(policy_output[i][action[i]])
                 else:
                     p.append(0)
             
-            policies.append(masked_softmax(np.array(p)))
-
+            policies.append(np.array(p))
         return policies
 
     # Update Q value and visit count of all visited nodes
@@ -97,13 +97,14 @@ class MCTS:
                     node.w[i] += rewards[i]
 
     def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
-        sum_n = np.sqrt(parent.parent.n)
+        # sum_n = np.sqrt(parent.parent.n)
         pnw = np.array(
             [
                 [get_min(child.p), child.n, get_min(child.w)]
                 for child in parent.childs
             ]
         )
+        sum_n = np.sqrt(np.sum(pnw[:, 1]))
         p = pnw[:, 0]  # priors
         n = pnw[:, 1]  # visit count
         w = pnw[:, 2]  # accumulated win
@@ -156,7 +157,7 @@ class MCTS:
                 ]
                 return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, None, ucb_c=0.5)
+            ucb = self.get_ucb(node, None, ucb_c=2)
             idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)

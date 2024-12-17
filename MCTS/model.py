@@ -65,9 +65,11 @@ class AlphaNet:
 
         x = self.policy_head(x)
         model = Model(inputs=inputs, outputs=x)
-        
+
         def custom_loss(y_true, logits):
-            return tf.reduce_mean(tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits))
+            return tf.reduce_mean(
+                tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits)
+            )
 
         model.compile(
             loss=custom_loss,
@@ -102,12 +104,12 @@ class AlphaNet:
     def predict_value(self, state):
         value = self.value_model.predict(state, verbose=0)
         return value
-    
+
     def predict_policy(self, state):
         policy = self.policy_model.predict(state, verbose=0)
         return policy
 
-    def train(self, train_samples, epochs):
+    def train(self, train_samples, epochs, greedy_policy=False):
         func = "train"
         states, policies, values, actions = list(
             zip(*[train_samples[i] for i in range(len(train_samples))])
@@ -120,16 +122,29 @@ class AlphaNet:
         log(func, 2, f"states: {states}")
         log(func, 2, f"policies: {policies}")
         log(func, 2, f"values: {values}")
+        print("Train value model")
         self.value_model.fit(
-            value_states, values, epochs=epochs, verbose=2, validation_split=0, batch_size=32
+            value_states,
+            values,
+            epochs=epochs,
+            verbose=2,
+            validation_split=0,
+            batch_size=32,
         )
-        self.policy_model.fit(
-            states, policies, epochs=epochs, verbose=2, validation_split=0, batch_size=32
-        )
+        # If we are using greedy policy, then we don't need to train policy model
+        if not greedy_policy:
+            print("Train policy model")
+            self.policy_model.fit(
+                states,
+                policies,
+                epochs=epochs,
+                verbose=2,
+                validation_split=0,
+                batch_size=32,
+            )
 
     def save(self, path):
         """Save model weight"""
-        print(os.path.join(path, "weights", "weights"))
         self.value_model.save_weights(os.path.join(path, "value"))
         self.policy_model.save_weights(os.path.join(path, "policy"))
 

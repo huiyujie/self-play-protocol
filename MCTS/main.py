@@ -15,7 +15,7 @@ import numpy as np
 from Enviroment import EnvManager
 from MCTS import MCTS
 from model import AlphaNet
-from utils import log, parse_arg
+from utils import hash_observation, log, parse_arg
 from primary_backup.State import State
 from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
@@ -94,6 +94,53 @@ def self_play(opt, model, buffer, all_combs, failed_id):
 
     return
 
+def self_play_greedy(opt, model, buffer, all_combs, failed_id):
+    func = "self_play_greedy"
+    players = opt.players
+    env_mgr = EnvManager(players, opt.protocol)
+    value_map = {}
+    for self_play_idx in range(100):
+        if random.random() < 0.5:
+            env_mgr.init(all_combs[random.choices(failed_id, k=1)[0]])
+        else:
+            env_mgr.init()
+        states = [[] for _ in range(opt.rounds)]
+        actions = [[] for _ in range(opt.rounds)]
+        policies = [[] for _ in range(opt.rounds)]
+        while not env_mgr.is_done():
+            current_round = env_mgr.get_zero_based_round()
+            action_set = []
+            for i in range(players):
+                if i in env_mgr.get_alive_nodes():
+                    values = []
+                    for a in range(env_mgr.action_space):
+                        value_states = np.append(np.array(env_mgr.get_states(i)).reshape(1, -1), [[a]], axis=1)
+                        hased_state = hash_observation(value_states)
+                        if hased_state in value_map:
+                            q_value = value_map[hased_state]
+                        else:
+                            q_value  = model.predict_value(value_states)
+                            value_map[hased_state] = q_value
+                        values.append(np.squeeze(q_value).tolist())
+                    action = np.argmax(np.array(values))
+                    action_set.append(action)
+                else:
+                    action = State.Lost.value
+                    action_set.append(State.Lost.value)
+
+                states[current_round].append(env_mgr.get_states(i))
+                actions[current_round].append(action)
+                policies[current_round].append(np.zeros(env_mgr.action_space))
+            
+            env_mgr.step(action_set)
+            if env_mgr.is_done():
+                break
+        
+        rewards = env_mgr.get_rewards()
+        prepare_train_data(buffer, actions, states, policies, rewards, opt.debug)
+
+
+
 
 def evaluate(opt, verifier):
     all_combs_id = range(len(verifier.all_combs))
@@ -133,9 +180,12 @@ def simple_training_test(model):
 
 
 def sample_prediction(model):
-    np_state = np.array([6, 7, 6, 7, 6, 7]).reshape(1, -1)
-    value, policy = model.predict(np_state)
-    print(f"predicted policy: {policy}, predicted value: {value}")
+    np_state = np.array([0, 6, 7, 6, 7, 6, 7]).reshape(1, -1)
+    values = []
+    for a in range(4):
+        value = model.predict_value(np.append(np_state, [[a]], axis=1))
+        values.append(np.squeeze(value).tolist())
+    print(f"predicted value: {values}")
 
 
 def main():
@@ -155,7 +205,8 @@ def main():
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
     v = Verifier(8, all_combs, freezer)
     train_buffer = []
-    buffer_size = 1000
+    train_buffer_greedy = []
+    buffer_size = 5000
     for iter_idx in range(300):
         self_play(
             opt, curr_model, train_buffer, all_combs, failed_cases
@@ -163,9 +214,9 @@ def main():
         curr_model.train(train_buffer, 10)
         if len(train_buffer) > buffer_size:
             train_buffer = train_buffer[-int(buffer_size / 2) :]
-        # sample_prediction(curr_model)
 
         curr_model.save(opt.save_dir)
+        sample_prediction(curr_model)
         pass_all, failed_cases = evaluate(opt, v)
         print(
             f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}"
@@ -173,6 +224,13 @@ def main():
         if pass_all:
             print("All cases passed")
             break
+
+        self_play_greedy(opt, curr_model, train_buffer_greedy, all_combs, failed_cases)
+        curr_model.train(train_buffer_greedy, 10, greedy_policy=True)
+        curr_model.save(opt.save_dir)
+        if len(train_buffer_greedy) > buffer_size:
+            train_buffer_greedy = train_buffer_greedy[-int(buffer_size / 2) :]
+        sample_prediction(curr_model)
 
 
 if __name__ == "__main__":
