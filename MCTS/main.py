@@ -67,9 +67,12 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
     env_mgr = EnvManager(players, opt.protocol)
     for self_play_idx in range(100):
         if random.random() < 0.5:
-            env_mgr.init(all_combs[random.choices(failed_id, k=1)[0]])
+            setting_id = random.choices(failed_id, k=1)[0]
+            print(f"pick setting: {setting_id}")
+            setting = all_combs[setting_id]
         else:
-            env_mgr.init()
+            setting = None
+        env_mgr.init(setting)
         mcts = MCTS(model, players, env_mgr.get_crash_nodes())
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
@@ -83,7 +86,7 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
                 states[current_round].append(env_mgr.get_states(i))
                 policies[current_round].append(pi_target[i])
                 actions[current_round].append(action[i])
-            env_mgr.step(action)
+            env_mgr.step(action, setting)
             if env_mgr.is_done():
                 break
             mcts.update_tree(env_mgr, action)
@@ -105,9 +108,12 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
     value_map = {}
     for self_play_idx in range(100):
         if random.random() < 0.5:
-            env_mgr.init(all_combs[random.choices(failed_id, k=1)[0]])
+            setting_id = random.choices(failed_id, k=1)[0]
+            print(f"pick setting: {setting_id}")
+            setting = all_combs[setting_id]
         else:
-            env_mgr.init()
+            setting = None
+        env_mgr.init(setting)
         states = [[] for _ in range(opt.rounds)]
         actions = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
@@ -140,7 +146,7 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
                 actions[current_round].append(action)
                 policies[current_round].append(np.zeros(env_mgr.action_space))
 
-            env_mgr.step(action_set)
+            env_mgr.step(action_set, setting)
             if env_mgr.is_done():
                 break
 
@@ -148,11 +154,11 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
         prepare_train_data(value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=True, debug=opt.debug)
 
 
-def evaluate(opt, verifier):
+def evaluate(opt, verifier, model_path):
     all_combs_id = range(len(verifier.all_combs))
     pass_all, failed_cases = informal_verify(
         opt,
-        opt.save_dir,
+        model_path,
         verifier,
         verifier.all_combs,
         all_combs_id,
@@ -200,12 +206,9 @@ def main():
 
     # Init model
     curr_model = AlphaNet(opt.players * 2 + 1, 4)
-    if opt.load_dir:
-        curr_model.load(opt.load_dir)
 
     # Generate all inputs
     all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
-    failed_cases = range(len(all_combs))
 
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
@@ -213,8 +216,16 @@ def main():
     value_buffer = []
     policy_buffer = []
     buffer_size = 5000
+
+    # Load existing model
+    if opt.load_dir:
+        curr_model.load(opt.load_dir)
+        _, failed_cases = evaluate(opt, v, opt.load_dir)
+    else:
+        failed_cases = range(len(all_combs))
+
     for iter_idx in range(300):
-        if iter_idx > 0 and iter_idx % 5 == 0:
+        if iter_idx > 0 and iter_idx % 3 == 0:
             self_play_greedy(opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases)
         else:
             self_play(
@@ -229,7 +240,7 @@ def main():
         
         curr_model.save(opt.save_dir)
         sample_prediction(curr_model)
-        pass_all, failed_cases = evaluate(opt, v)
+        pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
         print(
             f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}"
         )

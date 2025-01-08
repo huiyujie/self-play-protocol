@@ -48,8 +48,8 @@ class EnvManager:
 
         return all_combs
 
-    def step(self, actions):
-        step_envs(self.envs, actions, self.players)
+    def step(self, actions, setting=None):
+        step_envs(self.envs, actions, self.players, setting)
         # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
         # But we will not call _step in this implementation
         for env in self.envs:

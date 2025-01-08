@@ -26,6 +26,7 @@ class AlphaNet:
             activation="linear",
             kernel_regularizer=regularizers.l2(0.0001),
             name="policy_head",
+            kernel_initializer="glorot_uniform",
         )(x)
         return x
 
@@ -36,6 +37,7 @@ class AlphaNet:
             activation="linear",
             kernel_regularizer=regularizers.l2(0.0001),
             name="value_head",
+            kernel_initializer="glorot_uniform",
         )(x)
         return x
 
@@ -43,9 +45,19 @@ class AlphaNet:
         inputs = Input(shape=(self.input_dim + 1,), name="input")
         for i, hidden_size in enumerate(self.hidden_sizes):
             if i == 0:
-                x = Dense(hidden_size, activation="relu", name="dense_0")(inputs)
+                x = Dense(
+                    hidden_size,
+                    activation="relu",
+                    name="dense_0",
+                    kernel_initializer="glorot_uniform",
+                )(inputs)
             else:
-                x = Dense(hidden_size, activation="relu", name=f"dense_{i}")(x)
+                x = Dense(
+                    hidden_size,
+                    activation="relu",
+                    name=f"dense_{i}",
+                    kernel_initializer="glorot_uniform",
+                )(x)
 
         x = self.value_head(x)
         model = Model(inputs=inputs, outputs=x)
@@ -59,9 +71,19 @@ class AlphaNet:
         inputs = Input(shape=(self.input_dim,), name="input")
         for i, hidden_size in enumerate(self.hidden_sizes):
             if i == 0:
-                x = Dense(hidden_size, activation="relu", name="dense_0")(inputs)
+                x = Dense(
+                    hidden_size,
+                    activation="relu",
+                    name="dense_0",
+                    kernel_initializer="glorot_uniform",
+                )(inputs)
             else:
-                x = Dense(hidden_size, activation="relu", name=f"dense_{i}")(x)
+                x = Dense(
+                    hidden_size,
+                    activation="relu",
+                    name=f"dense_{i}",
+                    kernel_initializer="glorot_uniform",
+                )(x)
 
         x = self.policy_head(x)
         model = Model(inputs=inputs, outputs=x)
