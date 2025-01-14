@@ -71,7 +71,9 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
         else:
-            setting = None
+            setting_id = random.choices(range(len(all_combs)), k=1)[0]
+            print(f"randomly pick setting: {setting_id}")
+            setting = all_combs[setting_id]
         env_mgr.init(setting)
         mcts = MCTS(model, players, env_mgr.get_crash_nodes())
         states = [[] for _ in range(opt.rounds)]
@@ -112,7 +114,9 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
         else:
-            setting = None
+            setting_id = random.choices(range(len(all_combs)), k=1)[0]
+            print(f"randomly pick setting: {setting_id}")
+            setting = all_combs[setting_id]
         env_mgr.init(setting)
         states = [[] for _ in range(opt.rounds)]
         actions = [[] for _ in range(opt.rounds)]
@@ -216,16 +220,18 @@ def main():
     value_buffer = []
     policy_buffer = []
     buffer_size = 5000
+    best_failed = len(all_combs)
 
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
         _, failed_cases = evaluate(opt, v, opt.load_dir)
+        best_failed = len(failed_cases)
     else:
         failed_cases = range(len(all_combs))
 
     for iter_idx in range(300):
-        if iter_idx > 0 and iter_idx % 3 == 0:
+        if iter_idx > 0 and iter_idx % 5 == 0:
             self_play_greedy(opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases)
         else:
             self_play(
@@ -244,6 +250,10 @@ def main():
         print(
             f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}"
         )
+        if len(failed_cases) < best_failed:
+            best_failed = len(failed_cases)
+            curr_model.save(opt.save_dir + f"_{iter_idx}_best")
+
         if pass_all:
             print("All cases passed")
             break
