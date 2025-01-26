@@ -69,8 +69,9 @@ class MCTS:
                 np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
                 policy = self.model.predict_policy(np_state)
                 policy = np.squeeze(policy)
-                policy_output.append(softmax(policy))
-                env_mgr.policy_map[state] = policy
+                softmaxed_policy = softmax(policy)
+                policy_output.append(softmaxed_policy)
+                env_mgr.policy_map[state] = softmaxed_policy
 
         policy_output = np.array(policy_output)
 
@@ -99,10 +100,7 @@ class MCTS:
     def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
         # sum_n = np.sqrt(parent.parent.n)
         pnw = np.array(
-            [
-                [get_min(child.p), child.n, get_min(child.w)]
-                for child in parent.childs
-            ]
+            [[get_min(child.p), child.n, get_min(child.w)] for child in parent.childs]
         )
         sum_n = np.sqrt(np.sum(pnw[:, 1]))
         p = pnw[:, 0]  # priors
@@ -146,11 +144,12 @@ class MCTS:
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
-                actions = env_mgr.get_actions()  # get possible actions
+                freeze_idx, freeze_action = self.get_filter_idx(env_mgr)
+                actions = env_mgr.get_actions(
+                    env_mgr.get_zero_based_round(), freeze_idx, freeze_action
+                )  # get possible actions
                 log(func, 2, actions)
-                ps = self.compute_mcts_wp(
-                    env_mgr, actions
-                )  # compute policy and value
+                ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
                 node.childs = [
                     MCTSNode(a, ps[i], env_mgr.players, {})
                     for i, a in enumerate(actions)
@@ -236,3 +235,47 @@ class MCTS:
             print("\t" * level, root)
             for child in root.childs:
                 self.visualize_tree(child, level + 1)
+
+    def check_list(self, lst, state_value):
+        # filter out LocalOne (6) or LocalZero (5) first
+        filtered_lsit = [item for item in lst if item != state_value]
+        # All LocalOne case is fine
+        # if len(filtered_lsit) == 0:
+        #     return False
+        # Filter out cases that only consists of Lost (4) and LocalOne (6) or LocalZero (5)
+        return all(item == State.Lost.value for item in filtered_lsit)
+
+    def get_filter_idx_backup(self, env_mgr):
+        idx_to_restrict = []
+        freeze_action = None
+        for i in range(env_mgr.players):
+            if i not in env_mgr.get_alive_nodes():
+                continue
+            msg = env_mgr.get_received_msg(i)
+            # Check {LocalZero, Lost} or {LocalOne, Lost} at the same time. These 2 scenarios cannot happen at the same time
+            if State.LocalOne.value in msg and self.check_list(
+                msg, State.LocalOne.value
+            ):
+                idx_to_restrict.append(i)
+                freeze_action = State.DoNothing_One.value
+            if State.LocalZero.value in msg and self.check_list(
+                msg, State.LocalZero.value
+            ):
+                idx_to_restrict.append(i)
+                freeze_action = State.DoNothing_Zero.value
+        return idx_to_restrict, freeze_action
+
+    def check_list_backup(self, lst):
+        if State.LocalOne.value in lst and State.LocalZero.value in lst:
+            return True
+        return False
+
+    def get_filter_idx(self, env_mgr):
+        idx_to_restrict = []
+        for i in range(env_mgr.players):
+            if i not in env_mgr.get_alive_nodes():
+                continue
+            msg = env_mgr.get_received_msg(i)
+            if self.check_list(msg, State.LocalZero.value):
+                idx_to_restrict.append(i)
+        return idx_to_restrict, State.Zero.value

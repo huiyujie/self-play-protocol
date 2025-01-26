@@ -64,7 +64,7 @@ def prepare_train_data(value_buffer, policy_buffer, actions, states, policies, r
 def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
     func = "self_play"
     players = opt.players
-    env_mgr = EnvManager(players, opt.protocol)
+    env_mgr = EnvManager(players, opt.protocol, opt.rounds)
     for self_play_idx in range(100):
         if random.random() < 0.5:
             setting_id = random.choices(failed_id, k=1)[0]
@@ -102,11 +102,19 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
 
     return
 
+def check_list(lst, state_value):
+    # filter out LocalOne (6) or LocalZero (5) first
+    filtered_lsit = [item for item in lst if item != state_value]
+    # All LocalOne case is fine
+    # if len(filtered_lsit) == 0:
+    #     return False
+    # Filter out cases that only consists of Lost (4) and LocalOne (6) or LocalZero (5)
+    return all(item == State.Lost.value for item in filtered_lsit)
 
 def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
     func = "self_play_greedy"
     players = opt.players
-    env_mgr = EnvManager(players, opt.protocol)
+    env_mgr = EnvManager(players, opt.protocol, opt.rounds)
     value_map = {}
     for self_play_idx in range(100):
         if random.random() < 0.5:
@@ -140,7 +148,12 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
                             q_value = model.predict_value(value_states)
                             value_map[hased_state] = q_value
                         values.append(np.squeeze(q_value).tolist())
-                    action = np.argmax(np.array(values))
+                    if current_round == 0:
+                        # action = np.argmax(np.array(values[2:])) + 2 # Only do donothing at 1st round
+                        if check_list(env_mgr.get_received_msg(i), State.LocalZero.value):
+                            action = State.Zero.value
+                    else:
+                        action = np.argmax(np.array(values))
                     action_set.append(action)
                 else:
                     action = State.Lost.value
@@ -209,7 +222,7 @@ def main():
     print(opt)
 
     # Init model
-    curr_model = AlphaNet(opt.players * 2 + 1, 4)
+    curr_model = AlphaNet(opt.players * 2, 4)
 
     # Generate all inputs
     all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
@@ -245,7 +258,7 @@ def main():
 
         
         curr_model.save(opt.save_dir)
-        sample_prediction(curr_model)
+        # sample_prediction(curr_model)
         pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
         print(
             f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}"

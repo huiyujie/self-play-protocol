@@ -162,22 +162,23 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             if decision is None:
                 continue
             if my_decision != decision:
-                if my_decision == majority_decision:
-                    log(
-                        this_func,
-                        2,
-                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                        f"I'm the majority decision but Decision conflicts, negative rewards",
-                    )
-                    return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
-                else:
-                    log(
-                        this_func,
-                        2,
-                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                        f"Decision conflicts, negative rewards",
-                    )
-                    return REWARDS["Bad"]
+                return REWARDS["Bad"]
+                # if my_decision == majority_decision:
+                #     log(
+                #         this_func,
+                #         2,
+                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                #         f"I'm the majority decision but Decision conflicts, negative rewards",
+                #     )
+                #     return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
+                # else:
+                #     log(
+                #         this_func,
+                #         2,
+                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                #         f"Decision conflicts, negative rewards",
+                #     )
+                #     return REWARDS["Bad"]
 
         # R5: Majority decision
         # if my_decision == majority:

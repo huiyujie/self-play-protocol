@@ -131,23 +131,14 @@ class AlphaNet:
         policy = self.policy_model.predict(state, verbose=0)
         return policy
 
-    def train(self, value_buffer, policy_buffer, epochs):
-        func = "train"
+    def train_value(self, value_buffer, epochs):
         value_states, values, actions = list(
             zip(*[value_buffer[i] for i in range(len(value_buffer))])
         )
-        policy_states, policies = list(
-            zip(*[policy_buffer[i] for i in range(len(policy_buffer))])
-        )
         value_states = np.array(value_states)
-        policy_states = np.array(policy_states)
-        policies = np.array(policies)
         values = np.array(values)
         actions = np.array(actions)
         value_states = np.hstack((value_states, actions.reshape(-1, 1)))
-        log(func, 2, f"states: {value_states}")
-        log(func, 2, f"policies: {policies}")
-        log(func, 2, f"values: {values}")
         print("Train value model")
         self.value_model.fit(
             value_states,
@@ -157,7 +148,13 @@ class AlphaNet:
             validation_split=0,
             batch_size=32,
         )
-        # If we are using greedy policy, then we don't need to train policy model
+
+    def train_policy(self, policy_buffer, epochs):
+        policy_states, policies = list(
+            zip(*[policy_buffer[i] for i in range(len(policy_buffer))])
+        )
+        policy_states = np.array(policy_states)
+        policies = np.array(policies)
         print("Train policy model")
         self.policy_model.fit(
             policy_states,
@@ -167,6 +164,10 @@ class AlphaNet:
             validation_split=0,
             batch_size=32,
         )
+
+    def train(self, value_buffer, policy_buffer, epochs):
+        self.train_value(value_buffer, epochs)
+        self.train_policy(policy_buffer, epochs)
 
     def save(self, path):
         """Save model weight"""

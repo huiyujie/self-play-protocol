@@ -1,0 +1,4 @@
+- 3p_v6.5: monte-carlo simulation method, fix 1st round can only do nothing (2 do nothing states)
+- 3p_v6.6: mcts method, fix 1st round can only do nothing (2 do nothing states)
+- 3p_v6.7: mcts, fix 1st round can only do nothing (2 donothing states), and if only localzero + lost: donothing_zero  
+- 3p_v6.8: mcts, fix loaclzero or lost can only commit zero at 1st round

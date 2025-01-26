@@ -10,40 +10,51 @@ from utils import construct_bits_string, log
 
 
 class EnvManager:
-    def __init__(self, players, protocol):
+    def __init__(self, players, protocol, num_rounds):
         self.players = players
-        self.round = 0 # 0-based round number
+        self.round = 0  # 0-based round number
         self.done = False
         self.action_space = 4
         multi_sm = MultiStateMachine(players, protocol)
         self.envs = [
-            PrimaryBackupEnv(players, i, 2, multi_sm, is_training=True)
+            PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True)
             for i in range(players)
         ]
         self.policy_map = {}
 
-    def get_actions(self):
+    def get_actions(self, round, freeze_idx, freeze_action):
         """
         Get all possible actions based on currenct state
+        freeze_idx: index of the node that will be frozen to a specific action
+        freeze_action: the action that will be assigned to the node with freeze_idx
         """
         func = "get_actions"
-        actions = [
-            State.Zero.value,
-            State.One.value,
-            State.DoNothing_One.value,
-            State.DoNothing_Zero.value,
-        ]
+        only_donothing = [State.DoNothing_Zero.value, State.DoNothing_One.value]
+        all_actions = [State.Zero.value, State.One.value] + only_donothing
+        if round == 0:
+            actions = all_actions
+        elif round == 1:
+            actions = all_actions
+        else:
+            raise ValueError(f"Round number {round} is not supported")
         alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")
-        combinations = list(itertools.product(actions, repeat=len(alive_idx)))
+        combinations = list(
+            itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx))
+        )
         all_combs = []
         for comb in combinations:
             comb = list(comb)
-            full_comb = [
-                State.Lost.value if i in crash_idx else comb.pop(0)
-                for i in range(self.players)
-            ]
+            full_comb = []
+            for i in range(self.players):
+                if i in crash_idx:
+                    full_comb.append(State.Lost.value)
+                elif i in freeze_idx:
+                    assert freeze_action is not None
+                    full_comb.append(freeze_action)
+                else:
+                    full_comb.append(comb.pop(0))
             all_combs.append(full_comb)
 
         return all_combs
@@ -63,7 +74,10 @@ class EnvManager:
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]
         for i in range(self.players):
-            if self.envs[i].is_crash and self.envs[i].state_machine.final_decision is None:
+            if (
+                self.envs[i].is_crash
+                and self.envs[i].state_machine.final_decision is None
+            ):
                 rewards[i] = 0
 
         return rewards
@@ -84,7 +98,11 @@ class EnvManager:
     def get_states(self, id):
         assert id < self.players
         return self.envs[id].states
-    
+
+    def get_received_msg(self, id):
+        assert id < self.players
+        return self.envs[id].prev_messages
+
     def get_zero_based_round(self):
         return self.round
 

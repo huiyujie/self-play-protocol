@@ -46,15 +46,22 @@ os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 
 # Get gt action for primary backup at this point. TODO: Add more protocols
 def gt_action(obs, round):
+    # obs = obs[1:]
     if round == 1:
-        if PBState.State.LocalOne.value in obs:
+        # Consists of LocalOne, LocalZero, and crash
+        if PBState.State.LocalOne.value in obs and PBState.State.LocalZero.value in obs:
+            return int(PBState.State.DoNothing_One.value)
+        # Consists of LocalZero and crash
+        elif PBState.State.LocalOne.value in obs:
             return int(PBState.State.DoNothing_One.value)
         elif PBState.State.LocalZero.value in obs:
             return int(PBState.State.DoNothing_Zero.value)
-        else:
-            return int(PBState.State.DoNothing_One.value)
     if round == 2:
-        if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
+        if PBState.State.One.value in obs:
+            return int(PBState.State.One.value)
+        elif PBState.State.Zero.value in obs:
+            return int(PBState.State.Zero.value)
+        elif PBState.State.DoNothing_One.value in obs:
             return int(PBState.State.DoNothing_One.value)
         else:
             return int(PBState.State.DoNothing_Zero.value)
@@ -89,15 +96,20 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
         update_map(time_step.observation.tolist(), index, logits, mapping, round)
     return index
 
+
 def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     obs = tf.expand_dims(time_step.observation, 0)
     values = []
     # TODO: Don't hard code the number of actions
     for a in range(4):
         value_states = np.append(obs, [[a]], axis=1)
-        q_value  = q_net(value_states)
+        q_value = q_net(value_states)
         values.append(np.squeeze(q_value.numpy()).tolist())
-    index = np.argmax(np.array(values))
+    if round == 1:
+        if PBState.State.LocalZero.value in time_step.observation and PBState.State.LocalOne.value not in time_step.observation:
+            index = 0
+    else:
+        index = np.argmax(np.array(values))
     if verbose:
         update_map(time_step.observation.tolist(), index, values, mapping, round)
     return index
@@ -159,7 +171,7 @@ def launch_verify(
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
-    curr_model = AlphaNet(players * 2 + 1, 4)
+    curr_model = AlphaNet(players * 2, 4)
     curr_model.load(q_network)
 
     failed_cnt = 0
@@ -194,6 +206,13 @@ def launch_verify(
                     if is_gt:
                         action = gt_action(
                             time_steps[p_idx].observation, envs[p_idx].current_round
+                        )
+                        update_map(
+                            time_steps[p_idx].observation,
+                            action,
+                            None,
+                            state_action,
+                            envs[p_idx].current_round,
                         )
                     else:
                         if freezer.is_freezed():
@@ -421,7 +440,6 @@ if __name__ == "__main__":
         is_verbose=opt.verbose,
     )
     e = time.time()
-
 
     print(f"elapsed time: {e - s} seconds")
     print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
