@@ -108,6 +108,8 @@ def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False
     if round == 1:
         if PBState.State.LocalZero.value in time_step.observation and PBState.State.LocalOne.value not in time_step.observation:
             index = 0
+        else:
+            index = np.argmax(np.array(values))
     else:
         index = np.argmax(np.array(values))
     if verbose:
