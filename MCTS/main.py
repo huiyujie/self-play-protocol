@@ -152,6 +152,8 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
                         # action = np.argmax(np.array(values[2:])) + 2 # Only do donothing at 1st round
                         if check_list(env_mgr.get_received_msg(i), State.LocalZero.value):
                             action = State.Zero.value
+                        else:
+                            action = np.argmax(np.array(values))
                     else:
                         action = np.argmax(np.array(values))
                     action_set.append(action)
