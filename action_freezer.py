@@ -10,6 +10,8 @@ class ActionFreezer:
                 print(primary_backup_rule_description())
         elif protocol == "atomic_commit":
             self.freeze_action = atomic_commit_freeze_action
+        elif protocol == "distributed_locking":
+            self.freeze_action = None
         else:
             raise ValueError("Unsupported protocol")
         self.protocol = protocol

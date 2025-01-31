@@ -3,9 +3,11 @@ import random
 
 import numpy as np
 from MultiSM import MultiStateMachine
-from primary_backup.PrimaryBackup import reset_envs, step_envs
+from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from primary_backup.State import State
+from primary_backup.State import State as PBState
+from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
+from distributed_locking.State import State as DLState
 from utils import construct_bits_string, log
 
 
@@ -14,12 +16,26 @@ class EnvManager:
         self.players = players
         self.round = 0  # 0-based round number
         self.done = False
-        self.action_space = 4
+        self.action_space = get_action_space(protocol)
         multi_sm = MultiStateMachine(players, protocol)
-        self.envs = [
-            PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True)
-            for i in range(players)
-        ]
+        self.reset_envs = import_reset_envs(protocol)
+        self.step_envs = import_step_envs(protocol)
+        if protocol == "primary_backup":
+            self.envs = [
+                PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True)
+                for i in range(players)
+            ]
+            self.all_actions = [
+                PBState.Zero.value,
+                PBState.One.value,
+                PBState.DoNothing_Zero.value,
+                PBState.DoNothing_One.value,
+            ]
+        elif protocol == "distributed_locking":
+            self.envs = [
+                DistributedLockingEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)
+            ]
+            self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
         self.policy_map = {}
 
     def get_actions(self, round, freeze_idx, freeze_action):
@@ -29,14 +45,7 @@ class EnvManager:
         freeze_action: the action that will be assigned to the node with freeze_idx
         """
         func = "get_actions"
-        only_donothing = [State.DoNothing_Zero.value, State.DoNothing_One.value]
-        all_actions = [State.Zero.value, State.One.value] + only_donothing
-        if round == 0:
-            actions = all_actions
-        elif round == 1:
-            actions = all_actions
-        else:
-            raise ValueError(f"Round number {round} is not supported")
+        actions = self.all_actions
         alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")
@@ -49,7 +58,7 @@ class EnvManager:
             full_comb = []
             for i in range(self.players):
                 if i in crash_idx:
-                    full_comb.append(State.Lost.value)
+                    full_comb.append(PBState.Lost.value)
                 elif i in freeze_idx:
                     assert freeze_action is not None
                     full_comb.append(freeze_action)
@@ -60,7 +69,7 @@ class EnvManager:
         return all_combs
 
     def step(self, actions, setting=None):
-        step_envs(self.envs, actions, self.players, setting)
+        self.step_envs(self.envs, actions, self.players, setting)
         # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
         # But we will not call _step in this implementation
         for env in self.envs:
@@ -69,7 +78,7 @@ class EnvManager:
 
     def init(self, input_setting=None):
         self.round = 0
-        reset_envs(self.envs, self.players, input_setting)
+        self.reset_envs(self.envs, self.players, input_setting)
 
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]

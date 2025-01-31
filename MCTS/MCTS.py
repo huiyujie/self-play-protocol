@@ -135,7 +135,7 @@ class MCTS:
         idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
         return idx, n
 
-    def policy(self, env_mgr: EnvManager, visited_nodes):
+    def policy(self, env_mgr: EnvManager, visited_nodes, setting=None):
         func = "MCTS: policy"
         node = (
             self.sub_root
@@ -144,7 +144,7 @@ class MCTS:
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
-                freeze_idx, freeze_action = self.get_filter_idx(env_mgr)
+                freeze_idx, freeze_action = [], 0
                 actions = env_mgr.get_actions(
                     env_mgr.get_zero_based_round(), freeze_idx, freeze_action
                 )  # get possible actions
@@ -161,7 +161,7 @@ class MCTS:
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
             # _, ws = self.compute_mcts_wp(env_mgr, [node.action])
-            env_mgr.step(list(node.action))  # uncertainty is injected here
+            env_mgr.step(list(node.action), setting)  # uncertainty is injected here
             # We don't need to insert another crashnode
             if env_mgr.is_done():
                 break

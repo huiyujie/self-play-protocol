@@ -2,7 +2,7 @@ from tf_agents.environments import tf_py_environment
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
 from informal_verifier import Verifier, informal_verify
-from primary_backup.generate_combs import generate_all_combs
+from generate_combs import generate_all_combs
 from utils import parse_arg
 import itertools
 from primary_backup.State import State as PBState

@@ -21,7 +21,7 @@ from utils import hash_observation, log, parse_arg
 from primary_backup.State import State
 from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
-from primary_backup.generate_combs import PBInfo, generate_all_combs
+from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 # os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 # tf.get_logger().setLevel("ERROR")
@@ -150,10 +150,7 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
                         values.append(np.squeeze(q_value).tolist())
                     if current_round == 0:
                         # action = np.argmax(np.array(values[2:])) + 2 # Only do donothing at 1st round
-                        if check_list(env_mgr.get_received_msg(i), State.LocalZero.value):
-                            action = State.Zero.value
-                        else:
-                            action = np.argmax(np.array(values))
+                        action = np.argmax(np.array(values))
                     else:
                         action = np.argmax(np.array(values))
                     action_set.append(action)
@@ -224,10 +221,13 @@ def main():
     print(opt)
 
     # Init model
-    curr_model = AlphaNet(opt.players * 2, 4)
+    curr_model = AlphaNet(opt.players + 1, 2)
 
     # Generate all inputs
-    all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
+    if opt.protocol == "primary_backup":
+        all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
+    else:
+        all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
 
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
@@ -279,7 +279,7 @@ def parallel_mcts():
     num_process = 1
     pool = Pool(num_process)
 
-    all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
+    all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
     failed_cases = range(len(all_combs))
 
     manager = multiprocessing.Manager()

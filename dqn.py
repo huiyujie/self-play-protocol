@@ -23,7 +23,7 @@ from informal_verifier import Verifier, informal_verify, sequential_verify
 from init_agent import init_agent
 from init_network import init_q_net, init_transformer_network
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from primary_backup.generate_combs import PBInfo, generate_all_combs
+from generate_combs import Info, generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
 
@@ -83,7 +83,7 @@ def train(opt):
             )
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
-    all_combs: List[PBInfo] = generate_all_combs(players, num_round)
+    all_combs: List[Info] = generate_all_combs(players, num_round)
     id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     all_combs_id = list(id_input_map.keys())
     agents = [None] * players

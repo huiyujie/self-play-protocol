@@ -6,7 +6,7 @@ print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from typing import List
 from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
-from primary_backup.generate_combs import PBInfo, generate_all_combs
+from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 from utils import parse_arg
 
 
@@ -39,8 +39,10 @@ def evaluate(opt, all_combs):
 def main():
     opt = parse_arg()
     print(opt)
-
-    all_combs: List[PBInfo] = generate_all_combs(opt.players, opt.rounds)
+    if opt.protocol == "distributed_locking":
+        all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
+    else:
+        all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
     pass_all, failed_cases = evaluate(opt, all_combs)
     print(f"pass_all: {pass_all}")
     print(f"failed_cases: {len(failed_cases)}")

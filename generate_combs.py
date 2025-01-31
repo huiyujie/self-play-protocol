@@ -18,7 +18,7 @@ class CrashInfo:
         return f"round: {self.round + 1}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
 
 
-class PBInfo:
+class Info:
     """
     Information for one possible input combination
     """
@@ -85,8 +85,8 @@ def dfs_create_crash_info(
     initial_state: int,
     round: int,  # 0-based round index
     num_round: int,
-    pb_info: PBInfo = None,
-    all_combs: List[PBInfo] = None,
+    pb_info: Info = None,
+    all_combs: List[Info] = None,
 ):
     """
     This function is used to generate all possible combinations of message lost based on crash info
@@ -113,7 +113,7 @@ def dfs_create_crash_info(
     all_receive = list(itertools.product(receive_per_node, repeat=len(alive)))
     for receive_comb in all_receive:
         if round == 0:
-            new_pb_info = PBInfo(initial_state, num_round)
+            new_pb_info = Info(initial_state, num_round)
         else:
             new_pb_info = copy.deepcopy(pb_info)
         new_pb_info.add_crash_info(CrashInfo(crash, alive, receive_comb, round))
@@ -127,7 +127,7 @@ def dfs_create_crash_info(
         )
 
 
-# This function is exposed to other code to generate all PBInfo
+# This function is exposed to other code to generate all Info
 def generate_all_combs(players, num_round):
     all_combs = []
     all_initials = range(2**players)
@@ -140,6 +140,17 @@ def generate_all_combs(players, num_round):
             """
             assert len(comb) == num_round * 2
             dfs_create_crash_info(comb, init_states, 0, num_round, None, all_combs)
+
+    return all_combs
+
+# Scenario that no crash and only 1 rounds (Dedicated for distribtued locking)
+def generate_all_combs_nocrash(players, num_round=1):
+    all_combs = []
+    all_initials = range(2**players)
+    for init_states in all_initials:
+        new_info = Info(init_states, num_round)
+        new_info.add_crash_info(CrashInfo([], list(range(players)), [], 0))
+        all_combs.append(new_info)
 
     return all_combs
 
@@ -171,3 +182,6 @@ if __name__ == "__main__":
     #     print(comb)
     print(all_combs[1307])
     # print(all_combs)
+    all_combs = generate_all_combs_nocrash(players=5, num_round=1)
+    print(len(all_combs))
+    print(all_combs[5])

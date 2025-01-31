@@ -1,4 +1,7 @@
+- 3p_v6.1: mcts, fix localzero or lost can only do DONOTHING_ZERO at 1st round, id encoded 
 - 3p_v6.5: monte-carlo simulation method, fix 1st round can only do nothing (2 do nothing states)
 - 3p_v6.6: mcts method, fix 1st round can only do nothing (2 do nothing states)
-- 3p_v6.7: mcts, fix 1st round can only do nothing (2 donothing states), and if only localzero + lost: donothing_zero  
-- 3p_v6.8: mcts, fix loaclzero or lost can only commit zero at 1st round
+- 3p_v6.7: mcts, fix 1st round can only do nothing (2 donothing states), and if only localzero + lost: DONOTHING_ZERO  
+- 3p_v6.8: mcts, fix loaclzero or lost can only commit ZERO at 1st round
+- 3p_v7.0: mcts, stick with the same crash setting for one run of mcts (no history encoded)
+- 3p_v7.1: same as 7.0 but history encoded

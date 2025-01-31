@@ -14,6 +14,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.is_crash = False
         self.players = players
         self.obs_shape = players * 2
+        self.action_space = 4
         # Action: 0, and 1 is decision,  2: do nothing
         self._action_spec = array_spec.BoundedArraySpec(
             shape=(), dtype=np.int32, minimum=0, maximum=3, name="action"

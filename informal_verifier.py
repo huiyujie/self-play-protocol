@@ -10,7 +10,7 @@ from math_func.MathEnv import MathEnv
 from math_func import Math
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
-from primary_backup.generate_combs import generate_all_combs
+from generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
 from checkpoint import load_checkpointer
 from config import configuration
@@ -50,7 +50,7 @@ def gt_action(obs, round):
     if round == 1:
         # Consists of LocalOne, LocalZero, and crash
         if PBState.State.LocalOne.value in obs and PBState.State.LocalZero.value in obs:
-            return int(PBState.State.DoNothing_One.value)
+            return int(PBState.State.One.value)
         # Consists of LocalZero and crash
         elif PBState.State.LocalOne.value in obs:
             return int(PBState.State.DoNothing_One.value)
@@ -62,9 +62,9 @@ def gt_action(obs, round):
         elif PBState.State.Zero.value in obs:
             return int(PBState.State.Zero.value)
         elif PBState.State.DoNothing_One.value in obs:
-            return int(PBState.State.DoNothing_One.value)
+            return int(PBState.State.One.value)
         else:
-            return int(PBState.State.DoNothing_Zero.value)
+            return int(PBState.State.Zero.value)
     else:
         if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
             return int(PBState.State.One.value)
@@ -97,17 +97,17 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     return index
 
 
-def mcts_custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
+def mcts_custom_action(time_step, q_net, action_space, mapping, round, verbose=False):
     obs = tf.expand_dims(time_step.observation, 0)
     values = []
     # TODO: Don't hard code the number of actions
-    for a in range(4):
+    for a in range(action_space):
         value_states = np.append(obs, [[a]], axis=1)
         q_value = q_net(value_states)
         values.append(np.squeeze(q_value.numpy()).tolist())
     if round == 1:
         if PBState.State.LocalZero.value in time_step.observation and PBState.State.LocalOne.value not in time_step.observation:
-            index = 0
+            index = np.argmax(np.array(values))
         else:
             index = np.argmax(np.array(values))
     else:
@@ -173,7 +173,7 @@ def launch_verify(
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
-    curr_model = AlphaNet(players * 2, 4)
+    curr_model = AlphaNet(players + 1, 2)
     curr_model.load(q_network)
 
     failed_cnt = 0
@@ -225,7 +225,7 @@ def launch_verify(
                             action = mcts_custom_action(
                                 time_steps[p_idx],
                                 curr_model.value_model,
-                                protocol,
+                                envs[p_idx].action_space,
                                 state_action,
                                 envs[p_idx].current_round,
                                 verbose,
