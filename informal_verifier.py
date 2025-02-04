@@ -173,7 +173,10 @@ def launch_verify(
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
-    curr_model = AlphaNet(players + 1, 2)
+    if protocol == "primary_backup":
+        curr_model = AlphaNet(players * 2, 4)
+    elif protocol == "distributed_locking":
+        curr_model = AlphaNet(players + 1, 2)
     curr_model.load(q_network)
 
     failed_cnt = 0

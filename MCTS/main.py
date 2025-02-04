@@ -221,7 +221,10 @@ def main():
     print(opt)
 
     # Init model
-    curr_model = AlphaNet(opt.players + 1, 2)
+    if opt.protocol == "primary_backup":
+        curr_model = AlphaNet(opt.players * 2, 4)
+    elif opt.protocol == "distributed_locking":
+        curr_model = AlphaNet(opt.players + 1, 2)
 
     # Generate all inputs
     if opt.protocol == "primary_backup":
@@ -246,7 +249,7 @@ def main():
         failed_cases = range(len(all_combs))
 
     for iter_idx in range(300):
-        if iter_idx > 0 and iter_idx % 5 == 0:
+        if iter_idx > 0 and iter_idx % 10 == 0:
             self_play_greedy(opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases)
         else:
             self_play(
@@ -260,6 +263,7 @@ def main():
 
         
         curr_model.save(opt.save_dir)
+        curr_model.clear_map()
         # sample_prediction(curr_model)
         pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
         print(

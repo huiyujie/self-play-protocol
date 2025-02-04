@@ -6,7 +6,7 @@ from tensorflow.keras.models import Model  # type: ignore
 from tensorflow.keras.layers import Input, Dense  # type: ignore
 from tensorflow.keras.optimizers import Adam
 
-from utils import log  # type: ignore
+from utils import hash_observation, log  # type: ignore
 
 
 class AlphaNet:
@@ -15,6 +15,8 @@ class AlphaNet:
         self.output_dim = output_dim
         self.hidden_sizes = [128, 64, 32]
         self.learning_rate = 0.001
+        self.value_map = {}
+        self.policy_map = {}
 
         self.value_model = self._build_value_model()
         self.policy_model = self._build_policy_model()
@@ -123,6 +125,25 @@ class AlphaNet:
 
         return model
 
+    # state: input_state without action
+    # action_space: number of possible actions
+    def predict_all_values(self, state, action_space):
+        all_values = []
+        for a in range(action_space):
+            value_states = np.append(
+                np.array(state).reshape(1, -1),
+                [[a]],
+                axis=1,
+            )
+            hashed_state = hash_observation(value_states)
+            if hashed_state in self.value_map:
+                value = self.value_map[hashed_state]
+            else:
+                value = self.predict_value(value_states)
+                self.value_map[hashed_state] = value
+            all_values.append(np.squeeze(value).tolist())
+        return all_values
+
     def predict_value(self, state):
         value = self.value_model.predict(state, verbose=0)
         return value
@@ -181,3 +202,7 @@ class AlphaNet:
 
     def load_policy_model(self, path):
         self.policy_model.load_weights(os.path.join(path, "policy"))
+
+    def clear_map(self):
+        self.value_map.clear()
+        self.policy_map.clear()

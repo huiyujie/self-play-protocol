@@ -128,11 +128,14 @@ class MCTS:
         target = target / row_sums
         return target
 
-    def select_move(self, childs):
+    def select_move(self, childs, is_inference=False):
         n = np.array([child.n for child in childs])
         log("MCTS: select_move", 1, f"n: {n}")
         pi = n / np.sum(n)
-        idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
+        if is_inference:
+            idx = np.argmax(pi)
+        else:
+            idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
         return idx, n
 
     def policy(self, env_mgr: EnvManager, visited_nodes, setting=None):
@@ -174,8 +177,57 @@ class MCTS:
                 node = crash_node
 
         rewards = env_mgr.get_rewards()
-
+        # if all(r >= 0 for r in rewards):
+        #     rewards = self.update_universal_rewards(env_mgr, rewards, node.action)
         return node, rewards
+
+    # Check whether pattern is matched like 332 + 334 or 333 + 334
+    def check_msg(self, env_mgr):
+        if len(env_mgr.get_crash_nodes()) == 1:
+            first_msg = env_mgr.get_received_msg(env_mgr.get_alive_nodes()[0])
+            receive_same = all(
+                env_mgr.get_received_msg(i) == first_msg
+                for i in env_mgr.get_alive_nodes()
+            )
+            if not receive_same:
+                # Find the node that has received Lost and get the index of Lost
+                for i in env_mgr.get_alive_nodes():
+                    indicies = [
+                        j
+                        for j, x in enumerate(env_mgr.get_received_msg(i))
+                        if x == State.Lost.value
+                    ]
+                    if len(indicies) >= 1:
+                        node_with_lost = i
+                        break
+                # Node node_with_lost has received Lost from indicies[0]
+                # Trying to find opposite msg that we want to check later
+                # Then need to find current state of the node that hasn't received Lost
+                for i in env_mgr.get_alive_nodes():
+                    if i != node_with_lost:
+                        opposite_msg = env_mgr.get_states(i)
+                        opposite_msg[indicies[0] * 2] = (
+                            State.DoNothing_Zero.value
+                            if opposite_msg[indicies[0] * 2] == State.DoNothing_One.value
+                            else State.DoNothing_One.value
+                        )
+                        break
+                return True, opposite_msg
+            else:
+                return False, None
+        else:
+            return False, None
+
+    def update_universal_rewards(self, env_mgr, rewards, action_set):
+        match, state_to_check = self.check_msg(env_mgr)
+        if match:
+            values = self.model.predict_all_values(state_to_check, env_mgr.action_space)
+            other_action = np.argmax(np.array(values))
+            for i in env_mgr.get_alive_nodes():
+                # check conflict, if conflict, update reward
+                if action_set[i] != other_action:
+                    rewards[i] = -1
+        return rewards
 
     def execute(self, env_mgr, iterations):
         func = "MCTS: execute"

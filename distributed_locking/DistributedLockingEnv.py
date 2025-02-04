@@ -125,18 +125,16 @@ class DistributedLockingEnv(py_environment.PyEnvironment):
                                f"but no one entered cs")
                 return REWARDS["Bad"]
         #
-        # # r4: If some node wants to enter cs and one node entered cs, positive rewards
-        # # if need_lock and enter_cs:
-        # #     log(this_func, f"node {self.idx} wants the lock and "
-        # #                    f"node {self.idx} entered the cs")
-        # #     return REWARDS["Good"][self.idx]
-        #     # if 2 nodes need lock, and only one entered, should reward both
-        #     if len(need_and_enter_list) == 1:
-        #         log(this_func, f"node {need_lock_list} wants the lock and "
-        #                        f"node {need_and_enter_list} entered the cs")
-        #         return REWARDS["Good"][0]
+        # r4: If some node wants to enter cs and one node entered cs, positive rewards
+        # if need_lock and enter_cs:
+        #     log(this_func, 2, f"node {self.idx} wants the lock and "
+        #                    f"node {self.idx} entered the cs")
+        #     return REWARDS["Good"][0] + need_and_enter_list[0] # Give higher reward to the last node that needs lock and entered
 
-        return REWARDS["Good"][0]
+        # if len(need_and_enter_list) == 0:
+        #     return REWARDS["Good"][0]
+        
+        return REWARDS["Good"][0] # Reward those who needed lock and didn't enter
 
     # Helper functino to return all indices of target value in an array
     def find_all_index(self, vector, target):
