@@ -73,7 +73,7 @@ def main():
         all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
     else:
         all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
-    pass_all, failed_cases = mcts_eval(opt, all_combs)
+    pass_all, failed_cases = evaluate(opt, all_combs)
     print(f"pass_all: {pass_all}")
     print(f"failed_cases: {len(failed_cases)}")
     if opt.verbose:

@@ -5,3 +5,12 @@
 - 3p_v6.8: mcts, fix loaclzero or lost can only commit ZERO at 1st round
 - 3p_v7.0: mcts, stick with the same crash setting for one run of mcts (no history encoded)
 - 3p_v7.1: same as 7.0 but history encoded
+
+- 3p_v8.0: same setting as 6.6, add new implementation
+- 3p_v8.1: same setting as 6.6, tune reward function like more localone and commit one, gets higher positive reward
+- 3p_v9.4: mcts and fix correct answer in second round. Fix 1st round can only do nothing, use policy network to verify, store positive rewards training samples only (pass all)
+- 3p_v9.5: mcts and fix correct answer in both rounds. Fix 1st round can only do nothing, use policy network to verify 
+
+- dl_5p_v0.0: standard mcts, value network
+- dl_5p_v0.2: standard mcts, tune reward, value network
+- dl_5p_v1.0: mcts and fix correct answer, policy network

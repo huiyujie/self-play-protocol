@@ -96,6 +96,10 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
         update_map(time_step.observation.tolist(), index, logits, mapping, round)
     return index
 
+def softmax(x):
+    # Subtract the max value for numerical stability
+    e_x = np.exp(x - np.max(x))
+    return e_x / e_x.sum(axis=0)
 
 def mcts_custom_action(time_step, q_net, action_space, mapping, round, verbose=False):
     obs = tf.expand_dims(time_step.observation, 0)
@@ -105,11 +109,11 @@ def mcts_custom_action(time_step, q_net, action_space, mapping, round, verbose=F
         value_states = np.append(obs, [[a]], axis=1)
         q_value = q_net(value_states)
         values.append(np.squeeze(q_value.numpy()).tolist())
+    # values = softmax(np.squeeze(q_net(obs).numpy())).tolist()
+    assert len(values) == action_space
+    cutoff_idx = 0
     if round == 1:
-        if PBState.State.LocalZero.value in time_step.observation and PBState.State.LocalOne.value not in time_step.observation:
-            index = np.argmax(np.array(values))
-        else:
-            index = np.argmax(np.array(values))
+        index = np.argmax(np.array(values[cutoff_idx:])) + cutoff_idx
     else:
         index = np.argmax(np.array(values))
     if verbose:
@@ -174,7 +178,7 @@ def launch_verify(
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
 
     if protocol == "primary_backup":
-        curr_model = AlphaNet(players * 2, 4)
+        curr_model = AlphaNet(players * 2 + 1, 4)
     elif protocol == "distributed_locking":
         curr_model = AlphaNet(players + 1, 2)
     curr_model.load(q_network)

@@ -31,12 +31,16 @@ class EnvManager:
                 PBState.DoNothing_Zero.value,
                 PBState.DoNothing_One.value,
             ]
+            self.actions_per_round = {0: self.all_actions[2:], 1: self.all_actions}
         elif protocol == "distributed_locking":
             self.envs = [
-                DistributedLockingEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)
+                DistributedLockingEnv(
+                    players, i, num_rounds, multi_sm, is_training=True
+                )
+                for i in range(players)
             ]
             self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
-        self.policy_map = {}
+            self.actions_per_round = {0: self.all_actions}
 
     def get_actions(self, round, freeze_idx, freeze_action):
         """
@@ -45,7 +49,7 @@ class EnvManager:
         freeze_action: the action that will be assigned to the node with freeze_idx
         """
         func = "get_actions"
-        actions = self.all_actions
+        actions = self.actions_per_round[round]
         alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")

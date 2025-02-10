@@ -46,7 +46,7 @@ def prepare_train_data(value_buffer, policy_buffer, actions, states, policies, r
             value_buffer.append((states[round][i], value_target, actions[round][i]))
             if debug:
                 print(
-                    f"Store train sample: state: {states[round][i]}, value: {value_target}, action: {actions[round][i]}"
+                    f"Store train sample: state: {states[round][i]}, action: {actions[round][i]}, value: {value_target}"
                 )
             if not is_greedy:
                 policy_buffer.append((states[round][i], policies[round][i]))
@@ -96,6 +96,13 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
             env_mgr.print_current_states()
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
+        for i in range(players):
+            # round = current_round # Only fix the last round
+            for round in range(len(states)):
+                if rewards[i] > 0:
+                    mcts.set_simulation_result(states[round][i], actions[round][i])
+                elif rewards[i] < 0:
+                    mcts.reset_simulation_result(states[round][i])
         log(func, 1, f"rewards: {rewards}")
         prepare_train_data(value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=False, debug=opt.debug)
         del mcts
@@ -117,7 +124,7 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
     env_mgr = EnvManager(players, opt.protocol, opt.rounds)
     value_map = {}
     for self_play_idx in range(100):
-        if random.random() < 0.5:
+        if random.random() < 0.2:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
@@ -134,20 +141,7 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
             action_set = []
             for i in range(players):
                 if i in env_mgr.get_alive_nodes():
-                    values = []
-                    for a in range(env_mgr.action_space):
-                        value_states = np.append(
-                            np.array(env_mgr.get_states(i)).reshape(1, -1),
-                            [[a]],
-                            axis=1,
-                        )
-                        hased_state = hash_observation(value_states)
-                        if hased_state in value_map:
-                            q_value = value_map[hased_state]
-                        else:
-                            q_value = model.predict_value(value_states)
-                            value_map[hased_state] = q_value
-                        values.append(np.squeeze(q_value).tolist())
+                    values = model.predict_all_values(env_mgr.get_states(i), env_mgr.action_space)
                     if current_round == 0:
                         # action = np.argmax(np.array(values[2:])) + 2 # Only do donothing at 1st round
                         action = np.argmax(np.array(values))
@@ -222,7 +216,7 @@ def main():
 
     # Init model
     if opt.protocol == "primary_backup":
-        curr_model = AlphaNet(opt.players * 2, 4)
+        curr_model = AlphaNet(opt.players * 2 + 1, 4)
     elif opt.protocol == "distributed_locking":
         curr_model = AlphaNet(opt.players + 1, 2)
 
@@ -255,6 +249,7 @@ def main():
             self_play(
                 opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases
             )  # self-play and write training data to buffer
+        print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
         curr_model.train(value_buffer, policy_buffer, 10)
         if len(value_buffer) > buffer_size:
             value_buffer = value_buffer[-int(buffer_size / 2) :]

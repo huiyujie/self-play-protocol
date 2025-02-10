@@ -14,9 +14,10 @@ class AlphaNet:
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.hidden_sizes = [128, 64, 32]
-        self.learning_rate = 0.001
-        self.value_map = {}
-        self.policy_map = {}
+        self.learning_rate = 0.0001
+        self.value_map = {}  # value network
+        self.policy_map = {}  # policy network
+        self.simulation_map = {}  # intermediate simulation results during mcts
 
         self.value_model = self._build_value_model()
         self.policy_model = self._build_policy_model()
@@ -64,7 +65,7 @@ class AlphaNet:
         x = self.value_head(x)
         model = Model(inputs=inputs, outputs=x)
         model.compile(
-            loss="mean_squared_error",
+            loss=tf.keras.losses.Huber(delta=0.5), # Try huber loss since conflicting rewards
             optimizer=Adam(learning_rate=self.learning_rate),
         )
         return model
@@ -149,8 +150,37 @@ class AlphaNet:
         return value
 
     def predict_policy(self, state):
-        policy = self.policy_model.predict(state, verbose=0)
+        np_state = np.array(state).reshape(1, -1)
+        hashed_state = hash_observation(np_state)
+        if hashed_state in self.policy_map:
+            policy = self.policy_map[hashed_state]
+        else:
+            policy = self.policy_model.predict(np_state, verbose=0)
+            self.policy_map[hashed_state] = policy
         return policy
+
+    def get_simulation_result(self, state):
+        hashed_state = hash_observation(state)
+        if hashed_state in self.simulation_map:
+            return self.simulation_map[hashed_state]
+        else:
+            return None
+
+    def set_simulation_result(self, state, result):
+        hashed_state = hash_observation(state)
+        # if result is None, it means reset
+        if result is None:
+            self.simulation_map[hashed_state] = None
+            return True
+        # if hashed_state not in simulation_map, set result
+        if hashed_state not in self.simulation_map:
+            self.simulation_map[hashed_state] = result
+            return True
+        else:  # if hashed_state in simulation_map, check if result is None, which has been reset before
+            if self.simulation_map[hashed_state] is None:
+                self.simulation_map[hashed_state] = result
+                return True
+        return False
 
     def train_value(self, value_buffer, epochs):
         value_states, values, actions = list(
@@ -206,3 +236,4 @@ class AlphaNet:
     def clear_map(self):
         self.value_map.clear()
         self.policy_map.clear()
+        # self.simulation_map.clear()

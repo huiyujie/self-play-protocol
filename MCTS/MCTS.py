@@ -62,16 +62,10 @@ class MCTS:
         """
         policy_output = []
         for i in range(env_mgr.players):
-            state = hash_observation(env_mgr.get_states(i))
-            if state in env_mgr.policy_map:
-                policy_output.append(env_mgr.policy_map[state])
-            else:
-                np_state = np.array(env_mgr.get_states(i)).reshape(1, -1)
-                policy = self.model.predict_policy(np_state)
-                policy = np.squeeze(policy)
-                softmaxed_policy = softmax(policy)
-                policy_output.append(softmaxed_policy)
-                env_mgr.policy_map[state] = softmaxed_policy
+            policy = self.model.predict_policy(env_mgr.get_states(i))
+            policy = np.squeeze(policy)
+            softmaxed_policy = softmax(policy)
+            policy_output.append(softmaxed_policy)
 
         policy_output = np.array(policy_output)
 
@@ -83,7 +77,7 @@ class MCTS:
                     p.append(policy_output[i][action[i]])
                 else:
                     p.append(0)
-            
+
             policies.append(np.array(p))
         return policies
 
@@ -116,6 +110,9 @@ class MCTS:
         val = q + u * ucb_c  # exploitation + exploration
         return val
 
+    # Get policy target for training policy network
+    # Calculated by summing up all visited count of each action and normalize it
+    # Return: [s1:[p1, p2, p3, ...], s2:[], [], ...]
     def get_policy_train_dnn(self, env_mgr, actions, pis):
         target = np.zeros((env_mgr.players, env_mgr.action_space))
         for action_set, pi in zip(actions, pis):
@@ -151,6 +148,7 @@ class MCTS:
                 actions = env_mgr.get_actions(
                     env_mgr.get_zero_based_round(), freeze_idx, freeze_action
                 )  # get possible actions
+                actions = self.filter_action(env_mgr, actions)
                 log(func, 2, actions)
                 ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
                 node.childs = [
@@ -181,6 +179,61 @@ class MCTS:
         #     rewards = self.update_universal_rewards(env_mgr, rewards, node.action)
         return node, rewards
 
+    def filter_action(self, env_mgr, actions):
+        filtered_action = []
+        simulated_actions = []  # action that is already simulated that should be fixed
+        for i in range(env_mgr.players):
+            if i in env_mgr.get_alive_nodes():
+                simulated_actions.append(
+                    self.get_simulation_result(env_mgr.get_states(i))
+                )  # can be None if hasn't been simulated before
+            else:
+                simulated_actions.append(State.Lost.value)
+        for action in actions:
+            ok_to_add = True
+            for i in range(env_mgr.players):
+                if simulated_actions[i] is None:
+                    continue
+                else:
+                    if action[i] != simulated_actions[i]:
+                        ok_to_add = False
+                        break
+            if ok_to_add:
+                filtered_action.append(action)
+        return filtered_action
+
+    def get_simulation_result(self, state):
+        return self.model.get_simulation_result(state)
+
+    def set_simulation_result(self, state, action):
+        succeed = self.model.set_simulation_result(state, action)
+        if not succeed:
+            print(
+                f"Failed to set simulation result for state {state} to action {action}, value already set as {self.model.get_simulation_result(state)}"
+            )
+        else:
+            print(f"Set simulation result for state {state} to action {action}")
+        return succeed
+    
+    def reset_simulation_result(self, state):
+        self.model.set_simulation_result(state, None)
+        print(f"Reset simulation result for state {state}")
+
+    # Update simulation results of policy model to fix some actions
+    def update_simulation_result(self, env_mgr, policy_target):
+        for i in range(env_mgr.players):
+            if i in env_mgr.get_alive_nodes():
+                for j in range(env_mgr.action_space):
+                    if policy_target[i][j] >= 0.5:
+                        succeed = self.model.set_simulation_result(
+                            env_mgr.get_states(i), j
+                        )
+                        if succeed:
+                            print(
+                                f"Update simulation result for state {env_mgr.get_states(i)} to action {j}"
+                            )
+                        break
+
     # Check whether pattern is matched like 332 + 334 or 333 + 334
     def check_msg(self, env_mgr):
         if len(env_mgr.get_crash_nodes()) == 1:
@@ -208,7 +261,8 @@ class MCTS:
                         opposite_msg = env_mgr.get_states(i)
                         opposite_msg[indicies[0] * 2] = (
                             State.DoNothing_Zero.value
-                            if opposite_msg[indicies[0] * 2] == State.DoNothing_One.value
+                            if opposite_msg[indicies[0] * 2]
+                            == State.DoNothing_One.value
                             else State.DoNothing_One.value
                         )
                         break
