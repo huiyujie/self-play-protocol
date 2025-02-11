@@ -14,3 +14,4 @@
 - dl_5p_v0.0: standard mcts, value network
 - dl_5p_v0.2: standard mcts, tune reward, value network
 - dl_5p_v1.0: mcts and fix correct answer, policy network
+- dl_5p_v2.0: mcts and fix correct answer, lower learning rate to 0.0001, use huber loss, value network (pass all)
