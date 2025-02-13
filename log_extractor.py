@@ -10,7 +10,7 @@ def extract_log_lines(input_file, output_file, search_text):
     :param output_file: Path to save the extracted lines.
     :param search_text: Text to search for in each line.
     """
-    pattern = re.compile(r".*action: (\d), value: (-?1)") # Regex to capture the search text, action and value
+    pattern = re.compile(r".*action: (\d), value_target: (-?1)") # Regex to capture the search text, action and value
     action_value_count = defaultdict(int)
     
     with open(input_file, "r", encoding="utf-8") as infile, open(output_file, "w", encoding="utf-8") as outfile:
@@ -27,7 +27,7 @@ def extract_log_lines(input_file, output_file, search_text):
         print("Extraction complete!")
         outfile.write("\nAction Value Counts:\n")
         print("Action Value Counts:")
-        for (action, value), count in action_value_count.items():
+        for (action, value), count in sorted(action_value_count.items(), key=lambda x: (x[0], x[1])):
             outfile.write(f"Action: {action}, Value: {value}, Count: {count}\n")
             print(f"Action: {action}, Value: {value}, Count: {count}")
 

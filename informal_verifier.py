@@ -101,29 +101,30 @@ def softmax(x):
     e_x = np.exp(x - np.max(x))
     return e_x / e_x.sum(axis=0)
 
-def mcts_custom_action(time_step, q_net, action_space, mapping, round, verbose=False):
+def mcts_custom_action(time_step, model, action_space, mapping, round, verbose=False):
     obs = tf.expand_dims(time_step.observation, 0)
+    # Compute value network
     values = []
-    # TODO: Don't hard code the number of actions
     for a in range(action_space):
         value_states = np.append(obs, [[a]], axis=1)
-        q_value = q_net(value_states)
+        q_value = model.value_model(value_states)
         values.append(np.squeeze(q_value.numpy()).tolist())
-    # values = softmax(np.squeeze(q_net(obs).numpy())).tolist()
-    assert len(values) == action_space
-    cutoff_idx = 0
+
+    # Compute policy network
+    policies = softmax(np.squeeze(model.policy_model(obs).numpy())).tolist()
+    cutoff_idx = 2
     if round == 1:
         index = np.argmax(np.array(values[cutoff_idx:])) + cutoff_idx
     else:
         index = np.argmax(np.array(values))
     if verbose:
-        update_map(time_step.observation.tolist(), index, values, mapping, round)
+        update_map(time_step.observation.tolist(), index, values, policies, mapping, round)
     return index
 
-def update_map(state, action, logits, mapping, round):
+def update_map(state, action, logits, policies, mapping, round):
     obs_list = hash_observation(state)
     if obs_list not in mapping[round]:
-        mapping[round][obs_list] = (logits, action)
+        mapping[round][obs_list] = (logits, policies, action)
 
 
 def get_action(state, cache: Dict[str, int]):
@@ -231,7 +232,7 @@ def launch_verify(
                         if action is None:
                             action = mcts_custom_action(
                                 time_steps[p_idx],
-                                curr_model.value_model,
+                                curr_model,
                                 envs[p_idx].action_space,
                                 state_action,
                                 envs[p_idx].current_round,
