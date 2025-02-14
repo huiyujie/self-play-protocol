@@ -11,6 +11,9 @@
 - 3p_v9.4: mcts and fix correct answer in second round. Fix 1st round can only do nothing, use policy network to verify, store positive rewards training samples only (pass all)
 - 3p_v9.5: mcts and fix correct answer in both rounds. Fix 1st round can only do nothing, use policy network to verify 
 
+- 3p_v12.0: mcts, load 3p_v11.0, fix close actions, policy network (pass all)
+- 3p_v12.1: mcts, load 3p_v11.0, fix close actions, value network (pass all)
+
 - dl_5p_v0.0: standard mcts, value network
 - dl_5p_v0.2: standard mcts, tune reward, value network
 - dl_5p_v1.0: mcts and fix correct answer, policy network

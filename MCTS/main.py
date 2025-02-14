@@ -16,6 +16,8 @@ import multiprocessing
 from multiprocessing import Pool
 from Enviroment import EnvManager
 from MCTS import MCTS
+from fix_logic import fix
+from util import softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
 from primary_backup.State import State
@@ -27,7 +29,17 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 # tf.get_logger().setLevel("ERROR")
 
 
-def prepare_train_data(value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=False, debug=False):
+def prepare_train_data(
+    model,
+    value_buffer,
+    policy_buffer,
+    actions,
+    states,
+    policies,
+    rewards,
+    is_greedy=False,
+    debug=False,
+):
     func = "prepare_train_data"
     assert len(states) == len(policies)
     assert len(states[0]) == len(actions[0])
@@ -46,13 +58,16 @@ def prepare_train_data(value_buffer, policy_buffer, actions, states, policies, r
             value_buffer.append((states[round][i], value_target, actions[round][i]))
             if debug:
                 print(
-                    f"Store train sample: state: {states[round][i]}, action: {actions[round][i]}, value: {value_target}"
+                    f"Store train sample: state: {states[round][i]}, action: {actions[round][i]}, value_target: {value_target}"
                 )
             if not is_greedy:
                 policy_buffer.append((states[round][i], policies[round][i]))
+                policy_output = softmax(
+                    np.squeeze(model.predict_policy(states[round][i]))
+                )
                 if debug:
                     print(
-                        f"Store train sample: state: {states[round][i]}, policy: {policies[round][i]}"
+                        f"Store train sample: state: {states[round][i]}, policy_target: {policies[round][i]}, policy_output: {policy_output}"
                     )
             log(
                 func,
@@ -61,11 +76,13 @@ def prepare_train_data(value_buffer, policy_buffer, actions, states, policies, r
             )
 
 
-def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
+def self_play(
+    opt, model, value_buffer, policy_buffer, all_combs, failed_id, is_fix=False
+):
     func = "self_play"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds)
-    for self_play_idx in range(100):
+    for self_play_idx in range(50):
         if random.random() < 0.5:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
@@ -96,18 +113,27 @@ def self_play(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
             env_mgr.print_current_states()
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
-        for i in range(players):
-            # round = current_round # Only fix the last round
-            for round in range(len(states)):
-                if rewards[i] > 0:
-                    mcts.set_simulation_result(states[round][i], actions[round][i])
-                elif rewards[i] < 0:
-                    mcts.reset_simulation_result(states[round][i])
+
+        # Fix action for simulation
+        if is_fix:
+            fix(mcts, env_mgr, states, policies)
+        
         log(func, 1, f"rewards: {rewards}")
-        prepare_train_data(value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=False, debug=opt.debug)
+        prepare_train_data(
+            model,
+            value_buffer,
+            policy_buffer,
+            actions,
+            states,
+            policies,
+            rewards,
+            is_greedy=False,
+            debug=opt.debug,
+        )
         del mcts
 
     return
+
 
 def check_list(lst, state_value):
     # filter out LocalOne (6) or LocalZero (5) first
@@ -118,13 +144,13 @@ def check_list(lst, state_value):
     # Filter out cases that only consists of Lost (4) and LocalOne (6) or LocalZero (5)
     return all(item == State.Lost.value for item in filtered_lsit)
 
+
 def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
     func = "self_play_greedy"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds)
-    value_map = {}
-    for self_play_idx in range(100):
-        if random.random() < 0.2:
+    for self_play_idx in range(50):
+        if random.random() < 0.8:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
@@ -141,12 +167,17 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
             action_set = []
             for i in range(players):
                 if i in env_mgr.get_alive_nodes():
-                    values = model.predict_all_values(env_mgr.get_states(i), env_mgr.action_space)
+                    values = model.predict_all_values(
+                        env_mgr.get_states(i), env_mgr.action_space
+                    )
+                    cutoff_idx = 2  # Used to limit action space (e.g., Only do nothing at 1st round)
                     if current_round == 0:
-                        # action = np.argmax(np.array(values[2:])) + 2 # Only do donothing at 1st round
-                        action = np.argmax(np.array(values))
+                        action = np.argmax(np.array(values[cutoff_idx:])) + cutoff_idx
                     else:
                         action = np.argmax(np.array(values))
+                    if model.get_simulation_result(env_mgr.get_states(i)) is not None:
+                        action = model.get_simulation_result(env_mgr.get_states(i))
+                        print(f"{env_mgr.get_states(i)} is fixed to {action}")
                     action_set.append(action)
                 else:
                     action = State.Lost.value
@@ -161,7 +192,17 @@ def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_
                 break
 
         rewards = env_mgr.get_rewards()
-        prepare_train_data(value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=True, debug=opt.debug)
+        prepare_train_data(
+            model,
+            value_buffer,
+            policy_buffer,
+            actions,
+            states,
+            policies,
+            rewards,
+            is_greedy=True,
+            debug=opt.debug,
+        )
 
 
 def evaluate(opt, verifier, model_path):
@@ -231,7 +272,7 @@ def main():
     v = Verifier(8, all_combs, freezer)
     value_buffer = []
     policy_buffer = []
-    buffer_size = 5000
+    buffer_size = 30000
     best_failed = len(all_combs)
 
     # Load existing model
@@ -242,21 +283,30 @@ def main():
     else:
         failed_cases = range(len(all_combs))
 
-    for iter_idx in range(300):
-        if iter_idx > 0 and iter_idx % 10 == 0:
-            self_play_greedy(opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases)
+    for iter_idx in range(600):
+        if iter_idx > 0 and iter_idx % 5 == 0:
+            self_play_greedy(
+                opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases
+            )
         else:
             self_play(
-                opt, curr_model, value_buffer, policy_buffer, all_combs, failed_cases
+                opt,
+                curr_model,
+                value_buffer,
+                policy_buffer,
+                all_combs,
+                failed_cases,
+                is_fix=False,
             )  # self-play and write training data to buffer
-        print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
+        print(
+            f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}"
+        )
         curr_model.train(value_buffer, policy_buffer, 10)
         if len(value_buffer) > buffer_size:
             value_buffer = value_buffer[-int(buffer_size / 2) :]
         if len(policy_buffer) > buffer_size:
             policy_buffer = policy_buffer[-int(buffer_size / 2) :]
 
-        
         curr_model.save(opt.save_dir)
         curr_model.clear_map()
         # sample_prediction(curr_model)
@@ -264,6 +314,7 @@ def main():
         print(
             f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}"
         )
+        print(f"Failed cases: {failed_cases}")
         if len(failed_cases) < best_failed:
             best_failed = len(failed_cases)
             curr_model.save(opt.save_dir + f"_{iter_idx}_best")
@@ -271,6 +322,7 @@ def main():
         if pass_all:
             print("All cases passed")
             break
+
 
 def parallel_mcts():
     opt = parse_arg()
@@ -284,7 +336,12 @@ def parallel_mcts():
     manager = multiprocessing.Manager()
     train_buffer = manager.list()
 
-    results = [pool.apply_async(launch_mcts, args=(i, opt, train_buffer, all_combs, failed_cases)) for i in range(num_process)]
+    results = [
+        pool.apply_async(
+            launch_mcts, args=(i, opt, train_buffer, all_combs, failed_cases)
+        )
+        for i in range(num_process)
+    ]
 
 
 def launch_mcts(p_id, opt, train_buffer, all_combs, failed_cases):

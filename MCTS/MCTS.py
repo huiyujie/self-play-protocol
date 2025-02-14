@@ -179,6 +179,7 @@ class MCTS:
         #     rewards = self.update_universal_rewards(env_mgr, rewards, node.action)
         return node, rewards
 
+    # Filter action set by checking those fixed actions
     def filter_action(self, env_mgr, actions):
         filtered_action = []
         simulated_actions = []  # action that is already simulated that should be fixed
