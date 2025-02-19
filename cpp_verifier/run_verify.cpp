@@ -2,6 +2,8 @@
 #include <iostream>
 #include "verifier.h"
 #include <omp.h>
+#include <fstream>
+#include "chrono"
 
 void finalize_results(int cnt,int start_states_count){
     std::cout<<"\nResults:"<<std::endl;
@@ -26,23 +28,82 @@ int main(int argc, char *argv[]) {
     else
         mode = "node_independent";
     std::cout << mode << std::endl;
-    SMVerifier ver(state.all, protocol, num_nodes, num_rounds, mode);
-    std::cout << "Adding transitions" << std::endl;
-    ver.add_transitions(ver.read_from_transitions_file(transition_file));
-    std::cout << "Asserting protocol" << std::endl;
-
-    ver.initialize_states(state);
     // Executing the protocol and verification process in parallel and collecting the success results into a counter to make a decision on the final result.
     int cnt = 0;
+
+    for(int i=0;i<state.initial.size();i+=1){
+        std::string start_state=state.initial[i]; 
+        std::string thread_file = "/tmpfs/" + start_state;
+
+        // Copy the original transition file to a thread-specific file
+        std::ifstream src(transition_file, std::ios::binary);
+        std::ofstream dst(thread_file, std::ios::binary);
+
+        if (!src) std::cout << "Error: Unable to open transition file " << transition_file << std::endl;
+        if (!dst) std::cout << "Error: Unable to create thread file " << thread_file << std::endl;
+        dst << src.rdbuf();
+        dst.flush();
+    }
+
     #pragma omp parallel for reduction(+:cnt)
-    for(int i=0;i<ver.get_start_types().size();i+=1){
+    for(int i=0;i<state.initial.size();i+=1){
+
+        auto start1 = std::chrono::high_resolution_clock::now();
+        std::time_t start1_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start1));
+        std::cout << "Initialization start Time: " << std::ctime(&start1_time);
+
+        std::string start_state=state.initial[i]; 
+        std::string thread_file = "/tmpfs/" + start_state;
+        
+        SMVerifier ver(state.all, protocol, num_nodes, num_rounds, mode);
+        std::cout << "Adding transitions" << std::endl;
+        ver.add_transitions(ver.read_from_transitions_file(thread_file));
+        std::cout << "Asserting protocol" << std::endl;
+        ver.initialize_states(state);
         std::cout<<"\nStart state: "<<ver.get_start_types()[i]<<std::endl;
+
+        auto end1 = std::chrono::high_resolution_clock::now();
+        std::time_t end1_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(end1));
+        std::cout << "Initialization end Time: " << std::ctime(&end1_time);
+
+        auto duration1 = std::chrono::duration_cast<std::chrono::milliseconds>(end1 - start1);
+        std::cout << "Initialisation: " << duration1.count()/1000.0 << " s" << std::endl;
+        
+        auto start2 = std::chrono::high_resolution_clock::now();
+        std::time_t start2_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start2));
+        std::cout << "Run protocol start Time: " << std::ctime(&start2_time);
+
+
         ver.run_protocol(state,i);
+
+
+        auto end2 = std::chrono::high_resolution_clock::now();
+        std::time_t end2_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(end2));
+        std::cout << "Run protocol end Time: " << std::ctime(&end2_time);
+
+
+        auto duration2 = std::chrono::duration_cast<std::chrono::milliseconds>(end2 - start2);
+        std::cout << "Run protocol: " << duration2.count()/1000.0 << " s" << std::endl;
         std::cout << "Verifying" << std::endl;
+
+        auto start3 = std::chrono::high_resolution_clock::now();
+        std::time_t start3_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start3));
+        std::cout << "Verification start Time: " << std::ctime(&start3_time);
+        
         if(ver.verify()){
             cnt += 1;
         }
+        auto end3 = std::chrono::high_resolution_clock::now();
+        std::time_t end3_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(end3));
+        std::cout << "Verification end Time: " << std::ctime(&end3_time);
+
+        auto duration3 = std::chrono::duration_cast<std::chrono::milliseconds>(end3 - start3);
+        std::cout << "Verification " << duration3.count()/1000.0 << " s" << std::endl;
     }
-    finalize_results(cnt,ver.get_start_types().size());
+    auto start4 = std::chrono::high_resolution_clock::now();
+    finalize_results(cnt,state.initial.size());
+    auto end4 = std::chrono::high_resolution_clock::now();
+    auto duration4 = std::chrono::duration_cast<std::chrono::milliseconds>(end4 - start4);
+    std::cout << "Finalize: " << duration4.count() << "ms" << std::endl;
     Z3_finalize_memory();
 }

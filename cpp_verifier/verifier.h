@@ -19,7 +19,7 @@ class SMVerifier {
     int encode_id;
     // flag to indicate whether the history is encoded in the input, no command line argument so far
     // By default, it is true
-    bool is_history_encoded = true;
+    bool is_history_encoded = false;
     std::string protocol_name;
     std::vector<TransitionZ3Ptr> my_transitions;
 
