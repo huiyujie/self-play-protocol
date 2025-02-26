@@ -80,6 +80,13 @@ class SMVerifier {
     // Run solver
     bool verify();
 
+    // Output multiple counter examples
+    // cnt: number of counter examples
+    bool verify_with_multiple_cs(int cnt);
+
+    // Add counter example constrains into solver
+    void add_cs_constrains(const z3::model& m);
+
     z3::context& get_context() { return context; }
 
     int get_num_nodes() { return num_nodes; }

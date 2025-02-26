@@ -101,6 +101,33 @@ bool SMVerifier::verify() {
     }
 }
 
+bool SMVerifier::verify_with_multiple_cs(int cnt) {
+    int cs_cnt = 0;
+    z3::check_result result;
+    while (cs_cnt < cnt && (result = solver.check()) == z3::sat) {
+        z3::model model = solver.get_model();
+        print_model(model, num_nodes, num_rounds, context);
+        add_cs_constrains(model);
+        cs_cnt++;
+    }
+    if (result == z3::unsat) {
+        std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
+        std::cout << "protocol is CORRECT" << std::endl;
+        return true;
+    } else {
+        return false;
+    }
+}
+
+void SMVerifier::add_cs_constrains(const z3::model& m) {
+    z3::expr_vector new_constrains(context);
+    for (int i = 0; i < m.size(); i++) {
+        z3::func_decl v = m[i];
+        new_constrains.push_back(v() != m.get_const_interp(v));
+    }
+    solver.add(z3::mk_or(new_constrains));
+}
+
 void SMVerifier::run_protocol(State state) {
     // Push type expression to corresponding expr_vector
     std::cout << "Initialize states" << std::endl;
