@@ -54,3 +54,15 @@ Implemented under cpp_verfier/
     ```
     ./run_verify -t ../../transition_lists/pb_3p.txt -r 2 -n 3 -p primary_backup
     ```
+
+## Tests
+### Unit Tests (More tests are coming)
+All test files are located at `root/tests/`
+
+Run all tests: 
+
+`python -m unittest discover tests`
+
+Run specific test file: 
+
+`python -m unittest tests test_PrimaryBackup.py`
