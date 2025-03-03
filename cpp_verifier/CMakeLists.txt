@@ -6,6 +6,12 @@ project(Verifier CXX)
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
+# Enable OpenMP
+find_package(OpenMP REQUIRED)
+if(OpenMP_CXX_FOUND)
+    message(STATUS "Found OpenMP: ${OpenMP_CXX_LIBRARIES}")
+endif()
+
 include(${CMAKE_SOURCE_DIR}/cmake/FindZ3.cmake)
 
 message(STATUS "Z3_FOUND: ${Z3_FOUND}")
@@ -19,7 +25,9 @@ set(SOURCES
     run_verify.cpp
     properties.cpp
     verifier.cpp
-    )
+)
 
 add_executable(run_verify ${SOURCES})
-target_link_libraries(run_verify ${Z3_LIBRARIES})
+
+# Link against OpenMP and Z3
+target_link_libraries(run_verify ${Z3_LIBRARIES} OpenMP::OpenMP_CXX)

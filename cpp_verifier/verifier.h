@@ -19,7 +19,7 @@ class SMVerifier {
     int encode_id;
     // flag to indicate whether the history is encoded in the input, no command line argument so far
     // By default, it is true
-    bool is_history_encoded = true;
+    bool is_history_encoded = false;
     std::string protocol_name;
     std::vector<TransitionZ3Ptr> my_transitions;
 
@@ -77,8 +77,14 @@ class SMVerifier {
     // Simulate the whole protocol
     void run_protocol(State state,int start_index);
 
-    // Run solver
-    bool verify();
+    // Output multiple counter examples
+    // cnt: number of counter examples
+    bool verify_with_multiple_cs(int cnt);
+
+    // Add counter example constrains into solver
+    void add_cs_constrains(const z3::model& m);
+
+
 
     z3::context& get_context() { return context; }
 

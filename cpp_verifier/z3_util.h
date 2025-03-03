@@ -44,10 +44,10 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
         starting.push_back(vs[index]);
     }
 
-    std::cout << "" << std::endl;
-    std::cout << "Starting states:" << std::endl;
+    // std::cout << "" << std::endl;
+    // std::cout << "Starting states:" << std::endl;
     dump_vector(starting);
-    std::cout << "" << std::endl;
+    // std::cout << "" << std::endl;
 
     std::vector<z3::expr_vector> decisions;
     for (int p = 0; p < num_round; p++) {
@@ -57,7 +57,7 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
             xName << "d" << p << "n" << n;
             int index = ks[xName.str()];
             d.push_back(vs[index]);
-            std::cout << xName.str() << " = " << vs[index] << std::endl;
+            // std::cout << xName.str() << " = " << vs[index] << std::endl;
         }
         decisions.push_back(d);
     }
@@ -73,9 +73,9 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
                 xName << "m" << p << "n" << n << "s" << s;
                 int index = ks[xName.str()];
                 m.push_back(vs[index]);
-                std::cout << xName.str() << " = " << vs[index] << " ";
+                // std::cout << xName.str() << " = " << vs[index] << " ";
             }
-            std::cout << std::endl;
+            // std::cout << std::endl;
             msg.push_back(m);
         }
         messages.push_back(msg);
@@ -114,20 +114,14 @@ void print_model(const z3::model &m, int num_nodes, int num_round, z3::context &
     z3::expr_vector vs(context);
     std::unordered_map<std::string, int> ks;
 
-    std::cout << "[";
     for (unsigned i = 0; i < m.size(); i++) {
         z3::func_decl v = m[i];
         std::string name = v.name().str();
         z3::expr value = m.get_const_interp(v);
-        std::cout << name << " = " << value;
-        if (i < m.size() - 1) {
-            std::cout << "," << std::endl;
-        }
 
         vs.push_back(value);
         ks[name] = vs.size() - 1;
     }
-    std::cout << "]" << std::endl;
     dump_variables(ks, vs, num_nodes, num_round, context);
 }
 
