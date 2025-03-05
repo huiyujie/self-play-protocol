@@ -1,7 +1,5 @@
 from typing import List, Optional, Any, Dict, Set
 
-from utils import hash_observation
-
 StateType = str  # Caller ensures list states are converted to strings
 ActionType = Any  # Define specific types if needed
 
@@ -16,7 +14,7 @@ class StateActionStack:
     def push_state(self, state, actions: Set[ActionType]):
         """Push a new state onto the stack with its unexplored actions."""
         if isinstance(state, list):
-            state = hash_observation(state)  # Convert list states to strings
+            state = str(state)  # Convert list states to strings
 
         if state in self.stack:
             raise ValueError(f"State {state} already exists in the stack.")
@@ -43,7 +41,7 @@ class StateActionStack:
 
     def pop_specific_key(self, state) -> Optional[StateType]:
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         if state in self.stack:
             self.stack.remove(state)
@@ -68,7 +66,7 @@ class StateActionStack:
     def pop_next_unexplored_action(self, state) -> Optional[ActionType]:
         """Remove and return an unexplored action from the set (arbitrary order)."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         if state in self.unexplored and self.unexplored[state]:
             action = self.unexplored[state].pop()
@@ -80,7 +78,7 @@ class StateActionStack:
     def mark_explored(self, state, action: ActionType):
         """Mark an action as explored for a state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         if state not in self.explored:
             self.explored[state] = set()
@@ -95,28 +93,28 @@ class StateActionStack:
     def is_explored(self, state, action: ActionType) -> bool:
         """Check if an action has been explored for a given state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         return action in self.explored.get(state, set())
 
     def has_unexplored_actions(self, state) -> bool:
         """Check if there are unexplored actions left for a state."""
         if isinstance(state, list):
-            state = hash_observation
+            state = str(state)
 
         return bool(self.unexplored.get(state, set()))
 
     def get_unexplored_actions(self, state) -> Set[ActionType]:
         """Return the set of unexplored actions for a state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         return self.unexplored.get(state, set())
 
     def set_fixing_action(self, state, action: ActionType):
         """Set a fixing action for a state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         self.fixing[state] = action
         print(f"[FIX] Set fixing action {action} for state {state}.")
@@ -124,14 +122,14 @@ class StateActionStack:
     def get_fixing_action(self, state) -> Optional[ActionType]:
         """Get the currently fixing action for a state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         return self.fixing.get(state, None)
 
     def reset_fixing_action(self, state):
         """Reset the fixing action for a state."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         if state in self.fixing:
             print(f"[RESET] Reset fixing action for state {state}.")
@@ -140,7 +138,7 @@ class StateActionStack:
     def is_fixed(self, state) -> bool:
         """Check if a state has a fixing action."""
         if isinstance(state, list):
-            state = hash_observation(state)
+            state = str(state)
 
         fixed = self.fixing.get(state, None) is not None
         if fixed:
@@ -150,7 +148,7 @@ class StateActionStack:
     def find_latest_key(self, keys) -> Optional[StateType]:
         """Find the most recently added key from the given set of keys."""
         if isinstance(keys[0], list):
-            keys = [hash_observation(key) for key in keys]
+            keys = [str(key) for key in keys]
 
         for state in reversed(self.stack):  # Iterate stack in LIFO order (latest first)
             if state in keys:
@@ -169,9 +167,8 @@ class StateActionStack:
             unexplored = self.unexplored.get(state, set())
             explored = self.explored.get(state, set())
             fixing = self.fixing.get(state, None)
-
             print(f"  - State: {state}")
-            print(f"    - Unexplored Actions: {unexplored if unexplored else 'None'}")
-            print(f"    - Explored Actions: {explored if explored else 'None'}")
-            print(f"    - Fixing Action: {fixing if fixing else 'None'}")
+            print(f"    - Unexplored Actions: {unexplored}")
+            print(f"    - Explored Actions: {explored}")
+            print(f"    - Fixing Action: {fixing}")
         print("[END OF STACK INFO]\n")
