@@ -2,6 +2,7 @@ from typing import Dict
 import numpy as np
 import copy
 from Enviroment import EnvManager
+from StateActionTracker import StateActionStack
 from primary_backup.State import State
 from util import get_min, masked_softmax, softmax
 from utils import hash_observation, log
@@ -14,7 +15,7 @@ class MCTSNode:
     In our case, it is the observed states of all nodes even one node cannot know other nodes state during inference
     """
 
-    def __init__(self, action, p, players, crashed_nodes_map: Dict[tuple, "CrashNode"]):
+    def __init__(self, action, p, players, crashed_nodes_map: Dict[str, "CrashNode"]):
         self.n = 0  # visit count
         self.p = p  # prior probablity (predicted by NN)
         self.w = np.array([0.0] * players)  # accumulated win value
@@ -31,7 +32,7 @@ class CrashNode:
     Insert between 2 MCTSNode to track crashed nodes
     """
 
-    def __init__(self, parent: MCTSNode, crash_key: tuple):
+    def __init__(self, parent: MCTSNode, crash_key: str):
         self.crash_key = crash_key
         self.parent = parent
         self.childs: list[MCTSNode] = []  # should be the same as parent.childs
@@ -46,12 +47,12 @@ class MCTS:
     Implement Monte Carlo Tree Search
     """
 
-    def __init__(self, model, players, init_crash_nodes):
-        key = tuple(init_crash_nodes)
-        self.root = MCTSNode(None, 0, players, {})
-        self.root.crashed_nodes_map[key] = CrashNode(self.root, key)
-        self.sub_root = self.root.crashed_nodes_map[key]
+    def __init__(self, model, players, init_key):
+        self.root = MCTSNode(None, 0, players, dict())
+        self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_key)
+        self.sub_root = self.root.crashed_nodes_map[init_key]
         self.model = model
+        self.unfix_list = []
 
     def compute_mcts_wp(self, env_mgr, actions):
         """
@@ -93,18 +94,14 @@ class MCTS:
 
     def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
         # sum_n = np.sqrt(parent.parent.n)
-        pnw = np.array(
-            [[get_min(child.p), child.n, get_min(child.w)] for child in parent.childs]
-        )
+        pnw = np.array([[get_min(child.p), child.n, get_min(child.w)] for child in parent.childs])
         sum_n = np.sqrt(np.sum(pnw[:, 1]))
         p = pnw[:, 0]  # priors
         n = pnw[:, 1]  # visit count
         w = pnw[:, 2]  # accumulated win
         if dirichlet_noise is not None:  # add noise for root's priors
             p = 0.75 * p + 0.25 * dirichlet_noise
-        q = w / (
-            n + np.finfo(np.float32).eps
-        )  # value based on win values (exploitation)
+        q = w / (n + np.finfo(np.float32).eps)  # value based on win values (exploitation)
         u = p * (sum_n / (1 + n))  # value based on prior * visit count (exploration)
 
         val = q + u * ucb_c  # exploitation + exploration
@@ -135,11 +132,9 @@ class MCTS:
             idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
         return idx, n
 
-    def policy(self, env_mgr: EnvManager, visited_nodes, setting=None):
+    def policy(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, visited_nodes, setting=None):
         func = "MCTS: policy"
-        node = (
-            self.sub_root
-        )  # Start from CrashNode because the crash state is already determined
+        node = self.sub_root  # Start from CrashNode because the crash state is already determined
         visited_nodes.append(node.parent)  # Track visited MCTSNode during search
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
@@ -148,13 +143,10 @@ class MCTS:
                 actions = env_mgr.get_actions(
                     env_mgr.get_zero_based_round(), freeze_idx, freeze_action
                 )  # get possible actions
-                actions = self.filter_action(env_mgr, actions)
+                actions = self.filter_action(env_mgr, dfs_tracker, actions)
                 log(func, 2, actions)
                 ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
-                node.childs = [
-                    MCTSNode(a, ps[i], env_mgr.players, {})
-                    for i, a in enumerate(actions)
-                ]
+                node.childs = [MCTSNode(a, ps[i], env_mgr.players, {}) for i, a in enumerate(actions)]
                 return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
             ucb = self.get_ucb(node, None, ucb_c=2)
@@ -166,7 +158,7 @@ class MCTS:
             # We don't need to insert another crashnode
             if env_mgr.is_done():
                 break
-            key = tuple(env_mgr.get_crash_nodes())
+            key = env_mgr.construct_crash_key()
             if key in node.crashed_nodes_map:
                 node = node.crashed_nodes_map[key]
             else:
@@ -180,13 +172,13 @@ class MCTS:
         return node, rewards
 
     # Filter action set by checking those fixed actions
-    def filter_action(self, env_mgr, actions):
+    def filter_action(self, env_mgr, dfs_tracker: StateActionStack, actions):
         filtered_action = []
         simulated_actions = []  # action that is already simulated that should be fixed
         for i in range(env_mgr.players):
             if i in env_mgr.get_alive_nodes():
                 simulated_actions.append(
-                    self.get_simulation_result(env_mgr.get_states(i))
+                    dfs_tracker.get_fixing_action(env_mgr.get_states(i))
                 )  # can be None if hasn't been simulated before
             else:
                 simulated_actions.append(State.Lost.value)
@@ -203,54 +195,15 @@ class MCTS:
                 filtered_action.append(action)
         return filtered_action
 
-    def get_simulation_result(self, state):
-        return self.model.get_simulation_result(state)
-
-    def set_simulation_result(self, state, action):
-        succeed = self.model.set_simulation_result(state, action)
-        if not succeed:
-            print(
-                f"Failed to set simulation result for state {state} to action {action}, value already set as {self.model.get_simulation_result(state)}"
-            )
-        else:
-            print(f"Set simulation result for state {state} to action {action}")
-        return succeed
-    
-    def reset_simulation_result(self, state):
-        self.model.set_simulation_result(state, None)
-        print(f"Reset simulation result for state {state}")
-
-    # Update simulation results of policy model to fix some actions
-    def update_simulation_result(self, env_mgr, policy_target):
-        for i in range(env_mgr.players):
-            if i in env_mgr.get_alive_nodes():
-                for j in range(env_mgr.action_space):
-                    if policy_target[i][j] >= 0.5:
-                        succeed = self.model.set_simulation_result(
-                            env_mgr.get_states(i), j
-                        )
-                        if succeed:
-                            print(
-                                f"Update simulation result for state {env_mgr.get_states(i)} to action {j}"
-                            )
-                        break
-
     # Check whether pattern is matched like 332 + 334 or 333 + 334
     def check_msg(self, env_mgr):
         if len(env_mgr.get_crash_nodes()) == 1:
             first_msg = env_mgr.get_received_msg(env_mgr.get_alive_nodes()[0])
-            receive_same = all(
-                env_mgr.get_received_msg(i) == first_msg
-                for i in env_mgr.get_alive_nodes()
-            )
+            receive_same = all(env_mgr.get_received_msg(i) == first_msg for i in env_mgr.get_alive_nodes())
             if not receive_same:
                 # Find the node that has received Lost and get the index of Lost
                 for i in env_mgr.get_alive_nodes():
-                    indicies = [
-                        j
-                        for j, x in enumerate(env_mgr.get_received_msg(i))
-                        if x == State.Lost.value
-                    ]
+                    indicies = [j for j, x in enumerate(env_mgr.get_received_msg(i)) if x == State.Lost.value]
                     if len(indicies) >= 1:
                         node_with_lost = i
                         break
@@ -262,8 +215,7 @@ class MCTS:
                         opposite_msg = env_mgr.get_states(i)
                         opposite_msg[indicies[0] * 2] = (
                             State.DoNothing_Zero.value
-                            if opposite_msg[indicies[0] * 2]
-                            == State.DoNothing_One.value
+                            if opposite_msg[indicies[0] * 2] == State.DoNothing_One.value
                             else State.DoNothing_One.value
                         )
                         break
@@ -284,27 +236,29 @@ class MCTS:
                     rewards[i] = -1
         return rewards
 
-    def execute(self, env_mgr, iterations):
+    def execute(self, env_mgr, dfs_tracker, iterations):
         func = "MCTS: execute"
         for i in range(iterations):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
-            cenv_mgr = copy.deepcopy(
-                env_mgr
-            )  # copy env_mgr to avoid changing the original one
-            _, rewards = self.policy(cenv_mgr, policy_nodes)
+            cenv_mgr = copy.deepcopy(env_mgr)  # copy env_mgr to avoid changing the original one
+            _, rewards = self.policy(cenv_mgr, dfs_tracker, policy_nodes)
             self.backprop(policy_nodes, rewards, env_mgr.players)
 
             for node in policy_nodes:
                 log(func, 2, node)
 
         # select move, and return visited counts of all child nodes
-        idx, ns = self.select_move(self.sub_root.childs)
-        policy_target = self.get_policy_train_dnn(
-            env_mgr, [child.action for child in self.sub_root.childs], ns
-        )
+        idx, ns = self.select_move(self.sub_root.childs, True)
+        policy_target = self.get_policy_train_dnn(env_mgr, [child.action for child in self.sub_root.childs], ns)
 
         return self.sub_root.childs[idx].action, policy_target
+
+    """
+    self.root is MCTSNode
+    self.sub_root is CrashNode
+    This function updates the tree based on the action taken by the environment after calling step_envs()
+    """
 
     def update_tree(self, env_mgr, action):
         # Get MCTSNode based on action
@@ -318,13 +272,14 @@ class MCTS:
                     log("MCTS: update_tree", 1, "Action found in tree")
                     self.sub_root = child
 
-        key = tuple(env_mgr.get_crash_nodes())
+        key = env_mgr.construct_crash_key()
         if key in self.sub_root.crashed_nodes_map:
             log("MCTS: update_tree", 1, "Find next CrashNode")
             self.sub_root = self.sub_root.crashed_nodes_map[key]
             return
         else:
             log("MCTS: update_tree", 1, "Create new CrashNode")
+            print(f"Cannot find key: {key}")
             crash_node = CrashNode(self.sub_root, key)
             self.sub_root.crashed_nodes_map[key] = crash_node
             self.sub_root = crash_node
@@ -360,14 +315,10 @@ class MCTS:
                 continue
             msg = env_mgr.get_received_msg(i)
             # Check {LocalZero, Lost} or {LocalOne, Lost} at the same time. These 2 scenarios cannot happen at the same time
-            if State.LocalOne.value in msg and self.check_list(
-                msg, State.LocalOne.value
-            ):
+            if State.LocalOne.value in msg and self.check_list(msg, State.LocalOne.value):
                 idx_to_restrict.append(i)
                 freeze_action = State.DoNothing_One.value
-            if State.LocalZero.value in msg and self.check_list(
-                msg, State.LocalZero.value
-            ):
+            if State.LocalZero.value in msg and self.check_list(msg, State.LocalZero.value):
                 idx_to_restrict.append(i)
                 freeze_action = State.DoNothing_Zero.value
         return idx_to_restrict, freeze_action

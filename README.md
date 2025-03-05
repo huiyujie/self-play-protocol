@@ -65,4 +65,4 @@ Run all tests:
 
 Run specific test file: 
 
-`python -m unittest tests test_PrimaryBackup.py`
+`python -m unittest tests/test_PrimaryBackup.py`

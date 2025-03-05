@@ -20,6 +20,7 @@ class EnvManager:
         multi_sm = MultiStateMachine(players, protocol)
         self.reset_envs = import_reset_envs(protocol)
         self.step_envs = import_step_envs(protocol)
+        self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
             self.envs = [
                 PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True)
@@ -31,7 +32,10 @@ class EnvManager:
                 PBState.DoNothing_Zero.value,
                 PBState.DoNothing_One.value,
             ]
-            self.actions_per_round = {0: self.all_actions[2:], 1: self.all_actions}
+            self.actions_per_round = {
+                i: self.all_actions[2:] if i < num_rounds - 1 else self.all_actions
+                for i in range(players)
+            }  # Set action range for different rounds
         elif protocol == "distributed_locking":
             self.envs = [
                 DistributedLockingEnv(
@@ -73,16 +77,18 @@ class EnvManager:
         return all_combs
 
     def step(self, actions, setting=None):
-        self.step_envs(self.envs, actions, self.players, setting)
+        ret = self.step_envs(self.envs, actions, self.players, setting)
         # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
         # But we will not call _step in this implementation
         for env in self.envs:
             env.current_round += 1
         self.round += 1
+        self.receive_comb[self.round] = ret
 
     def init(self, input_setting=None):
         self.round = 0
-        self.reset_envs(self.envs, self.players, input_setting)
+        ret = self.reset_envs(self.envs, self.players, input_setting)
+        self.receive_comb[self.round] = ret
 
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]
@@ -118,6 +124,12 @@ class EnvManager:
 
     def get_zero_based_round(self):
         return self.round
+    
+    def get_cur_receive_comb(self):
+        return self.receive_comb[self.round]
+    
+    def construct_crash_key(self):
+        return str(self.get_crash_nodes()) + " " + str(self.get_cur_receive_comb())
 
     def get_current_states(self):
         current_state = [env.states for env in self.envs]

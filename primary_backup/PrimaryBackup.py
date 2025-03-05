@@ -27,7 +27,7 @@ def reset_envs(envs, players, input=None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    insert_failure(envs, initial_states, 1, input, nocrash=False)
+    return insert_failure(envs, initial_states, 1, input, nocrash=False)
 
 
 def step_envs(envs, actions, players, input=None):
@@ -48,7 +48,7 @@ def step_envs(envs, actions, players, input=None):
             # env.states = actions[:]
             env._done = True
     else:
-        insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
+        return insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
 
 
 def insert_failure(envs, input_states, round, input=None, nocrash=False):
@@ -79,7 +79,9 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         envs[i].crash()
 
     # Update states for each node
+    receive = []
     for i, env in enumerate(envs):
+        receive_i = []
         next_states = input_states[:]
         if i in new_crashed_nodes or i in crash_nodes:
             env.states = next_states[:]
@@ -92,6 +94,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
                 elif j in new_crashed_nodes:
                     if random.random() < RECEIVE_CRASH_RATIO:
                         next_states[j] = State.Lost.value
+                        receive_i.append(0)
+                    else:
+                        receive_i.append(1)
+            receive.append(receive_i[:])
         env.states = next_states[:]
 
     # Update receive status if it's set
@@ -123,6 +129,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     # Have to update env.prev_messages after insert_history, because insert_history will use env.prev_messages
     for i, env in enumerate(envs):
         env.prev_messages = final_messages[i][:]
+    # Return receive status for each alive node to MCTS, so that it can differentiate the CrashNode
+    if input is None:
+        return receive
+    return [list(item) for item in r_comb]
 
 
 def insert_history(env, input_state):

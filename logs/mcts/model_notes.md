@@ -13,6 +13,18 @@
 
 - 3p_v12.0: mcts, load 3p_v11.0, fix close actions, policy network (pass all)
 - 3p_v12.1: mcts, load 3p_v11.0, fix close actions, value network (pass all)
+- 3p_v12.2: mcts, load 3p_v11.0, only fix the 1st detected (state, action) pari, policy network, non-stop even pass all
+
+- 3p_v13.0(1): mcts, fix 1st round actions, policy network
+- 3p_v13.2/3: continuing with fixing logic.
+- 3p_v13.4: mcts, start from scratch with fixing logic
+- 3p_v13.5: mcts, un/fix one thing at a time
+- 3p_v13.6: mcts, only one state is fixed, almost is a random training
+- 3p_v13.7: mcts, load 13.6 model, fix and unfix one thing at a time, unfix latest, has the issue written in g_doc 
+- 3p_v13.10: mcts, load 13.6, fix and unfix one thing at a time and unfix the latest if cannot pass in 5 iteration if no new fixing and unfixing
+- 3p_v13.11: mcts, load 13.6, fix all and unfix one by swapping
+
+- 3p_v15.0: mcts, load 13.6, with new implementation of StateActionTracker.py
 
 - dl_5p_v0.0: standard mcts, value network
 - dl_5p_v0.2: standard mcts, tune reward, value network

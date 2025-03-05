@@ -69,6 +69,7 @@ def parse_arg():
     parser.add_argument("--verbose", type=bool, help="verbose mode", default=False)
     parser.add_argument("--freeze", type=bool, help="freeze some action", default=False)
     parser.add_argument("--gt", type=bool, help="use ground truth for evaluation", default=False)
+    parser.add_argument("--fix", type=bool, help="whether enable fixing logical in mcts", default=False)
     parser.add_argument("--encode_id", type=bool, help="whether encode node id into input state", default=False)
     parser.add_argument(
         "--test_id",
