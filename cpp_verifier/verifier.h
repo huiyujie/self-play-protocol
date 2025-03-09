@@ -77,6 +77,8 @@ class SMVerifier {
     // Simulate the whole protocol
     void run_protocol(State state,int start_index);
 
+    bool verify();
+
     // Output multiple counter examples
     // cnt: number of counter examples
     bool verify_with_multiple_cs(int cnt);

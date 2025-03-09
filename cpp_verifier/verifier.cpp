@@ -81,6 +81,21 @@ void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) 
     }
 }
 
+bool SMVerifier::verify() {
+    auto result = solver.check();
+    if (result == z3::sat) {
+        z3::model model = solver.get_model();
+        print_model(model, num_nodes, num_rounds, context);
+        std::cout << "Solver statistics:" << std::endl;
+        std::cout << solver.statistics() << std::endl;
+        return false;
+    } else if (result == z3::unsat) {
+        return true;
+    } else {
+        return false;
+    }
+}
+
 bool SMVerifier::verify_with_multiple_cs(int cnt) {
     int cs_cnt = 0;
     z3::check_result result;
@@ -91,8 +106,8 @@ bool SMVerifier::verify_with_multiple_cs(int cnt) {
         cs_cnt++;
     }
     if (result == z3::unsat) {
-        std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
-        std::cout << "protocol is CORRECT" << std::endl;
+        // std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
+        // std::cout << "protocol is CORRECT" << std::endl;
         return true;
     } else {
         return false;
