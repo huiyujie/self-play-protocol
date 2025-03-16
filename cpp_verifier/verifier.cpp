@@ -6,6 +6,7 @@
 #include "properties.h"
 #include "util.h"
 #include "z3_util.h"
+#include <chrono>
 
 void SMVerifier::build_state_mapping(const std::vector<std::string>& states) {
     for (int i = 0; i < states.size(); ++i) {
@@ -124,6 +125,7 @@ void SMVerifier::add_cs_constrains(const z3::model& m) {
 }
 
 void SMVerifier::run_protocol(State state,int start_index) {
+
     // Push type expression to corresponding expr_vector
     std::cout << "Initialize states" << std::endl;
 
@@ -134,6 +136,8 @@ void SMVerifier::run_protocol(State state,int start_index) {
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
     std::vector<z3::expr_vector> prev_states;
+
+    auto prepare_start = std::chrono::high_resolution_clock::now();
     for (int i = 0; i < num_rounds; ++i) {
         std::vector<z3::expr_vector> out_states = message_exchange(i, prev_actions);
         all_messages.push_back(out_states);
@@ -142,6 +146,11 @@ void SMVerifier::run_protocol(State state,int start_index) {
         prev_actions = action;
         prev_states = out_states;
     }
+
+    auto prepare_end = std::chrono::high_resolution_clock::now();
+    auto duration1 = std::chrono::duration_cast<std::chrono::milliseconds>(prepare_end - prepare_start);
+    std::cout << "Run protocol prepartion: " << duration1.count()/1000.0 << " s" << std::endl;
+
     z3::expr_vector end_states = prev_actions;
 
     solver.add(z3::mk_and(constrains));

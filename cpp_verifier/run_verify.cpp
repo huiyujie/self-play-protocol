@@ -93,7 +93,7 @@ int main(int argc, char *argv[]) {
         std::time_t start3_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start3));
         std::cout << "Verification start Time: " << std::ctime(&start3_time);
         
-        if(ver.verify_with_multiple_cs(1)){
+        if(ver.verify()){
             cnt += 1;
         }
         auto end3 = std::chrono::high_resolution_clock::now();
