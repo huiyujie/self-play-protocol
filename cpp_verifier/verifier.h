@@ -97,6 +97,8 @@ class SMVerifier {
 
     int get_num_rounds() { return num_rounds; }
 
+    std::string get_protocol_name() { return protocol_name; }
+
    private:
     void build_state_mapping(const std::vector<std::string>& states);
 
