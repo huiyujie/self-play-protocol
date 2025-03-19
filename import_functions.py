@@ -1,6 +1,6 @@
 
-from atomic_commit import AtomicCommitSM
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit import AtomicCommit
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from distributed_locking import DistributedLocking
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from math_func import Math
@@ -13,7 +13,7 @@ class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
+    "atomic_commit": (AtomicCommitEnv, AtomicCommit),
 }
 
 def import_driver(protocol):
@@ -31,7 +31,7 @@ def import_driver(protocol):
 
 def import_reset_envs(protocol):
     if protocol == "atomic_commit":
-        from atomic_commit.AtomicCommitSM import reset_envs
+        from atomic_commit.AtomicCommit import reset_envs
     if protocol == "distributed_locking":
         from distributed_locking.DistributedLocking import reset_envs
     if protocol == "math":
@@ -42,7 +42,7 @@ def import_reset_envs(protocol):
 
 def import_step_envs(protocol):
     if protocol == "atomic_commit":
-        from atomic_commit.AtomicCommitSM import step_envs
+        from atomic_commit.AtomicCommit import step_envs
     if protocol == "distributed_locking":
         from distributed_locking.DistributedLocking import step_envs
     if protocol == "math":
@@ -51,11 +51,23 @@ def import_step_envs(protocol):
         from primary_backup.PrimaryBackup import step_envs
     return step_envs
 
+def import_states(protocol):
+    if protocol == "atomic_commit":
+        from atomic_commit.State import State
+    if protocol == "distributed_locking":
+        from distributed_locking.State import State
+    if protocol == "primary_backup":
+        from primary_backup.State import State
+
+    return State
+
 def get_action_space(protocol):
     if protocol == "primary_backup":
         return 4
     elif protocol == "distributed_locking":
         return 2
+    elif protocol == "atomic_commit":
+        return 3
     else:
         raise ValueError(f"Protocol {protocol} not supported")
 
@@ -73,7 +85,7 @@ def import_verifier(protocol):
 
 def print_states(protocol):
     if protocol == "atomic_commit":
-        from atomic_commit.AtomicCommitSMEnv import State
+        from atomic_commit.AtomicCommitEnv import State
     if protocol == "distributed_locking":
         from distributed_locking.DistributedLockingEnv import State
     if protocol == "counter":

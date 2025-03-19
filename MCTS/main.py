@@ -14,6 +14,7 @@ import random
 import numpy as np
 import multiprocessing
 from multiprocessing import Pool
+from import_functions import import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
 from fix_logic import fix, unfix
@@ -31,7 +32,7 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 
 def prepare_train_data(
-    model, value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=False, debug=False
+    model, value_buffer, policy_buffer, actions, states, policies, rewards, lost_value, is_greedy=False, debug=False
 ):
     func = "prepare_train_data"
     assert len(states) == len(policies)
@@ -40,7 +41,7 @@ def prepare_train_data(
         for i in range(len(states[round])):
             # If it crashed at this around, we don't need to put it into training buffer.
             # But if it make some decision at previous round, we need to put it into training buffer.
-            if actions[round][i] is State.Lost.value:
+            if actions[round][i] is lost_value:
                 continue
 
             # If rewards is 0, it means it crashed and no decision have been made, no need to put it into training buffer.
@@ -68,6 +69,8 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
     fix_cnt = 0
+    StateClass = import_states(opt.protocol)
+
     for self_play_idx in range(50):
         if random.random() < 0.2:
             setting_id = random.choices(failed_id, k=1)[0]
@@ -79,13 +82,13 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
             setting = all_combs[setting_id]
         env_mgr.init(setting)
         init_key = env_mgr.construct_crash_key()
-        mcts = MCTS(model, players, init_key)
+        mcts = MCTS(model, players, init_key, opt.protocol)
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
         actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
             current_round = env_mgr.get_zero_based_round()
-            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 400)
+            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
@@ -106,14 +109,23 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
             fixed = fix(opt.rounds, dfs_tracker, env_mgr, states, policies, actions)
             if fixed:
                 fix_cnt += 1
-        if any(r < 0 for r in rewards):
+        if is_fix and any(r < 0 for r in rewards):
             unfixed = unfix(opt.rounds, dfs_tracker, env_mgr, states, rewards, actions)
             if unfixed:
                 print("unfixed")
 
         log(func, 1, f"rewards: {rewards}")
         prepare_train_data(
-            model, value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=False, debug=True
+            model,
+            value_buffer,
+            policy_buffer,
+            actions,
+            states,
+            policies,
+            rewards,
+            lost_value=StateClass.Lost.value,
+            is_greedy=False,
+            debug=True,
         )
         del mcts
     return fixed or unfixed
@@ -186,9 +198,11 @@ def main():
         curr_model = AlphaNet(opt.players * 2 + 1, 4)
     elif opt.protocol == "distributed_locking":
         curr_model = AlphaNet(opt.players + 1, 2)
+    elif opt.protocol == "atomic_commit":
+        curr_model = AlphaNet(opt.players + 1, 3)
 
     # Generate all inputs
-    if opt.protocol == "primary_backup":
+    if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
         all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
     else:
         all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
@@ -215,7 +229,7 @@ def main():
         failed_cases = range(len(all_combs))
 
     for iter_idx in range(1200):
-        is_fix = opt.fix and (iter_idx % 10 == 0)
+        is_fix = opt.fix and (iter_idx % 20 == 0)
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
@@ -234,6 +248,7 @@ def main():
         print(f"Failed cases: {failed_cases}")
         if len(failed_cases) < best_failed:
             best_failed = len(failed_cases)
+            print(f"Save best model: {opt.save_dir}_{iter_idx}_best")
             curr_model.save(opt.save_dir + f"_{iter_idx}_best")
 
         if pass_all:

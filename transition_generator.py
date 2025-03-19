@@ -1,6 +1,6 @@
 from tf_agents.environments import tf_py_environment
 from MultiSM import MultiStateMachine
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from informal_verifier import Verifier, informal_verify
 from generate_combs import generate_all_combs
 from utils import parse_arg
@@ -15,7 +15,7 @@ from primary_backup import PrimaryBackup
 from checkpoint import load_checkpointer
 from init_agent import init_agent
 from init_network import init_q_net
-from atomic_commit import AtomicCommitSM
+from atomic_commit import AtomicCommit
 
 import os
 
@@ -29,7 +29,7 @@ class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
+    "atomic_commit": (AtomicCommitEnv, AtomicCommit),
 }
 
 

@@ -68,9 +68,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         number_of_crashed_node = 0
 
     # Randomly select crashed nodes given the number of crashed nodes
-    new_crashed_nodes = np.random.choice(
-        list(alive_nodes), size=number_of_crashed_node, replace=False
-    )
+    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, replace=False)
     if input is not None:
         crash, alive, r_comb = input.get_crash_info(round)
         new_crashed_nodes = crash
@@ -105,11 +103,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         assert len(r_comb) == len(alive)
         for alive_id, alive_node in enumerate(alive):
             for crash_id, crash_node in enumerate(crash):
-                log(
-                    this_func,
-                    2,
-                    f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}",
-                )
+                log(this_func, 2, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
                 if r_comb[alive_id][crash_id] == 0:
                     envs[alive_node].states[crash_node] = State.Lost.value
 

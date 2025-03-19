@@ -140,10 +140,10 @@ class StateActionStack:
         if isinstance(state, list):
             state = str(state)
 
-        fixed = self.fixing.get(state, None) is not None
-        if fixed:
-            print(f"[FIXED] State {state} is fixed to {fixed}")
-        return fixed
+        action = self.fixing.get(state, None)
+        if action is not None:
+            print(f"[FIXED] State {state} is fixed to {action}")
+        return action is not None
 
     def find_latest_key(self, keys) -> Optional[StateType]:
         """Find the most recently added key from the given set of keys."""
@@ -155,6 +155,11 @@ class StateActionStack:
                 print(f"[FIND] Found latest key {state}.")
                 return state
         return None  # No matching key found
+
+    def is_empty(self) -> bool:
+        """Check whether the stack is empty."""
+        return len(self.stack) == 0
+
 
     def print_stack_info(self):
         """Print the current stack and all associated state information."""

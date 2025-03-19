@@ -2,6 +2,7 @@ import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
+from import_functions import import_states
 from model import AlphaNet
 from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
@@ -17,8 +18,8 @@ from config import configuration
 from init_agent import init_agent
 from init_network import init_q_net
 from utils import hash_observation, log, parse_arg, divide_list
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
-from atomic_commit import AtomicCommitSM
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
+from atomic_commit import AtomicCommit
 from atomic_commit import State as AtomicComitState
 import primary_backup.State as PBState
 from typing import Dict
@@ -37,7 +38,7 @@ class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
+    "atomic_commit": (AtomicCommitEnv, AtomicCommit),
 }
 
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
@@ -110,7 +111,7 @@ def mcts_custom_action(time_step, model, action_space, mapping, cur_round, num_r
 
     # Compute policy network
     policies = softmax(np.squeeze(model.policy_model(obs).numpy())).tolist()
-    cutoff_idx = 2
+    cutoff_idx = 0
     if cur_round == num_round:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
@@ -172,15 +173,20 @@ def launch_verify(
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
+    StateClass = import_states(protocol)
+
     envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
-
+    
     if protocol == "primary_backup":
         curr_model = AlphaNet(players * 2 + 1, 4)
     elif protocol == "distributed_locking":
         curr_model = AlphaNet(players + 1, 2)
+    elif protocol == "atomic_commit":
+        curr_model = AlphaNet(players + 1, 3)
+
     if not is_gt:
         curr_model.load(q_network)
 
@@ -205,8 +211,8 @@ def launch_verify(
 
                 # if the node crashed
                 if p_idx in envs[0].crash_nodes:
-                    actions.append(int(PBState.State.Lost.value))
-                    action_step = policy_step.PolicyStep(action=int(PBState.State.Lost.value))
+                    actions.append(int(StateClass.Lost.value))
+                    action_step = policy_step.PolicyStep(action=int(StateClass.Lost.value))
                     action_steps.append(action_step)
                     continue
 

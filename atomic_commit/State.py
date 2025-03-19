@@ -2,8 +2,8 @@ from enum import Enum
 
 
 class State(Enum):
-    Commit = 0
-    Abort = 1
+    Abort = 0
+    Commit = 1
     DoNothing = 2
     Lost = 3
     LocalAbort = 4
@@ -12,8 +12,8 @@ class State(Enum):
 
 
 meanings = {
-    0: "Commit",
-    1: "Abort",
+    0: "Abort",
+    1: "Commit",
     2: "DoNothing",
     3: "Lost",
     4: "LocalAbort",

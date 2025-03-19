@@ -3,6 +3,8 @@ import random
 
 import numpy as np
 from MultiSM import MultiStateMachine
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
+from atomic_commit.State import State as ACState
 from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
@@ -22,29 +24,30 @@ class EnvManager:
         self.step_envs = import_step_envs(protocol)
         self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
-            self.envs = [
-                PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True)
-                for i in range(players)
-            ]
+            self.envs = [PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
             self.all_actions = [
                 PBState.Zero.value,
                 PBState.One.value,
                 PBState.DoNothing_Zero.value,
                 PBState.DoNothing_One.value,
             ]
+            self.lost_action = PBState.Lost.value
             self.actions_per_round = {
-                i: self.all_actions[2:] if i < num_rounds - 1 else self.all_actions
-                for i in range(players)
+                i: self.all_actions if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
             }  # Set action range for different rounds
+
         elif protocol == "distributed_locking":
             self.envs = [
-                DistributedLockingEnv(
-                    players, i, num_rounds, multi_sm, is_training=True
-                )
-                for i in range(players)
+                DistributedLockingEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)
             ]
             self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
             self.actions_per_round = {0: self.all_actions}
+            
+        elif protocol == "atomic_commit":
+            self.envs = [AtomicCommitEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
+            self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
+            self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
+            self.lost_action = ACState.Lost.value
 
     def get_actions(self, round, freeze_idx, freeze_action):
         """
@@ -57,16 +60,14 @@ class EnvManager:
         alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")
-        combinations = list(
-            itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx))
-        )
+        combinations = list(itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx)))
         all_combs = []
         for comb in combinations:
             comb = list(comb)
             full_comb = []
             for i in range(self.players):
                 if i in crash_idx:
-                    full_comb.append(PBState.Lost.value)
+                    full_comb.append(self.lost_action)
                 elif i in freeze_idx:
                     assert freeze_action is not None
                     full_comb.append(freeze_action)
@@ -93,10 +94,7 @@ class EnvManager:
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]
         for i in range(self.players):
-            if (
-                self.envs[i].is_crash
-                and self.envs[i].state_machine.final_decision is None
-            ):
+            if self.envs[i].is_crash and self.envs[i].state_machine.final_decision is None:
                 rewards[i] = 0
 
         return rewards
@@ -124,10 +122,10 @@ class EnvManager:
 
     def get_zero_based_round(self):
         return self.round
-    
+
     def get_cur_receive_comb(self):
         return self.receive_comb[self.round]
-    
+
     def construct_crash_key(self):
         return str(self.get_crash_nodes()) + " " + str(self.get_cur_receive_comb())
 

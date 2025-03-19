@@ -13,7 +13,7 @@ from replay_buffer import init_reverb_replay_buffer
 from MultiSM import MultiStateMachine
 from checkpoint import save_policy, save_checkpointer, load_checkpointer
 from config import configuration, REFINE_THRESH, PROFILE_FRE
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier, print_states
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
@@ -70,7 +70,7 @@ def train(opt):
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         if protocol == "atomic_commit":
-            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, is_training=True)
+            envs[i] = AtomicCommitEnv(players, i, multi_sm, is_training=True)
         elif protocol == "distributed_locking":
             envs[i] = DistributedLockingEnv(players, i, multi_sm, is_training=True)
         elif protocol == "counter":
