@@ -4,8 +4,8 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/**",
-                "/users/huiyujie/z3-install",
-                "/users/huiyujie/z3-install/include"
+                "/proj/osu-nfs-test-PG0/yujie/z3-install",
+                "/proj/osu-nfs-test-PG0/yujie/z3-install/include"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",

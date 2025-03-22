@@ -25,8 +25,15 @@
 - 3p_v13.11: mcts, load 13.6, fix all and unfix one by swapping
 
 - 3p_v15.0: mcts, load 13.6, with new implementation of StateActionTracker.py
+- 3p_v15.1: load 3p, only fix 1 state to test how it can propogate to other states
+- 3p_v15.2: load 3p, fix 1 state every 20 iterations. Good
+
+- 3p: mcts, from scratch, pre-train without any fixing, 1st round can only do nothing
+- 3p_1: mcts, from scratch, pre-train without any fixing, 1st round can also commit 
 
 - dl_5p_v0.0: standard mcts, value network
 - dl_5p_v0.2: standard mcts, tune reward, value network
 - dl_5p_v1.0: mcts and fix correct answer, policy network
 - dl_5p_v2.0: mcts and fix correct answer, lower learning rate to 0.0001, use huber loss, value network (pass all)
+
+- ac_3p_v0.0: no history, mcts, atomic commit, fix all localcommit to commit

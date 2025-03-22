@@ -3,7 +3,9 @@ import numpy as np
 import copy
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
-from primary_backup.State import State
+from import_functions import import_states
+from primary_backup.State import State as PBState
+from atomic_commit.State import State as ACState
 from util import get_min, masked_softmax, softmax
 from utils import hash_observation, log
 
@@ -33,12 +35,13 @@ class CrashNode:
     """
 
     def __init__(self, parent: MCTSNode, crash_key: str):
+        self.crash_cnt = 0
         self.crash_key = crash_key
         self.parent = parent
         self.childs: list[MCTSNode] = []  # should be the same as parent.childs
 
     def __str__(self):
-        ret = f"crashed nodes: {self.crash_key}"
+        ret = f"crashed nodes: {self.crash_key}, crashed cnt: {self.crash_cnt}"
         return ret
 
 
@@ -47,12 +50,13 @@ class MCTS:
     Implement Monte Carlo Tree Search
     """
 
-    def __init__(self, model, players, init_key):
+    def __init__(self, model, players, init_key, protocol):
         self.root = MCTSNode(None, 0, players, dict())
         self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_key)
         self.sub_root = self.root.crashed_nodes_map[init_key]
         self.model = model
         self.unfix_list = []
+        self.StateClass = import_states(protocol)
 
     def compute_mcts_wp(self, env_mgr, actions):
         """
@@ -89,7 +93,7 @@ class MCTS:
             if node.action is None:  # The root node
                 continue
             for i in range(players):
-                if node.action[i] != State.Lost.value:
+                if node.action[i] != self.StateClass.Lost.value:
                     node.w[i] += rewards[i]
 
     def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
@@ -136,9 +140,11 @@ class MCTS:
         func = "MCTS: policy"
         node = self.sub_root  # Start from CrashNode because the crash state is already determined
         visited_nodes.append(node.parent)  # Track visited MCTSNode during search
+        assert setting is None
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
+                # freeze_idx, freeze_action = self.get_filter_idx(env_mgr)
                 freeze_idx, freeze_action = [], 0
                 actions = env_mgr.get_actions(
                     env_mgr.get_zero_based_round(), freeze_idx, freeze_action
@@ -161,14 +167,13 @@ class MCTS:
             key = env_mgr.construct_crash_key()
             if key in node.crashed_nodes_map:
                 node = node.crashed_nodes_map[key]
+                node.crash_cnt += 1
             else:
                 crash_node = CrashNode(node, key)
                 node.crashed_nodes_map[key] = crash_node
                 node = crash_node
 
         rewards = env_mgr.get_rewards()
-        # if all(r >= 0 for r in rewards):
-        #     rewards = self.update_universal_rewards(env_mgr, rewards, node.action)
         return node, rewards
 
     # Filter action set by checking those fixed actions
@@ -181,7 +186,7 @@ class MCTS:
                     dfs_tracker.get_fixing_action(env_mgr.get_states(i))
                 )  # can be None if hasn't been simulated before
             else:
-                simulated_actions.append(State.Lost.value)
+                simulated_actions.append(self.StateClass.Lost.value)
         for action in actions:
             ok_to_add = True
             for i in range(env_mgr.players):
@@ -194,47 +199,6 @@ class MCTS:
             if ok_to_add:
                 filtered_action.append(action)
         return filtered_action
-
-    # Check whether pattern is matched like 332 + 334 or 333 + 334
-    def check_msg(self, env_mgr):
-        if len(env_mgr.get_crash_nodes()) == 1:
-            first_msg = env_mgr.get_received_msg(env_mgr.get_alive_nodes()[0])
-            receive_same = all(env_mgr.get_received_msg(i) == first_msg for i in env_mgr.get_alive_nodes())
-            if not receive_same:
-                # Find the node that has received Lost and get the index of Lost
-                for i in env_mgr.get_alive_nodes():
-                    indicies = [j for j, x in enumerate(env_mgr.get_received_msg(i)) if x == State.Lost.value]
-                    if len(indicies) >= 1:
-                        node_with_lost = i
-                        break
-                # Node node_with_lost has received Lost from indicies[0]
-                # Trying to find opposite msg that we want to check later
-                # Then need to find current state of the node that hasn't received Lost
-                for i in env_mgr.get_alive_nodes():
-                    if i != node_with_lost:
-                        opposite_msg = env_mgr.get_states(i)
-                        opposite_msg[indicies[0] * 2] = (
-                            State.DoNothing_Zero.value
-                            if opposite_msg[indicies[0] * 2] == State.DoNothing_One.value
-                            else State.DoNothing_One.value
-                        )
-                        break
-                return True, opposite_msg
-            else:
-                return False, None
-        else:
-            return False, None
-
-    def update_universal_rewards(self, env_mgr, rewards, action_set):
-        match, state_to_check = self.check_msg(env_mgr)
-        if match:
-            values = self.model.predict_all_values(state_to_check, env_mgr.action_space)
-            other_action = np.argmax(np.array(values))
-            for i in env_mgr.get_alive_nodes():
-                # check conflict, if conflict, update reward
-                if action_set[i] != other_action:
-                    rewards[i] = -1
-        return rewards
 
     def execute(self, env_mgr, dfs_tracker, iterations):
         func = "MCTS: execute"
@@ -300,33 +264,7 @@ class MCTS:
 
     def check_list(self, lst, state_value):
         # filter out LocalOne (6) or LocalZero (5) first
-        filtered_lsit = [item for item in lst if item != state_value]
-        # All LocalOne case is fine
-        # if len(filtered_lsit) == 0:
-        #     return False
-        # Filter out cases that only consists of Lost (4) and LocalOne (6) or LocalZero (5)
-        return all(item == State.Lost.value for item in filtered_lsit)
-
-    def get_filter_idx_backup(self, env_mgr):
-        idx_to_restrict = []
-        freeze_action = None
-        for i in range(env_mgr.players):
-            if i not in env_mgr.get_alive_nodes():
-                continue
-            msg = env_mgr.get_received_msg(i)
-            # Check {LocalZero, Lost} or {LocalOne, Lost} at the same time. These 2 scenarios cannot happen at the same time
-            if State.LocalOne.value in msg and self.check_list(msg, State.LocalOne.value):
-                idx_to_restrict.append(i)
-                freeze_action = State.DoNothing_One.value
-            if State.LocalZero.value in msg and self.check_list(msg, State.LocalZero.value):
-                idx_to_restrict.append(i)
-                freeze_action = State.DoNothing_Zero.value
-        return idx_to_restrict, freeze_action
-
-    def check_list_backup(self, lst):
-        if State.LocalOne.value in lst and State.LocalZero.value in lst:
-            return True
-        return False
+        return all(item == state_value for item in lst)
 
     def get_filter_idx(self, env_mgr):
         idx_to_restrict = []
@@ -334,6 +272,6 @@ class MCTS:
             if i not in env_mgr.get_alive_nodes():
                 continue
             msg = env_mgr.get_received_msg(i)
-            if self.check_list(msg, State.LocalZero.value):
+            if self.check_list(msg, ACState.LocalCommit.value):
                 idx_to_restrict.append(i)
-        return idx_to_restrict, State.Zero.value
+        return idx_to_restrict, ACState.Commit.value

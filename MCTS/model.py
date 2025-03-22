@@ -193,7 +193,7 @@ class AlphaNet:
         )
 
     def train(self, value_buffer, policy_buffer, epochs):
-        self.train_value(value_buffer, epochs)
+        # self.train_value(value_buffer, epochs)
         self.train_policy(policy_buffer, epochs)
 
     def save(self, path):
