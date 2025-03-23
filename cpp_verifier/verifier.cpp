@@ -7,6 +7,8 @@
 #include "util.h"
 #include "z3_util.h"
 #include <chrono>
+#include <omp.h>
+
 
 void SMVerifier::build_state_mapping(const std::vector<std::string>& states) {
     for (int i = 0; i < states.size(); ++i) {
@@ -124,14 +126,14 @@ void SMVerifier::add_cs_constrains(const z3::model& m) {
     solver.add(z3::mk_or(new_constrains));
 }
 
-void SMVerifier::run_protocol(State state,int start_index) {
+void SMVerifier::run_protocol(State state,std::vector<int> combination) {
 
     // Push type expression to corresponding expr_vector
     std::cout << "Initialize states" << std::endl;
 
     // Create start states
     std::cout << "Create start states" << std::endl;
-    z3::expr_vector start_states = start(start_index);
+    z3::expr_vector start_states = start(combination);
 
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
@@ -177,16 +179,17 @@ void SMVerifier::initialize_states(State state) {
     for (auto s : state.decision) decision_types.push_back(get_type(s));
 }
 
-z3::expr_vector SMVerifier::start(int start_index) {
+z3::expr_vector SMVerifier::start(std::vector<int> combination) {
     z3::expr_vector start = create_states("s_n");
 
+    int prefix_size=combination.size();
     // Add constrains for start states
     z3::expr_vector and_expr(context);
     for (int i = 0; i < start.size(); ++i) {
         z3::expr s = start[i];
         z3::expr_vector or_expr(context);
-        if(i==0){
-            z3::expr conj = s==start_types[start_index];
+        if(i<prefix_size){
+            z3::expr conj = s==start_types[combination[i]];
             and_expr.push_back(conj);
             continue;
 ;       }

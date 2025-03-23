@@ -75,7 +75,7 @@ class SMVerifier {
     void remove_transitions();
 
     // Simulate the whole protocol
-    void run_protocol(State state,int start_index);
+    void run_protocol(State state,std::vector<int> combination);
 
     bool verify();
 
@@ -109,7 +109,7 @@ class SMVerifier {
 
     ProtocolConstraintFn get_protocol_contraint_fn(const std::string& funcName);
 
-    z3::expr_vector start(int start_index);
+    z3::expr_vector start(std::vector<int> combination);
 
     // Simulate message exchange for one round
     std::vector<z3::expr_vector> message_exchange(int round, const z3::expr_vector& prev_states);

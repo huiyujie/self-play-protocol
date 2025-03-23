@@ -4,13 +4,14 @@
 #include <omp.h>
 #include <fstream>
 #include "chrono"
+#include "prefix_generator.h"
 
-void finalize_results(int cnt,int start_states_count){
+void finalize_results(int cnt,int threads){
     std::cout<<"\nResults:"<<std::endl;
-    if (cnt<start_states_count) {
+    if (cnt<threads) {
         std::cout << "System is sat, so there ARE inputs that violate correctness:" << std::endl;
         std::cout << "Protocol is INCORRECT" << std::endl;
-    } else if (cnt==start_states_count) {
+    } else if (cnt==threads) {
         std::cout << "System is unsat, so there are no inputs that violate correctness" << std::endl;
         std::cout << "Protocol is CORRECT" << std::endl;
     } else {
@@ -31,9 +32,16 @@ int main(int argc, char *argv[]) {
     // Executing the protocol and verification process in parallel and collecting the success results into a counter to make a decision on the final result.
     int cnt = 0;
 
-    for(int i=0;i<state.initial.size();i+=1){
-        std::string start_state=state.initial[i]; 
-        std::string thread_file = "/tmpfs/" + start_state;
+        // Generate prefix combinations.
+
+    int threads = 16;
+    omp_set_num_threads(threads);
+
+    CombinationGenerator combinationGenerator(num_nodes,state.initial.size(),threads);
+    combinationGenerator.run_generator();
+    const std::vector<std::vector<int>>& combinations=combinationGenerator.getCombinations();
+    for(int i=0;i<threads;i+=1){
+        std::string thread_file = "/tmpfs/thread_" + std::to_string(i);
 
         // Copy the original transition file to a thread-specific file
         std::ifstream src(transition_file, std::ios::binary);
@@ -45,25 +53,21 @@ int main(int argc, char *argv[]) {
         dst.flush();
     }
 
-    int threads = state.initial.size()*2;
-    omp_set_num_threads(threads);
 
     #pragma omp parallel for reduction(+:cnt)
-    for(int i=0;i<state.initial.size();i+=1){
+    for(int i=0;i<threads;i+=1){
 
         auto start1 = std::chrono::high_resolution_clock::now();
         std::time_t start1_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start1));
         std::cout << "Initialization start Time: " << std::ctime(&start1_time);
 
-        std::string start_state=state.initial[i]; 
-        std::string thread_file = "/tmpfs/" + start_state;
+        std::string thread_file = "/tmpfs/thread_" + std::to_string(i);
         
         SMVerifier ver(state.all, protocol, num_nodes, num_rounds, mode);
         std::cout << "Adding transitions" << std::endl;
         ver.add_transitions(ver.read_from_transitions_file(thread_file));
         std::cout << "Asserting protocol" << std::endl;
         ver.initialize_states(state);
-        std::cout<<"\nStart state: "<<ver.get_start_types()[i]<<std::endl;
 
         auto end1 = std::chrono::high_resolution_clock::now();
         std::time_t end1_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(end1));
@@ -77,7 +81,7 @@ int main(int argc, char *argv[]) {
         std::cout << "Run protocol start Time: " << std::ctime(&start2_time);
 
 
-        ver.run_protocol(state,i);
+        ver.run_protocol(state,combinations[i]);
 
 
         auto end2 = std::chrono::high_resolution_clock::now();
@@ -93,7 +97,7 @@ int main(int argc, char *argv[]) {
         std::time_t start3_time = std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(start3));
         std::cout << "Verification start Time: " << std::ctime(&start3_time);
         
-        if(ver.verify()){
+        if(ver.verify_with_multiple_cs(1)){
             cnt += 1;
         }
         auto end3 = std::chrono::high_resolution_clock::now();
@@ -104,7 +108,7 @@ int main(int argc, char *argv[]) {
         std::cout << "Verification " << duration3.count()/1000.0 << " s" << std::endl;
     }
     auto start4 = std::chrono::high_resolution_clock::now();
-    finalize_results(cnt,state.initial.size());
+    finalize_results(cnt,threads);
     auto end4 = std::chrono::high_resolution_clock::now();
     auto duration4 = std::chrono::duration_cast<std::chrono::milliseconds>(end4 - start4);
     std::cout << "Finalize: " << duration4.count() << "ms" << std::endl;

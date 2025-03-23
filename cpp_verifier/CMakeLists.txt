@@ -25,6 +25,7 @@ set(SOURCES
     run_verify.cpp
     properties.cpp
     verifier.cpp
+    prefix_generator.cpp
 )
 
 add_executable(run_verify ${SOURCES})
