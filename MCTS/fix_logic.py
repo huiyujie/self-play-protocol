@@ -1,57 +1,79 @@
-from typing import List
 from StateActionTracker import StateActionStack
-from primary_backup.State import State as PBState
 
 
-def are_prob_close(policy: List[float], action_1: int, action_2: int, threshold: float = 0.1) -> bool:
-    if not (0 <= action_1 < len(policy) and 0 <= action_2 < len(policy)):
-        raise ValueError("Action indices must be within the range of probabilities list.")
-    is_close = abs(policy[action_1] - policy[action_2]) <= threshold
-    higher_action = action_1 if policy[action_1] > policy[action_2] else action_2
-    return is_close, higher_action
+def find_closest_valid_pair(prob_vector, threshold, max_diff=0.1):
+    """
+    Find the closest pair of valid probabilities from the input vector,
+    subject to a threshold and maximum difference.
+
+    Args:
+        prob_vector (list of float): The input probability vector.
+        threshold (float): Only probabilities greater than this are considered valid.
+        max_diff (float): Maximum allowed absolute difference between two probabilities.
+
+    Returns:
+        tuple or None: A tuple ((index1, prob1), (index2, prob2)) representing the closest valid pair,
+                       or None if no pair meets the max_diff constraint.
+                       prob1 > prob2.
+    """
+    # Filter valid probabilities
+    valid_probs = [(i, p) for i, p in enumerate(prob_vector) if p > threshold]
+    if len(valid_probs) < 2:
+        return None  # Not enough valid probabilities
+
+    best_pair = None
+    min_diff = float("inf")
+
+    # Iterate over all valid pairs
+    for i in range(len(valid_probs)):
+        for j in range(i + 1, len(valid_probs)):
+            idx1, p1 = valid_probs[i]
+            idx2, p2 = valid_probs[j]
+            diff = abs(p1 - p2)
+
+            # Check if this pair is closer and meets the diff constraint
+            if diff < min_diff and diff <= max_diff:
+                min_diff = diff
+                best_pair = ((idx1, p1), (idx2, p2)) if p1 > p2 else ((idx2, p2), (idx1, p1))
+
+    return best_pair
 
 
-"""
-Fix actions to some specific states that meet criteria
+def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value):
+    """
+    Fix actions to some specific states that meet criteria
 
-:param mcts: MCTS object
-:param env_mgr: EnvManager object
-:param states: list of states of all rounds
-:param policy_outputs: list of policy training traget of all rounds after MCTS
-"""
-
-
-def fix(num_round, dfs_tracker, env_mgr, states, policy_outputs, actions):
-    # If only one player is alive, no need to fix
+    :param mcts: MCTS object
+    :param env_mgr: EnvManager object
+    :param states: list of states of all rounds
+    :param policy_outputs: list of policy training traget of all rounds after MCTS
+    """
     fixed = False
 
     for round in range(num_round):
-        for i in range(env_mgr.players):
-            if actions[round][i] is PBState.Lost.value:
+        for i in range(players):
+            if actions[round][i] is lost_value:
                 continue
-            if round == num_round - 1:  # Last round
-                fix_condition = fix_close_prob(
-                    dfs_tracker, states[round][i], policy_outputs[round][i], PBState.Zero.value, PBState.One.value
-                )
-            else:
-                fix_condition = fix_close_prob(
-                    dfs_tracker,
-                    states[round][i],
-                    policy_outputs[round][i],
-                    PBState.DoNothing_Zero.value,
-                    PBState.DoNothing_One.value,
-                )
-            if fix_condition:
-                return True
-
+            fixed = fix_close_prob(dfs_tracker, states[round][i], policy_outputs[round][i])
+            if fixed:
+                return fixed
     return fixed
 
 
-def unfix(num_round, dfs_tracker: StateActionStack, env_mgr, states, rewards, actions):
+# Current design, fix actions with close probablities
+def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
+    fix_pair = find_closest_valid_pair(policy_output, 0.3, 0.1)
+    if fix_pair is not None:
+        dfs_tracker.push_state(state, {fix_pair[0][0], fix_pair[1][0]})
+        dfs_tracker.set_fixing_action(state, fix_pair[0][0])
+    return fix_pair is not None
+
+
+def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, actions, lost_value):
     unfix_states = []
     for round in range(num_round):
-        for i in range(env_mgr.players):
-            if actions[round][i] is PBState.Lost.value:
+        for i in range(players):
+            if actions[round][i] is lost_value:
                 continue
             if rewards[i] < 0 and dfs_tracker.is_fixed(states[round][i]):
                 unfix_states.append(states[round][i])
@@ -64,23 +86,3 @@ def unfix(num_round, dfs_tracker: StateActionStack, env_mgr, states, rewards, ac
         dfs_tracker.pop_specific_key(unfix_key)
 
     return len(unfix_states) > 0
-
-
-# [DEPRECATED] Old design, fix whenever get positive rewards
-def fix_positive_rewards(mcts, players, states, policy_output, actions, rewards):
-    for i in range(players):
-        # round = current_round # Only fix the last round
-        for round in range(len(states)):
-            if rewards[i] > 0:
-                mcts.set_simulation_result(states[round][i], actions[round][i])
-            elif rewards[i] < 0:
-                mcts.reset_simulation_result(states[round][i])
-
-
-# Current design, fix actions with close probablities
-def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, action_1, action_2):
-    is_close, fix_action = are_prob_close(policy_output, action_1, action_2, threshold=0.1)
-    if is_close:
-        dfs_tracker.push_state(state, {action_1, action_2})
-        dfs_tracker.set_fixing_action(state, fix_action)
-    return is_close
