@@ -3,7 +3,7 @@ import numpy as np
 
 from config import CRASH_RATIO, RECEIVE_CRASH_RATIO
 from primary_backup.State import State
-from utils import construct_bits_string, log
+from utils import construct_bits_string, evenly_distributed_crash_with_survival, log
 
 
 def reset_envs(envs, players, input=None):
@@ -58,17 +58,8 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     players = sample_env.players
     alive_nodes = set(range(players)) - crash_nodes
 
-    # Specify number of crashed nodes in this round
-    if random.random() < CRASH_RATIO or len(alive_nodes) == 1:
-        number_of_crashed_node = 0
-    else:
-        number_of_crashed_node = random.randint(1, len(alive_nodes) - 1)
-
-    if nocrash:
-        number_of_crashed_node = 0
-
-    # Randomly select crashed nodes given the number of crashed nodes
-    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, replace=False)
+    # Randomly select crashed nodes
+    new_crashed_nodes = evenly_distributed_crash_with_survival(alive_nodes)
     if input is not None:
         crash, alive, r_comb = input.get_crash_info(round)
         new_crashed_nodes = crash

@@ -88,7 +88,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
             current_round = env_mgr.get_zero_based_round()
-            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
+            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
@@ -103,14 +103,13 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         if opt.debug:
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
-
         # Fix action for simulation
         if is_fix and fix_cnt < 1:
-            fixed = fix(opt.rounds, dfs_tracker, env_mgr, states, policies, actions)
+            fixed = fix(opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value)
             if fixed:
                 fix_cnt += 1
         if is_fix and any(r < 0 for r in rewards):
-            unfixed = unfix(opt.rounds, dfs_tracker, env_mgr, states, rewards, actions)
+            unfixed = unfix(opt.rounds, dfs_tracker, players, states, rewards, actions, StateClass.Lost.value)
             if unfixed:
                 print("unfixed")
 
@@ -129,56 +128,6 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         )
         del mcts
     return fixed or unfixed
-
-
-def self_play_greedy(opt, model, value_buffer, policy_buffer, all_combs, failed_id):
-    func = "self_play_greedy"
-    players = opt.players
-    env_mgr = EnvManager(players, opt.protocol, opt.rounds)
-    for self_play_idx in range(50):
-        if random.random() < 0.8:
-            setting_id = random.choices(failed_id, k=1)[0]
-            print(f"pick setting: {setting_id}")
-            setting = all_combs[setting_id]
-        else:
-            setting_id = random.choices(range(len(all_combs)), k=1)[0]
-            print(f"randomly pick setting: {setting_id}")
-            setting = all_combs[setting_id]
-        env_mgr.init(setting)
-        states = [[] for _ in range(opt.rounds)]
-        actions = [[] for _ in range(opt.rounds)]
-        policies = [[] for _ in range(opt.rounds)]
-        while not env_mgr.is_done():
-            current_round = env_mgr.get_zero_based_round()
-            action_set = []
-            for i in range(players):
-                if i in env_mgr.get_alive_nodes():
-                    values = model.predict_all_values(env_mgr.get_states(i), env_mgr.action_space)
-                    cutoff_idx = 2  # Used to limit action space (e.g., Only do nothing at 1st round)
-                    if current_round == opt.rounds - 1:  # Last round
-                        action = np.argmax(np.array(values))
-                    else:  # Not last round
-                        action = np.argmax(np.array(values[cutoff_idx:])) + cutoff_idx
-                    if model.get_simulation_result(env_mgr.get_states(i)) is not None:
-                        action = model.get_simulation_result(env_mgr.get_states(i))
-                        print(f"{env_mgr.get_states(i)} is fixed to {action}")
-                    action_set.append(action)
-                else:
-                    action = State.Lost.value
-                    action_set.append(State.Lost.value)
-
-                states[current_round].append(env_mgr.get_states(i))
-                actions[current_round].append(action)
-                policies[current_round].append(np.zeros(env_mgr.action_space))
-
-            env_mgr.step(action_set, setting)
-            if env_mgr.is_done():
-                break
-
-        rewards = env_mgr.get_rewards()
-        prepare_train_data(
-            model, value_buffer, policy_buffer, actions, states, policies, rewards, is_greedy=True, debug=opt.debug
-        )
 
 
 def evaluate(opt, verifier, model_path):

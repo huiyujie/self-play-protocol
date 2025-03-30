@@ -105,6 +105,8 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
                 f"Protocol is not done. Current round is {self.current_round}, no rewards",
             )
             return 0
+        if self.is_crash and self.state_machine.final_decision is None:
+            return 0
 
         log(this_func, 2, f"Current round is {self.current_round}")
         log(this_func, 2, f"Initial states: {self.initial_states}")

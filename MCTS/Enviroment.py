@@ -93,9 +93,11 @@ class EnvManager:
 
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]
-        for i in range(self.players):
-            if self.envs[i].is_crash and self.envs[i].state_machine.final_decision is None:
-                rewards[i] = 0
+        # Crash nodes may get 0 reward, but if all other nodes get positive rewards, we set crash nodes' rewards to 1
+        if all(r >= 0 for r in rewards):
+            rewards = [1] * self.players
+        # if any(r < 0 for r in rewards):
+        #     rewards = [-1] * self.players
 
         return rewards
 

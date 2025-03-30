@@ -77,6 +77,8 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
                 continue
             if rewards[i] < 0 and dfs_tracker.is_fixed(states[round][i]):
                 unfix_states.append(states[round][i])
+    if len(unfix_states) == 0:
+        return False
     unfix_key = dfs_tracker.find_latest_key(unfix_states)
     dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
     next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)

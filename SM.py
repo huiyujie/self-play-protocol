@@ -21,12 +21,10 @@ class StateMachine:
                 next_state == AtomicState.Commit.value
                 or next_state == AtomicState.Abort.value
             ):
-                if self.final_decision is None:
-                    self.final_decision = next_state
+                self.final_decision = next_state
         elif self.protocol == "primary_backup":
             if next_state == PBState.Zero.value or next_state == PBState.One.value:
-                if self.final_decision is None:
-                    self.final_decision = next_state
+                self.final_decision = next_state
         else:
             self.final_decision = next_state
         self.cur_state = next_state

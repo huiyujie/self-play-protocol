@@ -155,7 +155,7 @@ class MCTS:
                 node.childs = [MCTSNode(a, ps[i], env_mgr.players, {}) for i, a in enumerate(actions)]
                 return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, None, ucb_c=2)
+            ucb = self.get_ucb(node, None, ucb_c=5)
             idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
