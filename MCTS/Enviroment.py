@@ -1,0 +1,143 @@
+import itertools
+import random
+
+import numpy as np
+from MultiSM import MultiStateMachine
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
+from atomic_commit.State import State as ACState
+from import_functions import get_action_space, import_reset_envs, import_step_envs
+from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
+from primary_backup.State import State as PBState
+from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
+from distributed_locking.State import State as DLState
+from utils import construct_bits_string, log
+
+
+class EnvManager:
+    def __init__(self, players, protocol, num_rounds):
+        self.players = players
+        self.round = 0  # 0-based round number
+        self.done = False
+        self.action_space = get_action_space(protocol)
+        multi_sm = MultiStateMachine(players, protocol)
+        self.reset_envs = import_reset_envs(protocol)
+        self.step_envs = import_step_envs(protocol)
+        self.receive_comb = {i: [] for i in range(num_rounds)}
+        if protocol == "primary_backup":
+            self.envs = [PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
+            self.all_actions = [
+                PBState.Zero.value,
+                PBState.One.value,
+                PBState.DoNothing_Zero.value,
+                PBState.DoNothing_One.value,
+            ]
+            self.lost_action = PBState.Lost.value
+            self.actions_per_round = {
+                i: self.all_actions if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
+            }  # Set action range for different rounds
+
+        elif protocol == "distributed_locking":
+            self.envs = [
+                DistributedLockingEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)
+            ]
+            self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
+            self.actions_per_round = {0: self.all_actions}
+            
+        elif protocol == "atomic_commit":
+            self.envs = [AtomicCommitEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
+            self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
+            self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
+            self.lost_action = ACState.Lost.value
+
+    def get_actions(self, round, freeze_idx, freeze_action):
+        """
+        Get all possible actions based on currenct state
+        freeze_idx: index of the node that will be frozen to a specific action
+        freeze_action: the action that will be assigned to the node with freeze_idx
+        """
+        func = "get_actions"
+        actions = self.actions_per_round[round]
+        alive_idx = self.get_alive_nodes()
+        crash_idx = self.get_crash_nodes()
+        log(func, 2, f"crash_idx: {crash_idx}")
+        combinations = list(itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx)))
+        all_combs = []
+        for comb in combinations:
+            comb = list(comb)
+            full_comb = []
+            for i in range(self.players):
+                if i in crash_idx:
+                    full_comb.append(self.lost_action)
+                elif i in freeze_idx:
+                    assert freeze_action is not None
+                    full_comb.append(freeze_action)
+                else:
+                    full_comb.append(comb.pop(0))
+            all_combs.append(full_comb)
+
+        return all_combs
+
+    def step(self, actions, setting=None):
+        ret = self.step_envs(self.envs, actions, self.players, setting)
+        # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
+        # But we will not call _step in this implementation
+        for env in self.envs:
+            env.current_round += 1
+        self.round += 1
+        self.receive_comb[self.round] = ret
+
+    def init(self, input_setting=None):
+        self.round = 0
+        ret = self.reset_envs(self.envs, self.players, input_setting)
+        self.receive_comb[self.round] = ret
+
+    def get_rewards(self):
+        rewards = [env.reward() for env in self.envs]
+        for i in range(self.players):
+            if self.envs[i].is_crash and self.envs[i].state_machine.final_decision is None:
+                rewards[i] = 0
+
+        return rewards
+
+    def is_done(self):
+        return self.envs[0]._done
+
+    def get_alive_nodes(self):
+        return [i for i in range(self.players) if i not in self.envs[0].crash_nodes]
+
+    def get_crash_nodes(self):
+        return self.envs[0].crash_nodes
+
+    def get_env(self, id):
+        assert id < self.players
+        return self.envs[id]
+
+    def get_states(self, id):
+        assert id < self.players
+        return self.envs[id].states
+
+    def get_received_msg(self, id):
+        assert id < self.players
+        return self.envs[id].prev_messages
+
+    def get_zero_based_round(self):
+        return self.round
+
+    def get_cur_receive_comb(self):
+        return self.receive_comb[self.round]
+
+    def construct_crash_key(self):
+        return str(self.get_crash_nodes()) + " " + str(self.get_cur_receive_comb())
+
+    def get_current_states(self):
+        current_state = [env.states for env in self.envs]
+        all_transitions = [env.state_machine.get_transitions() for env in self.envs]
+        log("EnvManager: get_current_states", 1, f"Current state: {current_state}")
+        log("EnvManager: get_current_states", 1, f"Transitions: {all_transitions}")
+        return current_state, all_transitions
+
+    def print_current_states(self):
+        current_state, all_transitions = self.get_current_states()
+        print(f"Initial States: {self.envs[0].initial_states}")
+        for i in range(self.players):
+            print(f"Node {i} transitions: {all_transitions[i]}")

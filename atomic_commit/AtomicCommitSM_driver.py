@@ -2,7 +2,7 @@ import random
 import time
 from collections import defaultdict
 
-from .AtomicCommitSM import reset_envs, step_envs
+from .AtomicCommit import reset_envs, step_envs
 from tf_agents.policies import py_tf_eager_policy
 from tf_agents.trajectories import time_step as ts
 from tf_agents.trajectories import trajectory

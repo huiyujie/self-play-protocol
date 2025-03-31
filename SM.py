@@ -23,10 +23,12 @@ class StateMachine:
             ):
                 if self.final_decision is None:
                     self.final_decision = next_state
-        if self.protocol == "primary_backup":
+        elif self.protocol == "primary_backup":
             if next_state == PBState.Zero.value or next_state == PBState.One.value:
                 if self.final_decision is None:
                     self.final_decision = next_state
+        else:
+            self.final_decision = next_state
         self.cur_state = next_state
         self.transitions.append(self.cur_state)
 

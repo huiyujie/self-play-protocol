@@ -2,6 +2,8 @@ import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
+from import_functions import import_states
+from model import AlphaNet
 from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
@@ -9,15 +11,15 @@ from math_func.MathEnv import MathEnv
 from math_func import Math
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
-from primary_backup.generate_combs import generate_all_combs
+from generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
 from checkpoint import load_checkpointer
 from config import configuration
 from init_agent import init_agent
 from init_network import init_q_net
 from utils import hash_observation, log, parse_arg, divide_list
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
-from atomic_commit import AtomicCommitSM
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
+from atomic_commit import AtomicCommit
 from atomic_commit import State as AtomicComitState
 import primary_backup.State as PBState
 from typing import Dict
@@ -26,17 +28,17 @@ import numpy as np
 from multiprocessing import Pool
 import os
 
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # INFO and WARNING messages are not printed
 import tensorflow as tf
 
-tf.get_logger().setLevel("INFO")
+tf.get_logger().setLevel("ERROR")
 
 
 class_map = {
     "math": (MathEnv, Math),
     "distributed_locking": (DistributedLockingEnv, DistributedLocking),
     "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitSMEnv, AtomicCommitSM),
+    "atomic_commit": (AtomicCommitEnv, AtomicCommit),
 }
 
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
@@ -45,24 +47,29 @@ os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 
 # Get gt action for primary backup at this point. TODO: Add more protocols
 def gt_action(obs, round):
+    obs = obs[1:]
     if round == 1:
-        if PBState.State.LocalOne.value in obs:
+        # Consists of LocalOne, LocalZero, and crash
+        if PBState.State.LocalOne.value in obs and PBState.State.LocalZero.value in obs:
+            return int(PBState.State.DoNothing_One.value)
+        # Consists of LocalZero and crash
+        elif PBState.State.LocalOne.value in obs:
             return int(PBState.State.DoNothing_One.value)
         elif PBState.State.LocalZero.value in obs:
             return int(PBState.State.DoNothing_Zero.value)
-        else:
-            return int(PBState.State.DoNothing_One.value)
     if round == 2:
-        if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
+        if PBState.State.One.value in obs:
+            return int(PBState.State.One.value)
+        elif PBState.State.Zero.value in obs:
+            return int(PBState.State.Zero.value)
+        elif PBState.State.DoNothing_One.value in obs:
             return int(PBState.State.DoNothing_One.value)
         else:
             return int(PBState.State.DoNothing_Zero.value)
     else:
         if PBState.State.DoNothing_One.value in obs or PBState.State.One.value in obs:
             return int(PBState.State.One.value)
-        elif (
-            PBState.State.DoNothing_Zero.value in obs or PBState.State.Zero.value in obs
-        ):
+        elif PBState.State.DoNothing_Zero.value in obs or PBState.State.Zero.value in obs:
             return int(PBState.State.Zero.value)
         else:
             return int(PBState.State.DoNothing_One.value)
@@ -70,9 +77,7 @@ def gt_action(obs, round):
 
 def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     # Note: Force all commit cases to commit for atomic commit protocol
-    if protocol == "atomic_commit" and np.all(
-        time_step.observation == int(AtomicComitState.State.LocalCommit.value)
-    ):
+    if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
         return int(AtomicComitState.State.Commit.value) - 1
     # if round == 1 and protocol == "primary_backup" and set(time_step.observation) <= {int(PrimaryBackup.State.LocalOne.value)}:
     #     return int(PrimaryBackup.State.DoNothing_One.value)
@@ -89,10 +94,37 @@ def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
     return index
 
 
-def update_map(state, action, logits, mapping, round):
+def softmax(x):
+    # Subtract the max value for numerical stability
+    e_x = np.exp(x - np.max(x))
+    return e_x / e_x.sum(axis=0)
+
+
+def mcts_custom_action(time_step, model, action_space, mapping, cur_round, num_round, verbose=False):
+    obs = tf.expand_dims(time_step.observation, 0)
+    # Compute value network
+    values = []
+    for a in range(action_space):
+        value_states = np.append(obs, [[a]], axis=1)
+        q_value = model.value_model(value_states)
+        values.append(np.squeeze(q_value.numpy()).tolist())
+
+    # Compute policy network
+    policies = softmax(np.squeeze(model.policy_model(obs).numpy())).tolist()
+    cutoff_idx = 0
+    if cur_round == num_round:  # Last round
+        index = np.argmax(np.array(policies))
+    else:  # The rounds before the last round
+        index = np.argmax(np.array(policies[cutoff_idx:])) + cutoff_idx
+    if verbose:
+        update_map(time_step.observation.tolist(), index, values, policies, mapping, cur_round)
+    return index
+
+
+def update_map(state, action, logits, policies, mapping, round):
     obs_list = hash_observation(state)
     if obs_list not in mapping[round]:
-        mapping[round][obs_list] = (logits[0].numpy().tolist(), action)
+        mapping[round][obs_list] = (logits, policies, action)
 
 
 def get_action(state, cache: Dict[str, int]):
@@ -141,17 +173,29 @@ def launch_verify(
     this_func = f"Launch_verify: process id: {p_id}"
     ProtocolEnv = class_map.get(protocol)[0]
     Protocol = class_map.get(protocol)[1]
+    StateClass = import_states(protocol)
+
     envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
+    
+    if protocol == "primary_backup":
+        curr_model = AlphaNet(players * 2 + 1, 4)
+    elif protocol == "distributed_locking":
+        curr_model = AlphaNet(players + 1, 2)
+    elif protocol == "atomic_commit":
+        curr_model = AlphaNet(players + 1, 3)
+
+    if not is_gt:
+        curr_model.load(q_network)
 
     failed_cnt = 0
     failed = []
     # traverse all possible input space
     for key in combs_key:
         input_setting = all_combs[key]
-        log(this_func, f"input: {input_setting}")
+        log(this_func, 2, f"input: {input_setting}")
         Protocol.reset_envs(envs, players, input=input_setting)
         time_steps = [None] * players
         next_time_steps = [None] * players
@@ -159,7 +203,7 @@ def launch_verify(
             time_steps[p_idx] = envs[p_idx].reset()
         while not time_steps[0].is_last():
             for ts in time_steps:
-                log(this_func, f"{ts.observation}")
+                log(this_func, 2, f"{ts.observation}")
             action_steps = []
             actions = []
             for p_idx in range(players):
@@ -167,30 +211,28 @@ def launch_verify(
 
                 # if the node crashed
                 if p_idx in envs[0].crash_nodes:
-                    actions.append(int(PBState.State.Lost.value))
-                    action_step = policy_step.PolicyStep(
-                        action=int(PBState.State.Lost.value)
-                    )
+                    actions.append(int(StateClass.Lost.value))
+                    action_step = policy_step.PolicyStep(action=int(StateClass.Lost.value))
                     action_steps.append(action_step)
                     continue
 
                 if action is None:
                     if is_gt:
-                        action = gt_action(
-                            time_steps[p_idx].observation, envs[p_idx].current_round
+                        action = gt_action(time_steps[p_idx].observation, envs[p_idx].current_round)
+                        update_map(
+                            time_steps[p_idx].observation, action, None, None, state_action, envs[p_idx].current_round
                         )
                     else:
                         if freezer.is_freezed():
-                            action = freezer.apply_freeze_rules(
-                                time_steps[p_idx].observation.tolist(), players
-                            )
+                            action = freezer.apply_freeze_rules(time_steps[p_idx].observation.tolist(), players)
                         if action is None:
-                            action = custom_action(
+                            action = mcts_custom_action(
                                 time_steps[p_idx],
-                                q_network,
-                                protocol,
+                                curr_model,
+                                envs[p_idx].action_space,
                                 state_action,
                                 envs[p_idx].current_round,
+                                num_round,
                                 verbose,
                             )
                     cache_action(time_steps[p_idx].observation, action_cache, action)
@@ -200,7 +242,7 @@ def launch_verify(
                 # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
                 # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
                 # action_step.action)]}")
-            log(this_func, f"action selected: {actions}")
+            log(this_func, 2, f"action selected: {actions}")
             Protocol.step_envs(envs, actions, players, input=input_setting)
             for p_idx in range(players):
                 next_time_steps[p_idx] = envs[p_idx].step(action_steps[p_idx])
@@ -249,17 +291,7 @@ class Verifier:
         self.pool.join()
 
 
-def sequential_verify(
-    opt,
-    q_network,
-    verifier,
-    all_combs,
-    combs_id,
-    num_process,
-    is_testall,
-    is_log,
-    is_verbose,
-):
+def sequential_verify(opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose):
     this_func = "sequential_verify"
     failed = launch_verify(
         0,
@@ -278,16 +310,7 @@ def sequential_verify(
 
 
 def parallel_verify(
-    opt,
-    q_network,
-    verifier,
-    all_combs,
-    combs_id,
-    num_process,
-    is_testall,
-    is_log,
-    is_verbose,
-    is_gt=False,
+    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose, is_gt=False
 ):
     this_func = "parallel_verify"
     failed = []
@@ -329,28 +352,10 @@ def parallel_verify(
 
 
 def informal_verify(
-    opt,
-    q_network,
-    verifier,
-    all_combs,
-    combs_id,
-    num_process,
-    is_testall,
-    is_log,
-    is_verbose=False,
-    is_gt=False,
+    opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose=False, is_gt=False
 ):
     return parallel_verify(
-        opt,
-        q_network,
-        verifier,
-        all_combs,
-        combs_id,
-        num_process,
-        is_testall,
-        is_log,
-        is_verbose,
-        is_gt,
+        opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose, is_gt
     )
 
 
@@ -394,21 +399,10 @@ if __name__ == "__main__":
 
     s = time.time()
     res, failed_cases = informal_verify(
-        opt,
-        agent._q_network,
-        v,
-        all_combs,
-        test_list,
-        v.num_process,
-        is_testall=True,
-        is_log=False,
-        is_verbose=opt.verbose,
+        opt, opt.load_dir, v, all_combs, test_list, v.num_process, is_testall=True, is_log=False, is_verbose=opt.verbose
     )
     e = time.time()
-    if opt.verbose:
-        for case_id in failed_cases:
-            print(case_id)
-            print(id_input_map[case_id])
+
     print(f"elapsed time: {e - s} seconds")
     print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
     v.finish()

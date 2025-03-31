@@ -27,7 +27,7 @@ def reset_envs(envs, players, input=None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    insert_failure(envs, initial_states, 1, input, nocrash=False)
+    return insert_failure(envs, initial_states, 1, input, nocrash=False)
 
 
 def step_envs(envs, actions, players, input=None):
@@ -45,10 +45,10 @@ def step_envs(envs, actions, players, input=None):
 
     if current_round == num_round:
         for env in envs:
-            env.states = actions[:]
+            # env.states = actions[:]
             env._done = True
     else:
-        insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
+        return insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
 
 
 def insert_failure(envs, input_states, round, input=None, nocrash=False):
@@ -68,18 +68,18 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         number_of_crashed_node = 0
 
     # Randomly select crashed nodes given the number of crashed nodes
-    new_crashed_nodes = np.random.choice(
-        list(alive_nodes), size=number_of_crashed_node, replace=False
-    )
+    new_crashed_nodes = np.random.choice(list(alive_nodes), size=number_of_crashed_node, replace=False)
     if input is not None:
         crash, alive, r_comb = input.get_crash_info(round)
         new_crashed_nodes = crash
-    log(this_func, f"new crashed nodes: {new_crashed_nodes}")
+    log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()
 
     # Update states for each node
+    receive = []
     for i, env in enumerate(envs):
+        receive_i = []
         next_states = input_states[:]
         if i in new_crashed_nodes or i in crash_nodes:
             env.states = next_states[:]
@@ -92,6 +92,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
                 elif j in new_crashed_nodes:
                     if random.random() < RECEIVE_CRASH_RATIO:
                         next_states[j] = State.Lost.value
+                        receive_i.append(0)
+                    else:
+                        receive_i.append(1)
+            receive.append(receive_i[:])
         env.states = next_states[:]
 
     # Update receive status if it's set
@@ -99,10 +103,7 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         assert len(r_comb) == len(alive)
         for alive_id, alive_node in enumerate(alive):
             for crash_id, crash_node in enumerate(crash):
-                log(
-                    this_func,
-                    f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}",
-                )
+                log(this_func, 2, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
                 if r_comb[alive_id][crash_id] == 0:
                     envs[alive_node].states[crash_node] = State.Lost.value
 
@@ -111,8 +112,8 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
         final_messages[i] = env.states[:]
 
     # Insert history states of each node and update node state
-    for env in envs:
-        env.states = insert_history(env, env.states)
+    for i, env in enumerate(envs):
+        env.states = [i] + insert_history(env, env.states)
 
     # Update crash_nodes
     crash_nodes.update(set(new_crashed_nodes))
@@ -122,6 +123,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
     # Have to update env.prev_messages after insert_history, because insert_history will use env.prev_messages
     for i, env in enumerate(envs):
         env.prev_messages = final_messages[i][:]
+    # Return receive status for each alive node to MCTS, so that it can differentiate the CrashNode
+    if input is None:
+        return receive
+    return [list(item) for item in r_comb]
 
 
 def insert_history(env, input_state):

@@ -13,7 +13,7 @@ from replay_buffer import init_reverb_replay_buffer
 from MultiSM import MultiStateMachine
 from checkpoint import save_policy, save_checkpointer, load_checkpointer
 from config import configuration, REFINE_THRESH, PROFILE_FRE
-from atomic_commit.AtomicCommitSMEnv import AtomicCommitSMEnv
+from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from import_functions import import_driver, import_verifier, print_states
 from simple_counter.ComplexCounterEnv import ComplexCounterEnv
@@ -23,7 +23,7 @@ from informal_verifier import Verifier, informal_verify, sequential_verify
 from init_agent import init_agent
 from init_network import init_q_net, init_transformer_network
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from primary_backup.generate_combs import PBInfo, generate_all_combs
+from generate_combs import Info, generate_all_combs
 from utils import print_digit_information, log, parse_arg
 
 
@@ -70,7 +70,7 @@ def train(opt):
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         if protocol == "atomic_commit":
-            envs[i] = AtomicCommitSMEnv(players, i, multi_sm, is_training=True)
+            envs[i] = AtomicCommitEnv(players, i, multi_sm, is_training=True)
         elif protocol == "distributed_locking":
             envs[i] = DistributedLockingEnv(players, i, multi_sm, is_training=True)
         elif protocol == "counter":
@@ -83,7 +83,7 @@ def train(opt):
             )
         tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
     # all_combs = range(2 ** players)  # TODO: this should be case-wise
-    all_combs: List[PBInfo] = generate_all_combs(players, num_round)
+    all_combs: List[Info] = generate_all_combs(players, num_round)
     id_input_map = {i: comb for i, comb in enumerate(all_combs)}
     all_combs_id = list(id_input_map.keys())
     agents = [None] * players

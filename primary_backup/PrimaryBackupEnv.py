@@ -14,6 +14,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.is_crash = False
         self.players = players
         self.obs_shape = players * 2
+        self.action_space = 4
         # Action: 0, and 1 is decision,  2: do nothing
         self._action_spec = array_spec.BoundedArraySpec(
             shape=(), dtype=np.int32, minimum=0, maximum=3, name="action"
@@ -76,7 +77,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
 
     def _step(self, action):
         this_func = "PBENV: step"
-        log(this_func, f"{self.states}")
+        log(this_func, 2, f"{self.states}")
         reward = self.reward()
         self.current_round += 1
         if self.is_crash and self.state_machine.final_decision is None:
@@ -100,12 +101,13 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         if not self._done:
             log(
                 this_func,
+                2,
                 f"Protocol is not done. Current round is {self.current_round}, no rewards",
             )
             return 0
 
-        log(this_func, f"Current round is {self.current_round}")
-        log(this_func, f"Initial states: {self.initial_states}")
+        log(this_func, 2, f"Current round is {self.current_round}")
+        log(this_func, 2, f"Initial states: {self.initial_states}")
         transitions = self.state_machine.get_transitions()
         my_decision = self.state_machine.final_decision
         all_decisions = [sm.final_decision for sm in self.global_state_machine]
@@ -119,12 +121,12 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             >= self.initial_states.count(State.LocalZero.value)
             else 0
         )
-        log(this_func, f"Transitions: {transitions}")
-        log(this_func, f"My Decision: {my_decision}")
+        log(this_func, 2, f"Transitions: {transitions}")
+        log(this_func, 2, f"My Decision: {my_decision}")
 
         # R1:Cannot change decision
         if State.Zero.value in transitions[1:] and State.One.value in transitions[1:]:
-            log(this_func, "Changed decisions, negative rewards")
+            log(this_func, 2, "Changed decisions, negative rewards")
             return REWARDS["Bad"]
 
         # R2: The decision doesn't exist in the initial states
@@ -135,6 +137,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             ):
                 log(
                     this_func,
+                    2,
                     "Decision doesn't exist in the initial states, negative rewards",
                 )
                 return REWARDS["Bad"]
@@ -144,13 +147,14 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             ):
                 log(
                     this_func,
+                    2,
                     "Decision doesn't exist in the initial states, negative rewards",
                 )
                 return REWARDS["Bad"]
 
         # R3: There is no decision at the end
         if my_decision is None:
-            log(this_func, "No decision at the end, negative rewards")
+            log(this_func, 2, "No decision at the end, negative rewards")
             return REWARDS["Bad"]
 
         # R4: Decision conflicts
@@ -159,20 +163,23 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             if decision is None:
                 continue
             if my_decision != decision:
-                if my_decision == majority_decision:
-                    log(
-                        this_func,
-                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                        f"I'm the majority decision but Decision conflicts, negative rewards",
-                    )
-                    return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
-                else:
-                    log(
-                        this_func,
-                        f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                        f"Decision conflicts, negative rewards",
-                    )
-                    return REWARDS["Bad"]
+                return REWARDS["Bad"]
+                # if my_decision == majority_decision:
+                #     log(
+                #         this_func,
+                #         2,
+                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                #         f"I'm the majority decision but Decision conflicts, negative rewards",
+                #     )
+                #     return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
+                # else:
+                #     log(
+                #         this_func,
+                #         2,
+                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
+                #         f"Decision conflicts, negative rewards",
+                #     )
+                #     return REWARDS["Bad"]
 
         # R5: Majority decision
         # if my_decision == majority:

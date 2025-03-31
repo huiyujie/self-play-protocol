@@ -77,6 +77,7 @@ class SMVerifier {
     // Simulate the whole protocol
     void run_protocol(State state,std::vector<int> combination);
 
+    // Run solver
     bool verify();
 
     // Output multiple counter examples
@@ -85,8 +86,6 @@ class SMVerifier {
 
     // Add counter example constrains into solver
     void add_cs_constrains(const z3::model& m);
-
-
 
     z3::context& get_context() { return context; }
 
@@ -99,6 +98,8 @@ class SMVerifier {
     z3::expr_vector get_start_types() { return start_types; }
 
     int get_num_rounds() { return num_rounds; }
+
+    std::string get_protocol_name() { return protocol_name; }
 
    private:
     void build_state_mapping(const std::vector<std::string>& states);

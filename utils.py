@@ -1,5 +1,6 @@
 import argparse
 import itertools
+import random
 import os
 import math
 import argparse
@@ -15,38 +16,25 @@ from config import SUPPORT_PROTOCOLS
 
 if os.getenv("LOG") == "1":
     ENABLE = True
+    LEVEL = 1
+elif os.getenv("LOG") == "2":
+    ENABLE = True
+    LEVEL = 2
 else:
     ENABLE = False
-LEVEL = 1
 
 
 def parse_arg():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--players", type=int, help="number of players", required=True)
+    parser.add_argument("--players", type=int, default=3, help="number of players")
     parser.add_argument("--rounds", type=int, default=2, help="number of rounds")
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
+    parser.add_argument("--collect_iter", type=int, default=10000, help="number of iterations to collect data")
+    parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
+    parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
     parser.add_argument(
-        "--collect_iter",
-        type=int,
-        default=10000,
-        help="number of iterations to collect data",
-    )
-    parser.add_argument(
-        "--iteration", type=int, default=30000, help="number of iterations to train"
-    )
-    parser.add_argument(
-        "--num_episodes",
-        type=int,
-        default=6000,
-        help="number of episodes to collect data",
-    )
-    parser.add_argument(
-        "--protocol",
-        type=str,
-        help="protocol type",
-        choices=SUPPORT_PROTOCOLS,
-        required=True,
+        "--protocol", type=str, default="primary_backup", help="protocol type", choices=SUPPORT_PROTOCOLS
     )
     parser.add_argument(
         "--math_fn",
@@ -55,22 +43,16 @@ def parse_arg():
         choices=["sum", "min_idx", "max_idx"],
     )
     parser.add_argument(
-        "--model",
-        type=str,
-        help="choose model (MLP or Transformer)",
-        choices=["mlp", "transformer"],
-        default="mlp",
+        "--model", type=str, help="choose model (MLP or Transformer)", choices=["mlp", "transformer"], default="mlp"
     )
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
     parser.add_argument("--verbose", type=bool, help="verbose mode", default=False)
     parser.add_argument("--freeze", type=bool, help="freeze some action", default=False)
-    parser.add_argument(
-        "--test_id",
-        type=int,
-        default=None,
-        help="specify the test id that you want to test",
-    )
+    parser.add_argument("--gt", type=bool, help="use ground truth for evaluation", default=False)
+    parser.add_argument("--fix", type=bool, help="whether enable fixing logical in mcts", default=False)
+    parser.add_argument("--encode_id", type=bool, help="whether encode node id into input state", default=False)
+    parser.add_argument("--test_id", type=int, default=None, help="specify the test id that you want to test")
 
     opt = parser.parse_args()
     return opt
@@ -132,8 +114,8 @@ def print_digit_information():
     print(msg)
 
 
-def log(func, message):
-    if ENABLE:
+def log(func, level, message):
+    if ENABLE and level <= LEVEL:
         print(f"[{func}] {message}")
     else:
         pass
@@ -215,9 +197,7 @@ def extract_failed_cases(log_file):
 
 
 def get_number_of_parameters(network):
-    size = np.sum(
-        [np.prod(v.get_shape().as_list()) for v in network.trainable_variables]
-    )
+    size = np.sum([np.prod(v.get_shape().as_list()) for v in network.trainable_variables])
     return size
 
 
@@ -241,6 +221,28 @@ def divide_list(lst, n):
         start = end
 
     return result
+
+
+def evenly_distributed_crash_with_survival(alive_nodes):
+    """
+    Randomly selects a subset of nodes to crash, ensuring uniform probability
+    across all possible crash scenarios while keeping at least one node alive.
+
+    :param alive_nodes: List of indices representing currently alive nodes.
+    :return: A set of crashed nodes.
+    """
+    n = len(alive_nodes)
+    if n == 1:
+        return set()  # If there's only one node, it must stay alive.
+
+    # Get all non-empty crash scenarios except total failure
+    crash_scenarios = [
+        set(subset)
+        for subset in itertools.chain.from_iterable(itertools.combinations(alive_nodes, r) for r in range(n))
+    ]
+
+    # Select one scenario uniformly at random
+    return random.choice(crash_scenarios)
 
 
 if __name__ == "__main__":

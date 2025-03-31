@@ -14,6 +14,21 @@ Randomly get training data
 ### Phase-2
 Training data consists of half random data and half failed data
 
+## Log extractor
+Read training log and extract a specific input state. Summarize the occurrence 
+### Usage
+```
+python log_extractor.py logs/mcts/3p_v10.0.log "[2, 4, 7, 6, 7, 6, 7]"
+Output: 
+Extraction complete!
+Action Value Counts:
+Action: 3, Value: 1, Count: 20
+Action: 2, Value: 1, Count: 467
+Action: 3, Value: -1, Count: 5
+Action: 2, Value: -1, Count: 15
+``` 
+
+
 # Verify trained protocol
 ## Customized verifier
 Implemented in **informal_verifier.py**, to test all cases:
@@ -39,3 +54,15 @@ Implemented under cpp_verfier/
     ```
     ./run_verify -t ../../transition_lists/pb_3p.txt -r 2 -n 3 -p primary_backup
     ```
+
+## Tests
+### Unit Tests (More tests are coming)
+All test files are located at `root/tests/`
+
+Run all tests: 
+
+`python -m unittest discover tests`
+
+Run specific test file: 
+
+`python -m unittest tests/test_PrimaryBackup.py`

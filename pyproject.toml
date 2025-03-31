@@ -1,0 +1,7 @@
+[tool.ruff]
+line-length = 120  # Adjust line length as needed
+
+[tool.ruff.format]
+# Allow function calls to stay on a single line if they fit
+# This prevents splitting arguments unnecessarily
+skip-magic-trailing-comma = true
