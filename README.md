@@ -61,6 +61,10 @@ All test files are located at `root/tests/`
 
 Run all tests: 
 
+`python MCTS/tests/test_environment.py`
+
+or
+
 `python -m unittest discover tests`
 
 Run specific test file: 
