@@ -41,6 +41,8 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.is_training = is_training
         self._done = False
 
+        self._backup = {} # backup the state variables when store() is called
+
     def action_state_map(self, action):
         assert State(action).value == action
         return State(action).value
@@ -69,6 +71,25 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
 
     def transit(self, action):
         self.state_machine.transit(action)
+
+    def store(self):
+        """Store the current values of fields I want to save"""
+        self._backup = {
+            "is_crash": self.is_crash,
+            "current_round": self.current_round,
+            "crash_nodes": self.crash_nodes.copy(),
+            "states": self.states[:],
+            "prev_messages": self.prev_messages[:],
+            "_done": self._done,
+        }
+
+    def restore(self):
+        """Restore the saved values"""
+        if not self._backup:
+            raise ValueError("No backup to restore")
+        for name, value in self._backup.items():
+            setattr(self, name, value)
+        self._backup = {}
 
     def _reset(self):
         return ts.restart(
@@ -166,30 +187,10 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
                 continue
             if my_decision != decision:
                 return REWARDS["Bad"]
-                # if my_decision == majority_decision:
-                #     log(
-                #         this_func,
-                #         2,
-                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                #         f"I'm the majority decision but Decision conflicts, negative rewards",
-                #     )
-                #     return REWARDS["Bad"] * (1 - majority_decision_cnt / self.players)
-                # else:
-                #     log(
-                #         this_func,
-                #         2,
-                #         f"My Decision: {my_decision}, Node {i} decision: {decision}."
-                #         f"Decision conflicts, negative rewards",
-                #     )
-                #     return REWARDS["Bad"]
 
-        # R5: Majority decision
-        # if my_decision == majority:
-        #     return REWARDS["Good"][0]
-        # else:
-        #     if self.is_training:
-        #         return REWARDS["Bad"]
-        #     else:
-        #         return 0
+        # R5: Only make decision at one round
+        if transitions.count(State.Zero.value) > 1 or transitions.count(State.One.value) > 1:
+            log(this_func, 2, "Make decision at more than one round, negative rewards")
+            return REWARDS["Bad"]
 
         return REWARDS["Good"][0]

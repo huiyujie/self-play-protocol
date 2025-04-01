@@ -28,3 +28,7 @@ class MultiStateMachine:
 
     def get_transitions(self, idx):
         return self.sm_vector[idx].get_transitions()
+    
+    def step_back(self, steps):
+        for sm in self.sm_vector:
+            sm.step_back(steps)

@@ -1,7 +1,5 @@
 import itertools
-import random
 
-import numpy as np
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
@@ -10,7 +8,7 @@ from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking.State import State as DLState
-from utils import construct_bits_string, log
+from utils import log
 
 
 class EnvManager:
@@ -19,12 +17,14 @@ class EnvManager:
         self.round = 0  # 0-based round number
         self.done = False
         self.action_space = get_action_space(protocol)
-        multi_sm = MultiStateMachine(players, protocol)
+        self.multi_sm = MultiStateMachine(players, protocol)
         self.reset_envs = import_reset_envs(protocol)
         self.step_envs = import_step_envs(protocol)
         self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
-            self.envs = [PrimaryBackupEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
+            self.envs = [
+                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
+            ]
             self.all_actions = [
                 PBState.Zero.value,
                 PBState.One.value,
@@ -38,16 +38,20 @@ class EnvManager:
 
         elif protocol == "distributed_locking":
             self.envs = [
-                DistributedLockingEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)
+                DistributedLockingEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
             ]
             self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
             self.actions_per_round = {0: self.all_actions}
-            
+
         elif protocol == "atomic_commit":
-            self.envs = [AtomicCommitEnv(players, i, num_rounds, multi_sm, is_training=True) for i in range(players)]
+            self.envs = [
+                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
+            ]
             self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
             self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
             self.lost_action = ACState.Lost.value
+
+        self._backup = {}
 
     def get_actions(self, round, freeze_idx, freeze_action):
         """
@@ -86,6 +90,9 @@ class EnvManager:
         self.round += 1
         self.receive_comb[self.round] = ret
 
+    def step_back(self, steps):
+        self.multi_sm.step_back(steps)
+
     def init(self, input_setting=None):
         self.round = 0
         ret = self.reset_envs(self.envs, self.players, input_setting)
@@ -94,15 +101,28 @@ class EnvManager:
     def get_rewards(self):
         rewards = [env.reward() for env in self.envs]
         # Crash nodes may get 0 reward, but if all other nodes get positive rewards, we set crash nodes' rewards to 1
-        if all(r >= 0 for r in rewards):
-            rewards = [1] * self.players
-        # if any(r < 0 for r in rewards):
-        #     rewards = [-1] * self.players
+        if self.is_done():
+            if all(r >= 0 for r in rewards):
+                rewards = [1] * self.players
+            if any(r < 0 for r in rewards):
+                rewards = [-1] * self.players
 
         return rewards
 
     def is_done(self):
         return self.envs[0]._done
+
+    def store(self):
+        self._backup = {"round": self.round, "receive_comb": self.receive_comb.copy()}
+        for env in self.envs:
+            env.store()
+
+    def restore(self):
+        for name, value in self._backup.items():
+            setattr(self, name, value)
+        self._backup = {}
+        for env in self.envs:
+            env.restore()
 
     def get_alive_nodes(self):
         return [i for i in range(self.players) if i not in self.envs[0].crash_nodes]

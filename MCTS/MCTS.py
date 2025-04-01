@@ -200,15 +200,17 @@ class MCTS:
                 filtered_action.append(action)
         return filtered_action
 
-    def execute(self, env_mgr, dfs_tracker, iterations):
+    def execute(self, env_mgr : EnvManager, dfs_tracker, iterations):
         func = "MCTS: execute"
         for i in range(iterations):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
-            cenv_mgr = copy.deepcopy(env_mgr)  # copy env_mgr to avoid changing the original one
-            _, rewards = self.policy(cenv_mgr, dfs_tracker, policy_nodes)
+            env_mgr.store()
+            _, rewards = self.policy(env_mgr, dfs_tracker, policy_nodes)
+            steps = len(policy_nodes) - 1
+            env_mgr.step_back(steps)
+            env_mgr.restore()
             self.backprop(policy_nodes, rewards, env_mgr.players)
-
             for node in policy_nodes:
                 log(func, 2, node)
 
