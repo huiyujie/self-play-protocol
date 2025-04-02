@@ -1,37 +1,38 @@
 from StateActionTracker import StateActionStack
 
 
-def find_closest_valid_pair(prob_vector, threshold, max_diff=0.1):
+def find_closest_valid_pair(prob_vector, threshold, max_diff=0.1, dominance_margin=0.05):
     """
-    Find the closest pair of valid probabilities from the input vector,
-    subject to a threshold and maximum difference.
+    Find the closest pair of valid probabilities, avoiding dominated pairs.
 
     Args:
         prob_vector (list of float): The input probability vector.
-        threshold (float): Only probabilities greater than this are considered valid.
-        max_diff (float): Maximum allowed absolute difference between two probabilities.
+        threshold (float): Only probabilities above this are valid.
+        max_diff (float): Required closeness between selected pair.
+        dominance_margin (float): How close both values must be to the global max to be considered.
 
     Returns:
-        tuple or None: A tuple ((index1, prob1), (index2, prob2)) representing the closest valid pair,
-                       or None if no pair meets the max_diff constraint.
-                       prob1 > prob2.
+        tuple or None: ((index1, prob1), (index2, prob2)) or None if no good pair found.
     """
     # Filter valid probabilities
     valid_probs = [(i, p) for i, p in enumerate(prob_vector) if p > threshold]
     if len(valid_probs) < 2:
-        return None  # Not enough valid probabilities
+        return None
 
+    p_max = max(p for _, p in valid_probs)
     best_pair = None
     min_diff = float("inf")
 
-    # Iterate over all valid pairs
     for i in range(len(valid_probs)):
         for j in range(i + 1, len(valid_probs)):
             idx1, p1 = valid_probs[i]
             idx2, p2 = valid_probs[j]
             diff = abs(p1 - p2)
 
-            # Check if this pair is closer and meets the diff constraint
+            # Both values must be within dominance_margin of p_max
+            if p_max - p1 > dominance_margin or p_max - p2 > dominance_margin:
+                continue
+
             if diff < min_diff and diff <= max_diff:
                 min_diff = diff
                 best_pair = ((idx1, p1), (idx2, p2)) if p1 > p2 else ((idx2, p2), (idx1, p1))
@@ -62,7 +63,7 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
 
 # Current design, fix actions with close probablities
 def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
-    fix_pair = find_closest_valid_pair(policy_output, 0.3, 0.1)
+    fix_pair = find_closest_valid_pair(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.05)
     if fix_pair is not None:
         dfs_tracker.push_state(state, {fix_pair[0][0], fix_pair[1][0]})
         dfs_tracker.set_fixing_action(state, fix_pair[0][0])

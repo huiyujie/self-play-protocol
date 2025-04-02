@@ -36,4 +36,11 @@
 - dl_5p_v1.0: mcts and fix correct answer, policy network
 - dl_5p_v2.0: mcts and fix correct answer, lower learning rate to 0.0001, use huber loss, value network (pass all)
 
-- ac_3p_v0.0: no history, mcts, atomic commit, fix all localcommit to commit
+- ac_3p_v0.0: no history, mcts, atomic commit, donothing and commit at the 1st round and then crash has the same preference
+- ac_3p_v0.1: same as above but fix all localcommits to commit
+- ac_3p_v0.2: same as above, fix all localcommits to commit and prefer commit/abort at 1st round and crash by tuning reward functions 
+
+- pb_3p_v0.0: no history, same preference, auto fixing
+- pb_3p_v0.1: reward preference, auto fixing
+- pb_3p_v0.2: history, tune reward, auto fixing
+- pb_3p_v0.6: history, no deepcopy, auto fixing
