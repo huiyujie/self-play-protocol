@@ -26,7 +26,7 @@ class StateActionStack:
             self.fixing[state] = None  # No fixing action initially
 
         self.stack.append(state)  # Push state onto the DFS stack
-        print(f"[PUSH] Added state {state} with actions: {actions}")
+        print(f"[PUSH] {state} with actions: {actions}")
 
     def pop_state(self) -> Optional[StateType]:
         """Pop the most recent state from the stack (LIFO order for DFS)."""
@@ -34,7 +34,7 @@ class StateActionStack:
             state = self.stack.pop()  # Removes last added state (DFS behavior)
             # Cleanup associated data
             self._clear_state_data(state)
-            print(f"[POP] Removed state {state}.")
+            print(f"[POP] {state}.")
             return state
         print("[POP] No states left to pop.")
         return None
@@ -46,9 +46,9 @@ class StateActionStack:
         if state in self.stack:
             self.stack.remove(state)
             self._clear_state_data(state)
-            print(f"[POP SPECIFIC] Removed state {state}. Cleared all related data.")
+            print(f"[POP SPECIFIC] {state}. Cleared all related data.")
             return state
-        print(f"[POP SPECIFIC] State {state} not found in the stack.")
+        print(f"[POP SPECIFIC] {state} not found in the stack.")
         return None
 
     def _clear_state_data(self, state):
@@ -70,9 +70,9 @@ class StateActionStack:
 
         if state in self.unexplored and self.unexplored[state]:
             action = self.unexplored[state].pop()
-            print(f"[POP ACTION] Popped unexplored action {action} from state {state}.")
+            print(f"[POP ACTION] {state}. Action: {action}.")
             return action  # Remove a random action
-        print(f"[POP ACTION] No unexplored actions left for state {state}.")
+        print(f"[POP ACTION] {state}. No unexplored actions left for state .")
         return None
 
     def mark_explored(self, state, action: ActionType):
@@ -88,7 +88,7 @@ class StateActionStack:
         if state in self.unexplored and action in self.unexplored[state]:
             self.unexplored[state].remove(action)
 
-        print(f"[MARK] Marked action {action} as explored in state {state}.")
+        print(f"[MARK] {state}. Marked action {action} as explored in state {state}.")
 
     def is_explored(self, state, action: ActionType) -> bool:
         """Check if an action has been explored for a given state."""
@@ -117,7 +117,7 @@ class StateActionStack:
             state = str(state)
 
         self.fixing[state] = action
-        print(f"[FIX] Set fixing action {action} for state {state}.")
+        print(f"[FIX] {state}. Set fixing action {action} for state {state}.")
 
     def get_fixing_action(self, state) -> Optional[ActionType]:
         """Get the currently fixing action for a state."""
@@ -132,7 +132,7 @@ class StateActionStack:
             state = str(state)
 
         if state in self.fixing:
-            print(f"[RESET] Reset fixing action for state {state}.")
+            print(f"[RESET] {state}. Reset fixing action for state {state}.")
             self.fixing[state] = None
 
     def is_fixed(self, state) -> bool:
@@ -142,7 +142,7 @@ class StateActionStack:
 
         action = self.fixing.get(state, None)
         if action is not None:
-            print(f"[FIXED] State {state} is fixed to {action}")
+            print(f"[FIXED] {state}. State {state} is fixed to {action}")
         return action is not None
 
     def find_latest_key(self, keys) -> Optional[StateType]:
@@ -152,7 +152,7 @@ class StateActionStack:
 
         for state in reversed(self.stack):  # Iterate stack in LIFO order (latest first)
             if state in keys:
-                print(f"[FIND] Found latest key {state}.")
+                print(f"[FIND] {state}. Found latest key {state}.")
                 return state
         return None  # No matching key found
 
@@ -172,7 +172,7 @@ class StateActionStack:
             unexplored = self.unexplored.get(state, set())
             explored = self.explored.get(state, set())
             fixing = self.fixing.get(state, None)
-            print(f"  - State: {state}")
+            print(f"  - State {state}")
             print(f"    - Unexplored Actions: {unexplored}")
             print(f"    - Explored Actions: {explored}")
             print(f"    - Fixing Action: {fixing}")

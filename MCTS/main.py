@@ -191,7 +191,8 @@ def main():
 
         curr_model.save(opt.save_dir)
         curr_model.clear_map()
-        dfs_tracker.print_stack_info()
+        if is_fix:
+            dfs_tracker.print_stack_info()
         pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
         print(f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}")
         print(f"Failed cases: {failed_cases}")
