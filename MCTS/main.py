@@ -65,7 +65,7 @@ def prepare_train_data(
 def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_id, is_fix=False):
     func = "self_play"
     players = opt.players
-    env_mgr = EnvManager(players, opt.protocol, opt.rounds)
+    env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history)
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
     fix_cnt = 0

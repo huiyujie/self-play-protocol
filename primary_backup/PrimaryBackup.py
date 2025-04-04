@@ -27,7 +27,7 @@ def reset_envs(envs, players, input=None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    return insert_failure(envs, initial_states, 1, input, nocrash=False)
+    return insert_failure(envs, initial_states, 1, envs[0].encode_history, input)
 
 
 def step_envs(envs, actions, players, input=None):
@@ -48,10 +48,10 @@ def step_envs(envs, actions, players, input=None):
             # env.states = actions[:]
             env._done = True
     else:
-        return insert_failure(envs, actions[:], current_round + 1, input, nocrash=False)
+        return insert_failure(envs, actions[:], current_round + 1, envs[0].encode_history, input)
 
 
-def insert_failure(envs, input_states, round, input=None, nocrash=False):
+def insert_failure(envs, input_states, round, history, input=None):
     this_func = f"PB: insert_failure, round{round}"
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
@@ -104,7 +104,10 @@ def insert_failure(envs, input_states, round, input=None, nocrash=False):
 
     # Insert history states of each node and update node state
     for i, env in enumerate(envs):
-        env.states = [i] + insert_history(env, env.states)
+        if history:
+            env.states = [i] + insert_history(env, env.states)
+        else:
+            env.states = [i] + env.states
 
     # Update crash_nodes
     crash_nodes.update(set(new_crashed_nodes))

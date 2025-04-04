@@ -179,7 +179,7 @@ def launch_verify(
     envs = [None] * players
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
-        envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
+        envs[i] = ProtocolEnv(players, i, num_round, multi_sm, history, is_training=False)
 
     input_size = players * 2 + 1 if history else players + 1
     if protocol == "primary_backup":

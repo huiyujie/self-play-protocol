@@ -12,7 +12,7 @@ from utils import log
 
 
 class EnvManager:
-    def __init__(self, players, protocol, num_rounds):
+    def __init__(self, players, protocol, num_rounds, is_history):
         self.players = players
         self.round = 0  # 0-based round number
         self.done = False
@@ -23,7 +23,7 @@ class EnvManager:
         self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
             self.envs = [
-                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
+                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True) for i in range(players)
             ]
             self.all_actions = [
                 PBState.Zero.value,
@@ -45,7 +45,7 @@ class EnvManager:
 
         elif protocol == "atomic_commit":
             self.envs = [
-                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
+                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True) for i in range(players)
             ]
             self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
             self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}

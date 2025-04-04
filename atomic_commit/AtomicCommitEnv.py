@@ -11,7 +11,7 @@ from utils import log
 
 
 class AtomicCommitEnv(py_environment.PyEnvironment):
-    def __init__(self, players, index, num_round, multi_sm, is_training=True):
+    def __init__(self, players, index, num_round, multi_sm, is_history, is_training=True):
         self.idx = index
         self.is_crash = False
         self.players = players
@@ -33,6 +33,7 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
         self.states = None
         self.prev_messages = None
         self.is_training = is_training
+        self.encode_history = is_history
         self._done = False
 
     def action_state_map(self, action):
