@@ -53,6 +53,7 @@ def parse_arg():
     parser.add_argument("--fix", type=bool, help="whether enable fixing logical in mcts", default=False)
     parser.add_argument("--encode_id", type=bool, help="whether encode node id into input state", default=False)
     parser.add_argument("--test_id", type=int, default=None, help="specify the test id that you want to test")
+    parser.add_argument("--history", type=bool, default=False, help="encode previous history into input state")
 
     opt = parser.parse_args()
     return opt

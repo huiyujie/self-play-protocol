@@ -143,12 +143,13 @@ def main():
     print(opt)
 
     # Init model
+    input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
     if opt.protocol == "primary_backup":
-        curr_model = AlphaNet(opt.players * 2 + 1, 4)
+        curr_model = AlphaNet(input_size, 4)
     elif opt.protocol == "distributed_locking":
         curr_model = AlphaNet(opt.players + 1, 2)
     elif opt.protocol == "atomic_commit":
-        curr_model = AlphaNet(opt.players + 1, 3)
+        curr_model = AlphaNet(input_size, 3)
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":

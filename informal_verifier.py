@@ -152,6 +152,7 @@ def launch_verify(
     players,
     num_round,
     protocol,
+    history,
     shared_action_cache,
     is_testall=True,
     is_log=False,
@@ -179,13 +180,14 @@ def launch_verify(
     multi_sm = MultiStateMachine(players, protocol)
     for i in range(players):
         envs[i] = ProtocolEnv(players, i, num_round, multi_sm, is_training=False)
-    
+
+    input_size = players * 2 + 1 if history else players + 1
     if protocol == "primary_backup":
-        curr_model = AlphaNet(players * 2 + 1, 4)
+        curr_model = AlphaNet(input_size, 4)
     elif protocol == "distributed_locking":
         curr_model = AlphaNet(players + 1, 2)
     elif protocol == "atomic_commit":
-        curr_model = AlphaNet(players + 1, 3)
+        curr_model = AlphaNet(input_size, 3)
 
     if not is_gt:
         curr_model.load(q_network)
@@ -302,6 +304,7 @@ def sequential_verify(opt, q_network, verifier, all_combs, combs_id, num_process
         opt.players,
         opt.rounds,
         opt.protocol,
+        opt.history,
         is_testall,
         is_log,
         is_verbose,
@@ -331,6 +334,7 @@ def parallel_verify(
                 opt.players,
                 opt.rounds,
                 opt.protocol,
+                opt.history,
                 shared_action_cache,
                 is_testall,
                 is_log,

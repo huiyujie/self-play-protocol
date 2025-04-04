@@ -45,3 +45,4 @@
 - pb_3p_v0.2: history, tune reward, auto fixing
 - pb_3p_v0.6: history, no deepcopy, auto fixing
 - pb_3p_v0.7: same as above
+- pb_3p_v0.8: from scratch, same as above, good

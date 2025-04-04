@@ -40,6 +40,15 @@ def find_closest_valid_pair(prob_vector, threshold, max_diff=0.1, dominance_marg
     return best_pair
 
 
+# Current design, fix actions with close probablities
+def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
+    fix_pair = find_closest_valid_pair(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
+    if fix_pair is not None:
+        dfs_tracker.push_state(state, {fix_pair[0][0], fix_pair[1][0]})
+        dfs_tracker.set_fixing_action(state, fix_pair[0][0])
+    return fix_pair is not None
+
+
 def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value):
     """
     Fix actions to some specific states that meet criteria
@@ -59,15 +68,6 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
             if fixed:
                 return fixed
     return fixed
-
-
-# Current design, fix actions with close probablities
-def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
-    fix_pair = find_closest_valid_pair(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.05)
-    if fix_pair is not None:
-        dfs_tracker.push_state(state, {fix_pair[0][0], fix_pair[1][0]})
-        dfs_tracker.set_fixing_action(state, fix_pair[0][0])
-    return fix_pair is not None
 
 
 def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, actions, lost_value):
