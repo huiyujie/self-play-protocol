@@ -130,16 +130,16 @@
 #include <sstream>
 #include "verifier.h"
 #include "argparser.h"
-#include "prefix_generator.h"  // CombinationGenerator is in a separate file now
+#include "prefix_generator.h"  // CombinationGenerator
 
 void finalize_results(int cnt, int total) {
-    std::cout << "\nResults:" << std::endl;
+    std::cout << "\nResults:\n";
     if (cnt < total) {
-        std::cout << "System is sat: Protocol is INCORRECT" << std::endl;
+        std::cout << "System is sat: Protocol is INCORRECT\n";
     } else if (cnt == total) {
-        std::cout << "System is unsat: Protocol is CORRECT" << std::endl;
+        std::cout << "System is unsat: Protocol is CORRECT\n";
     } else {
-        std::cout << "Unknown solution." << std::endl;
+        std::cout << "Unknown solution.\n";
     }
 }
 
@@ -150,13 +150,18 @@ int main(int argc, char** argv) {
     MPI_Comm_size(MPI_COMM_WORLD, &world_size);
 
     argp_parse(&argp_t, argc, argv, 0, 0, nullptr);
+
     State state = State(protocol);
     std::string mode = (protocol == "distributed_locking") ? "node_dependent" : "node_independent";
 
-    int prefix_length = 3; // Default value (you can pass it as CLI arg too)
     int start_states = state.initial.size();
     int total_combinations = std::pow(start_states, prefix_length);
     int chunk_size = (total_combinations + world_size - 1) / world_size;
+
+    if (rank == 0 && world_size > total_combinations) {
+        std::cerr << "Warning: More processes (" << world_size << ") than prefix combinations (" 
+                  << total_combinations << "). Some ranks will be idle.\n";
+    }
 
     std::vector<std::vector<int>> all_prefixes;
     std::vector<std::vector<int>> my_prefixes;
@@ -168,6 +173,11 @@ int main(int argc, char** argv) {
 
         for (int r = 1; r < world_size; ++r) {
             int start = r * chunk_size;
+            if (start >= total_combinations) {
+                int len = 0;
+                MPI_Send(&len, 1, MPI_INT, r, 0, MPI_COMM_WORLD);
+                continue;
+            }
             int end = std::min(start + chunk_size, total_combinations);
             int len = end - start;
             MPI_Send(&len, 1, MPI_INT, r, 0, MPI_COMM_WORLD);
@@ -175,10 +185,20 @@ int main(int argc, char** argv) {
                 MPI_Send(all_prefixes[j].data(), prefix_length, MPI_INT, r, 0, MPI_COMM_WORLD);
             }
         }
-        my_prefixes.assign(all_prefixes.begin(), all_prefixes.begin() + std::min(chunk_size, total_combinations));
+
+        int my_end = std::min(chunk_size, total_combinations);
+        my_prefixes.assign(all_prefixes.begin(), all_prefixes.begin() + my_end);
     } else {
         int len = 0;
         MPI_Recv(&len, 1, MPI_INT, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        if (len == 0) {
+            // No work assigned
+            int local_success = 0, global_success = 0;
+            MPI_Reduce(&local_success, &global_success, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
+            MPI_Finalize();
+            return 0;
+        }
+
         my_prefixes.resize(len, std::vector<int>(prefix_length));
         for (int i = 0; i < len; ++i) {
             MPI_Recv(my_prefixes[i].data(), prefix_length, MPI_INT, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
@@ -187,6 +207,12 @@ int main(int argc, char** argv) {
 
     int local_success = 0;
     int threads = my_prefixes.size();
+    if (threads == 0) {
+        MPI_Reduce(&local_success, &local_success, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);
+        MPI_Finalize();
+        return 0;
+    }
+
     omp_set_num_threads(threads);
 
     #pragma omp parallel for reduction(+:local_success)
@@ -223,3 +249,4 @@ int main(int argc, char** argv) {
     MPI_Finalize();
     return 0;
 }
+

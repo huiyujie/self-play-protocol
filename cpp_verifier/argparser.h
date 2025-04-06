@@ -18,6 +18,7 @@ int num_ctes = 2;
 MODE run_mode = MODE::VERIFY;
 // protocol
 std::string protocol;
+int prefix_length=3;
 
 // https://www.gnu.org/software/libc/manual/html_node/Argp-Example-3.html
 struct argp_option options[] = {
@@ -27,6 +28,7 @@ struct argp_option options[] = {
     {"num-round", 'r', "INT", 0, "How many rounds does the model use. Default is 1"},
     {"run-mode", 'm', "INT", 0, "Running mode. Verify mode is 1, Dump model is 2. Default is 1"},
     {"num-ctes", 'd', "INT", 0, "Number of counterexamples. Default is 2"},
+    { "prefix-length", 'k', "INT", 0, "Prefix length (default: 3)" },
     {0}};
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state) {
@@ -48,6 +50,9 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
             break;
         case 'd':
             num_ctes = atoi(arg);
+            break;
+        case 'k':
+            prefix_length=atoi(arg);
             break;
         default:
             return ARGP_ERR_UNKNOWN;
