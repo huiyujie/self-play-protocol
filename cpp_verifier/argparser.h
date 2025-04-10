@@ -19,6 +19,7 @@ MODE run_mode = MODE::VERIFY;
 // protocol
 std::string protocol;
 int prefix_length=3;
+int examples_per_thread=1;
 
 // https://www.gnu.org/software/libc/manual/html_node/Argp-Example-3.html
 struct argp_option options[] = {
@@ -29,6 +30,7 @@ struct argp_option options[] = {
     {"run-mode", 'm', "INT", 0, "Running mode. Verify mode is 1, Dump model is 2. Default is 1"},
     {"num-ctes", 'd', "INT", 0, "Number of counterexamples. Default is 2"},
     { "prefix-length", 'k', "INT", 0, "Prefix length (default: 3)" },
+    {"examples-per-thread", 'e', "INT", 0, "Examples per thread (default: 1)" },
     {0}};
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state) {
@@ -53,6 +55,9 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state) {
             break;
         case 'k':
             prefix_length=atoi(arg);
+            break;
+        case 'e':
+            examples_per_thread=atoi(arg);
             break;
         default:
             return ARGP_ERR_UNKNOWN;

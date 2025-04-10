@@ -138,8 +138,6 @@ void SMVerifier::run_protocol(State state,std::vector<int> combination) {
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
     std::vector<z3::expr_vector> prev_states;
-
-    auto prepare_start = std::chrono::high_resolution_clock::now();
     for (int i = 0; i < num_rounds; ++i) {
         std::vector<z3::expr_vector> out_states = message_exchange(i, prev_actions);
         all_messages.push_back(out_states);
@@ -148,10 +146,6 @@ void SMVerifier::run_protocol(State state,std::vector<int> combination) {
         prev_actions = action;
         prev_states = out_states;
     }
-
-    auto prepare_end = std::chrono::high_resolution_clock::now();
-    auto duration1 = std::chrono::duration_cast<std::chrono::milliseconds>(prepare_end - prepare_start);
-    std::cout << "Run protocol prepartion: " << duration1.count()/1000.0 << " s" << std::endl;
 
     z3::expr_vector end_states = prev_actions;
 
