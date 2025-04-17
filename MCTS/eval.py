@@ -1,5 +1,6 @@
 import os
 import sys
+import time 
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -24,6 +25,7 @@ def evaluate(opt, all_combs):
         num_process = 8
 
     v = Verifier(num_process, all_combs, freezer)
+    s = time.time()
     pass_all, failed_cases = informal_verify(
         opt,
         opt.load_dir,
@@ -36,6 +38,8 @@ def evaluate(opt, all_combs):
         is_verbose=opt.verbose,
         is_gt=opt.gt,
     )
+    e = time.time()
+    print(f"elapsed time: {e - s} seconds")
     return pass_all, failed_cases
 
 def mcts_eval(opt, all_combs):
