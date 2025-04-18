@@ -10,11 +10,17 @@ class StateActionStack:
         self.explored: Dict[StateType, Set[ActionType]] = {}  # Explored actions per state
         self.unexplored: Dict[StateType, Set[ActionType]] = {}  # Unexplored actions per state
         self.fixing: Dict[StateType, Optional[ActionType]] = {}  # Fixing action per state
+        self._last_popped_state: Optional[StateType] = None  # Track last popped state
 
     def push_state(self, state, actions: Set[ActionType]):
         """Push a new state onto the stack with its unexplored actions."""
         if isinstance(state, list):
             state = str(state)  # Convert list states to strings
+        assert isinstance(state, str), "State must be a string."
+
+        if not self.should_push(state):
+            print(f"[SKIP PUSH] {state} was just popped. Not pushing again.")
+            return
 
         if state in self.stack:
             raise ValueError(f"State {state} already exists in the stack.")
@@ -26,12 +32,19 @@ class StateActionStack:
             self.fixing[state] = None  # No fixing action initially
 
         self.stack.append(state)  # Push state onto the DFS stack
+        self._last_popped_state = None
         print(f"[PUSH] {state} with actions: {actions}")
+
+    def should_push(self, state) -> bool:
+        if isinstance(state, list):
+            state = str(state)
+        return state != self._last_popped_state
 
     def pop_state(self) -> Optional[StateType]:
         """Pop the most recent state from the stack (LIFO order for DFS)."""
         if self.stack:
             state = self.stack.pop()  # Removes last added state (DFS behavior)
+            self._last_popped_state = state
             # Cleanup associated data
             self._clear_state_data(state)
             print(f"[POP] {state}.")
@@ -45,6 +58,7 @@ class StateActionStack:
 
         if state in self.stack:
             self.stack.remove(state)
+            self._last_popped_state = state
             self._clear_state_data(state)
             print(f"[POP SPECIFIC] {state}. Cleared all related data.")
             return state
@@ -159,7 +173,6 @@ class StateActionStack:
     def is_empty(self) -> bool:
         """Check whether the stack is empty."""
         return len(self.stack) == 0
-
 
     def print_stack_info(self):
         """Print the current stack and all associated state information."""

@@ -30,12 +30,32 @@ class TestStateActionTrack(unittest.TestCase):
         latest_added_key = self.dfs_tracker.find_latest_key([[1, 2, 3], [2, 3, 4]])
         self.assertEqual(latest_added_key, str([2, 3, 4]))
 
+    def test_push_again(self):
+        # Push again without change
+        self.dfs_tracker.push_state([1, 1, 1], {0, 1})
+        self.dfs_tracker.pop_state()
+        self.assertFalse(self.dfs_tracker.should_push([1, 1, 1]))
+
+        # Push again with change
+        self.dfs_tracker.push_state([1, 1, 1], {0, 1})
+        self.dfs_tracker.pop_state()
+        self.dfs_tracker.push_state([2, 2, 2], {0, 1})
+        self.assertTrue(self.dfs_tracker.should_push([1, 1, 1]))
+
+        # Push - pop - push different
+        self.dfs_tracker.pop_specific_key([1, 1, 1])
+        self.dfs_tracker.push_state([1, 1, 1], {0, 1})
+        self.dfs_tracker.pop_state()
+        self.dfs_tracker.push_state([3, 3, 3], {0, 1})
+        self.assertTrue(self.dfs_tracker.should_push([3, 3, 3]))
+
 
 if __name__ == "__main__":
     suite = unittest.TestSuite()
     suite.addTest(TestStateActionTrack("test_push_state"))
     suite.addTest(TestStateActionTrack("test_set_fixing_action"))
     suite.addTest(TestStateActionTrack("test_find_latest_key"))
+    suite.addTest(TestStateActionTrack("test_push_again"))
 
     runner = unittest.TextTestRunner(verbosity=2)
     runner.run(suite)
