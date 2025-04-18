@@ -18,7 +18,7 @@ def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
     # Filter valid values
     valid_probs = [(i, p) for i, p in enumerate(prob_vector) if p > threshold]
     if len(valid_probs) < 2:
-        return []
+        return None
 
     p_max = max(p for _, p in valid_probs)
 
@@ -40,6 +40,9 @@ def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
                 break
         if len(group) > len(best_group):
             best_group = group
+
+    if len(best_group) < 2:
+        return None
 
     return tuple(best_group)
 

@@ -25,6 +25,10 @@ class TestFixLogic(unittest.TestCase):
         groups = find_similar_top_k(probs, 0.2, 0.1, 0.1)
         self.assertEqual(groups, ((0, 0.25), (3, 0.24), (2, 0.23), (1, 0.22)))
 
+    def test_find_closest_valid_pair_no_group(self):
+        valid_probs = [0.5, 0.1, 0.1, 0.2]
+        self.assertEqual(find_similar_top_k(valid_probs, 0.2, 0.1, 0.1), None)
+
     def test_is_fixing(self):
         self.assertEqual(self.dfs_tracker.get_fixing_action([0, 5, 5, 5]), 0)
         self.assertEqual(self.dfs_tracker.get_fixing_action([0, 4, 4, 4]), 1)
@@ -42,6 +46,7 @@ class TestFixLogic(unittest.TestCase):
 if __name__ == "__main__":
     suite = unittest.TestSuite()
     suite.addTest(TestFixLogic("test_find_closest_valid_pair"))
+    suite.addTest(TestFixLogic("test_find_closest_valid_pair_no_group"))
     suite.addTest(TestFixLogic("test_is_fixing"))
     suite.addTest(TestFixLogic("test_unfix"))
     runner = unittest.TextTestRunner()
