@@ -17,7 +17,7 @@ from multiprocessing import Pool
 from import_functions import import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
-from fix_logic import fix, unfix
+from fix_logic import fix, fix_specific, unfix
 from util import softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
