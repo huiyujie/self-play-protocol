@@ -1,52 +1,56 @@
 from StateActionTracker import StateActionStack
 
 
-def find_closest_valid_pair(prob_vector, threshold, max_diff=0.1, dominance_margin=0.05):
+def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
     """
-    Find the closest pair of valid probabilities, avoiding dominated pairs.
+    Find the largest subset of valid probabilities where all values are similar,
+    and no single value dominates.
 
     Args:
         prob_vector (list of float): The input probability vector.
-        threshold (float): Only probabilities above this are valid.
-        max_diff (float): Required closeness between selected pair.
-        dominance_margin (float): How close both values must be to the global max to be considered.
+        threshold (float): Only values greater than this are considered valid.
+        max_diff (float): Maximum allowed difference between any two in the subset.
+        dominance_margin (float): All values must be within this of the global max.
 
     Returns:
-        tuple or None: ((index1, prob1), (index2, prob2)) or None if no good pair found.
+        list of tuples: List of (index, value) for selected similar actions, or empty list.
     """
-    # Filter valid probabilities
+    # Filter valid values
     valid_probs = [(i, p) for i, p in enumerate(prob_vector) if p > threshold]
     if len(valid_probs) < 2:
-        return None
+        return []
 
     p_max = max(p for _, p in valid_probs)
-    best_pair = None
-    min_diff = float("inf")
 
-    for i in range(len(valid_probs)):
-        for j in range(i + 1, len(valid_probs)):
-            idx1, p1 = valid_probs[i]
-            idx2, p2 = valid_probs[j]
-            diff = abs(p1 - p2)
+    # Only consider items within dominance margin
+    filtered = [(i, p) for i, p in valid_probs if p_max - p <= dominance_margin]
 
-            # Both values must be within dominance_margin of p_max
-            if p_max - p1 > dominance_margin or p_max - p2 > dominance_margin:
-                continue
+    # Sort for easier diff checking
+    filtered.sort(key=lambda x: x[1], reverse=True)
 
-            if diff < min_diff and diff <= max_diff:
-                min_diff = diff
-                best_pair = ((idx1, p1), (idx2, p2)) if p1 > p2 else ((idx2, p2), (idx1, p1))
+    # Try to find the largest group of elements that are all close to each other
+    best_group = []
 
-    return best_pair
+    for i in range(len(filtered)):
+        group = [filtered[i]]
+        for j in range(i + 1, len(filtered)):
+            if abs(filtered[j][1] - group[0][1]) <= max_diff:
+                group.append(filtered[j])
+            else:
+                break
+        if len(group) > len(best_group):
+            best_group = group
+
+    return tuple(best_group)
 
 
 # Current design, fix actions with close probablities
 def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
-    fix_pair = find_closest_valid_pair(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
-    if fix_pair is not None:
-        dfs_tracker.push_state(state, {fix_pair[0][0], fix_pair[1][0]})
-        dfs_tracker.set_fixing_action(state, fix_pair[0][0])
-    return fix_pair is not None
+    fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
+    if fix_groups is not None:
+        dfs_tracker.push_state(state, {pair[0] for pair in fix_groups})
+        dfs_tracker.set_fixing_action(state, fix_groups[0][0])
+    return fix_groups is not None
 
 
 def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value):
@@ -89,3 +93,11 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
         dfs_tracker.pop_specific_key(unfix_key)
 
     return len(unfix_states) > 0
+
+
+def fix_specific(dfs_tracker: StateActionStack, state, action):
+    """
+    Fix an action for a specific state
+    """
+    dfs_tracker.push_state(state, action)
+    dfs_tracker.set_fixing_action(state, 0)
