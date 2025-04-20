@@ -1,5 +1,5 @@
 import itertools
-
+import random
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
@@ -23,7 +23,8 @@ class EnvManager:
         self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
             self.envs = [
-                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True) for i in range(players)
+                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
+                for i in range(players)
             ]
             self.all_actions = [
                 PBState.Zero.value,
@@ -45,7 +46,8 @@ class EnvManager:
 
         elif protocol == "atomic_commit":
             self.envs = [
-                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True) for i in range(players)
+                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
+                for i in range(players)
             ]
             self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
             self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
@@ -65,6 +67,7 @@ class EnvManager:
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")
         combinations = list(itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx)))
+        random.shuffle(combinations)
         all_combs = []
         for comb in combinations:
             comb = list(comb)
