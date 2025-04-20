@@ -124,7 +124,7 @@ def mcts_custom_action(time_step, model, action_space, mapping, cur_round, num_r
 def update_map(state, action, logits, policies, mapping, round):
     obs_list = hash_observation(state)
     if obs_list not in mapping[round]:
-        mapping[round][obs_list] = (logits, policies, action)
+        mapping[round][obs_list] = (policies, action)
 
 
 def get_action(state, cache: Dict[str, int]):
