@@ -51,8 +51,11 @@ def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
 def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
     fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
     if fix_groups is not None:
-        dfs_tracker.push_state(state, {pair[0] for pair in fix_groups})
-        dfs_tracker.set_fixing_action(state, fix_groups[0][0])
+        pushed = dfs_tracker.push_state(state, {pair[0] for pair in fix_groups})
+        if pushed:
+            dfs_tracker.set_fixing_action(state, fix_groups[0][0])
+        else:
+            return False
     return fix_groups is not None
 
 
