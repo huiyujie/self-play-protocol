@@ -20,7 +20,7 @@ class StateActionStack:
 
         if not self.should_push(state):
             print(f"[SKIP PUSH] {state} was just popped. Not pushing again.")
-            return
+            return False
 
         if state in self.stack:
             raise ValueError(f"State {state} already exists in the stack.")
@@ -34,6 +34,7 @@ class StateActionStack:
         self.stack.append(state)  # Push state onto the DFS stack
         self._last_popped_state = None
         print(f"[PUSH] {state} with actions: {actions}")
+        return True
 
     def should_push(self, state) -> bool:
         if isinstance(state, list):
