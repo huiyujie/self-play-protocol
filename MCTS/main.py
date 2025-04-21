@@ -107,11 +107,12 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         if is_fix and fix_cnt < 1:
             fixed = fix(opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value)
             if fixed:
+                print("[FIXING LOGIC TRIGGERED]")
                 fix_cnt += 1
         if any(r < 0 for r in rewards):
             unfixed = unfix(opt.rounds, dfs_tracker, players, states, rewards, actions, StateClass.Lost.value)
             if unfixed:
-                print("unfixed")
+                print("[FIXING LOGIC TRIGGERED]")
 
         log(func, 1, f"rewards: {rewards}")
         prepare_train_data(
