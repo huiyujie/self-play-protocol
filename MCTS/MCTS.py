@@ -1,6 +1,5 @@
 from typing import Dict
 import numpy as np
-import copy
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
 from import_functions import import_states
@@ -202,7 +201,7 @@ class MCTS:
 
     def execute(self, env_mgr : EnvManager, dfs_tracker, iterations):
         func = "MCTS: execute"
-        for i in range(iterations):
+        for i in range(iterations // (env_mgr.get_zero_based_round() + 1)):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
             env_mgr.store()

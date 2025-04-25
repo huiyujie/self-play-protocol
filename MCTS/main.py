@@ -30,6 +30,7 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 # os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 # tf.get_logger().setLevel("ERROR")
 
+np.set_printoptions(precision=3, suppress=True)
 
 def prepare_train_data(
     model, value_buffer, policy_buffer, actions, states, policies, rewards, lost_value, is_greedy=False, debug=False
@@ -72,7 +73,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     StateClass = import_states(opt.protocol)
 
     for self_play_idx in range(50):
-        if random.random() < 0.2:
+        if random.random() < 0.4:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
@@ -88,7 +89,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
             current_round = env_mgr.get_zero_based_round()
-            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
+            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
@@ -178,7 +179,7 @@ def main():
         best_failed = len(failed_cases)
     else:
         failed_cases = range(len(all_combs))
-
+    random.seed(16)
     for iter_idx in range(1200):
         is_fix = opt.fix and (iter_idx % 20 == 0)
         ret = self_play(
