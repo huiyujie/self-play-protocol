@@ -40,6 +40,7 @@
 - ac_3p_v0.1: same as above but fix all localcommits to commit
 - ac_3p_v0.2: same as above, fix all localcommits to commit and prefer commit/abort at 1st round and crash by tuning reward functions 
 
+- pb_3p_init: init model, no history
 - pb_3p_v0.0: no history, same preference, auto fixing
 - pb_3p_v0.1: reward preference, auto fixing
 - pb_3p_v0.2: history, tune reward, auto fixing
