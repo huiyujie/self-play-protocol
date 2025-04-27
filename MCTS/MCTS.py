@@ -1,7 +1,9 @@
 from typing import Dict
 import numpy as np
+import random
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
+from config import EPSILON
 from import_functions import import_states
 from primary_backup.State import State as PBState
 from atomic_commit.State import State as ACState
@@ -160,9 +162,12 @@ class MCTS:
                     MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)
                 ]
                 return node, [0] * env_mgr.players
-            # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, False, ucb_c=4)
-            idx = np.argmax(ucb)
+            if random.random() < EPSILON:
+                idx = random.choice(range(len(node.childs)))
+            else:
+                # select the child node with the highest UCB value
+                ucb = self.get_ucb(node, False, ucb_c=4)
+                idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
             # _, ws = self.compute_mcts_wp(env_mgr, [node.action])

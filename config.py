@@ -25,7 +25,7 @@ FC_LAYER_PARAMS = (
     32,
     8,
 )
-EPSILON = 0.3
+EPSILON = 0.1
 LEARNING_RATE = 0.001
 LOSS_FN = "element_wise_squared_loss"
 IS_REFINE = True
