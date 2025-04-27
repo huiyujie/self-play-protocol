@@ -16,9 +16,10 @@ class MCTSNode:
     In our case, it is the observed states of all nodes even one node cannot know other nodes state during inference
     """
 
-    def __init__(self, action, p, players, crashed_nodes_map: Dict[str, "CrashNode"]):
+    def __init__(self, action, p, noise, players, crashed_nodes_map: Dict[str, "CrashNode"]):
         self.n = 0  # visit count
         self.p = p  # prior probablity (predicted by NN)
+        self.dirichlet_noise = noise  # dirichlet noise for exploration
         self.w = np.array([0.0] * players)  # accumulated win value
         self.action = action  # action taken at this Node
         self.crashed_nodes_map = crashed_nodes_map  # Track crashed nodes
@@ -50,7 +51,7 @@ class MCTS:
     """
 
     def __init__(self, model, players, init_key, protocol):
-        self.root = MCTSNode(None, 0, players, dict())
+        self.root = MCTSNode(None, 0, 0, players, dict())
         self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_key)
         self.sub_root = self.root.crashed_nodes_map[init_key]
         self.model = model
@@ -95,15 +96,18 @@ class MCTS:
                 if node.action[i] != self.StateClass.Lost.value:
                     node.w[i] += rewards[i]
 
-    def get_ucb(self, parent: CrashNode, dirichlet_noise, ucb_c):
+    def get_ucb(self, parent: CrashNode, add_noise, ucb_c):
         # sum_n = np.sqrt(parent.parent.n)
-        pnw = np.array([[get_min(child.p), child.n, get_min(child.w)] for child in parent.childs])
+        pnw = np.array(
+            [[get_min(child.p), child.n, get_min(child.w), child.dirichlet_noise] for child in parent.childs]
+        )
         sum_n = np.sqrt(np.sum(pnw[:, 1]))
         p = pnw[:, 0]  # priors
         n = pnw[:, 1]  # visit count
         w = pnw[:, 2]  # accumulated win
-        if dirichlet_noise is not None:  # add noise for root's priors
-            p = 0.75 * p + 0.25 * dirichlet_noise
+        noise = pnw[:, 3]  # dirichlet noise
+        if add_noise:  # add noise for root's priors
+            p = 0.75 * p + 0.25 * noise
         q = w / (n + np.finfo(np.float32).eps)  # value based on win values (exploitation)
         u = p * (sum_n / (1 + n))  # value based on prior * visit count (exploration)
 
@@ -151,10 +155,13 @@ class MCTS:
                 actions = self.filter_action(env_mgr, dfs_tracker, actions)
                 log(func, 2, actions)
                 ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
-                node.childs = [MCTSNode(a, ps[i], env_mgr.players, {}) for i, a in enumerate(actions)]
+                dirichlet_noise = np.random.dirichlet([0.1] * len(actions))
+                node.childs = [
+                    MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)
+                ]
                 return node, [0] * env_mgr.players
             # select the child node with the highest UCB value
-            ucb = self.get_ucb(node, None, ucb_c=4)
+            ucb = self.get_ucb(node, False, ucb_c=4)
             idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)
@@ -199,7 +206,7 @@ class MCTS:
                 filtered_action.append(action)
         return filtered_action
 
-    def execute(self, env_mgr : EnvManager, dfs_tracker, iterations):
+    def execute(self, env_mgr: EnvManager, dfs_tracker, iterations):
         func = "MCTS: execute"
         for i in range(iterations // (env_mgr.get_zero_based_round() + 1)):
             log(func, 2, f"####Iteration {i}#####")
