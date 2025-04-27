@@ -105,5 +105,5 @@ def fix_specific(dfs_tracker: StateActionStack, state, action):
     """
     Fix an action for a specific state
     """
-    dfs_tracker.push_state(state, action)
-    dfs_tracker.set_fixing_action(state, 0)
+    dfs_tracker.push_state(state, {action})
+    dfs_tracker.set_fixing_action(state, action)
