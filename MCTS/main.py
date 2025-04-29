@@ -32,6 +32,7 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 np.set_printoptions(precision=3, suppress=True)
 
+
 def prepare_train_data(
     model, value_buffer, policy_buffer, actions, states, policies, rewards, lost_value, is_greedy=False, debug=False
 ):
@@ -72,7 +73,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     fix_cnt = 0
     StateClass = import_states(opt.protocol)
 
-    for self_play_idx in range(50):
+    for self_play_idx in range(1000):
         if random.random() < 0.4:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
@@ -89,7 +90,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
         actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
             current_round = env_mgr.get_zero_based_round()
-            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
+            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
@@ -105,15 +106,15 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
         # Fix action for simulation
-        if is_fix and fix_cnt < 1:
+        if is_fix and fix_cnt < 1 and all(r >= 0 for r in rewards):
             fixed = fix(opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value)
             if fixed:
-                print("[FIXING LOGIC TRIGGERED]")
+                print("[FIXING LOGIC TRIGGERED]: fix")
                 fix_cnt += 1
         if any(r < 0 for r in rewards):
             unfixed = unfix(opt.rounds, dfs_tracker, players, states, rewards, actions, StateClass.Lost.value)
             if unfixed:
-                print("[FIXING LOGIC TRIGGERED]")
+                print("[FIXING LOGIC TRIGGERED]: unfix")
 
         log(func, 1, f"rewards: {rewards}")
         prepare_train_data(
@@ -171,6 +172,7 @@ def main():
     buffer_size = 10000
     best_failed = len(all_combs)
     need_to_unfix_cnt = 0
+    iter_idx = 0
 
     # Load existing model
     if opt.load_dir:
@@ -179,12 +181,14 @@ def main():
         best_failed = len(failed_cases)
     else:
         failed_cases = range(len(all_combs))
-    random.seed(16)
-    for iter_idx in range(1200):
-        is_fix = opt.fix and (iter_idx % 20 == 0)
+    random.seed(15)
+    while len(failed_cases) > 0:
+        is_fix = opt.fix and (iter_idx % 10 == 0)
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
+        if ret:
+            curr_model.load(opt.load_dir)
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
         curr_model.train(value_buffer, policy_buffer, 10)
         if len(value_buffer) > buffer_size:
@@ -194,7 +198,7 @@ def main():
 
         curr_model.save(opt.save_dir)
         curr_model.clear_map()
-        if is_fix:
+        if ret:
             dfs_tracker.print_stack_info()
         pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
         print(f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}")
@@ -207,6 +211,8 @@ def main():
         if pass_all:
             print("All cases passed")
             failed_cases = range(len(all_combs))
+
+        iter_idx += 1
 
 
 if __name__ == "__main__":
