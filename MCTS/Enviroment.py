@@ -102,12 +102,14 @@ class EnvManager:
         self.receive_comb[self.round] = ret
 
     def get_rewards(self):
-        rewards = [env.reward() for env in self.envs]
+        raw_rewards = [env.reward() for env in self.envs]  # Each returns (reward, is_global_fault)
+        rewards = [r for r, _ in raw_rewards]
+        global_flags = [g for _, g in raw_rewards]
         # Crash nodes may get 0 reward, but if all other nodes get positive rewards, we set crash nodes' rewards to 1
         if self.is_done():
             if all(r >= 0 for r in rewards):
                 rewards = [1] * self.players
-            if any(r < 0 for r in rewards):
+            if any(r < 0 for r in rewards) and any(global_flags):
                 rewards = [-1] * self.players
 
         return rewards

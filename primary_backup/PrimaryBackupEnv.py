@@ -100,7 +100,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
     def _step(self, action):
         this_func = "PBENV: step"
         log(this_func, 2, f"{self.states}")
-        reward = self.reward()
+        reward, _ = self.reward()
         self.current_round += 1
         if self.is_crash and self.state_machine.final_decision is None:
             reward = 0
@@ -119,6 +119,9 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             )
 
     def reward(self):
+        '''
+        Return: reward of one node, is global fault
+        '''
         this_func = f"PrimaryBackupEnv_reward: Node {self.idx}"
         if not self._done:
             log(
@@ -126,32 +129,22 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
                 2,
                 f"Protocol is not done. Current round is {self.current_round}, no rewards",
             )
-            return 0
+            return 0, None
         if self.is_crash and self.state_machine.final_decision is None:
-            return 0
+            return 0, None
 
         log(this_func, 2, f"Current round is {self.current_round}")
         log(this_func, 2, f"Initial states: {self.initial_states}")
         transitions = self.state_machine.get_transitions()
         my_decision = self.state_machine.final_decision
         all_decisions = [sm.final_decision for sm in self.global_state_machine]
-        one_cnt = all_decisions.count(State.One.value)
-        zero_cnt = all_decisions.count(State.Zero.value)
-        majority_decision = State.One.value if one_cnt > zero_cnt else State.Zero.value
-        majority_decision_cnt = one_cnt if one_cnt > zero_cnt else zero_cnt
-        majority = (
-            1
-            if self.initial_states.count(State.LocalOne.value)
-            >= self.initial_states.count(State.LocalZero.value)
-            else 0
-        )
         log(this_func, 2, f"Transitions: {transitions}")
         log(this_func, 2, f"My Decision: {my_decision}")
 
         # R1:Cannot change decision
         if State.Zero.value in transitions[1:] and State.One.value in transitions[1:]:
             log(this_func, 2, "Changed decisions, negative rewards")
-            return REWARDS["Bad"]
+            return REWARDS["Bad"], False
 
         # R2: The decision doesn't exist in the initial states
         if my_decision is not None:
@@ -164,7 +157,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
                     2,
                     "Decision doesn't exist in the initial states, negative rewards",
                 )
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], True
             if (
                 self.initial_states.count(State.LocalOne.value) == self.players
                 and my_decision == State.Zero.value
@@ -174,12 +167,12 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
                     2,
                     "Decision doesn't exist in the initial states, negative rewards",
                 )
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], True
 
         # R3: There is no decision at the end
         if my_decision is None:
             log(this_func, 2, "No decision at the end, negative rewards")
-            return REWARDS["Bad"]
+            return REWARDS["Bad"], True
 
         # R4: Decision conflicts
         # my_decision and majority_decision should be ONE or ZERO when reach this point
@@ -187,11 +180,11 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             if decision is None:
                 continue
             if my_decision != decision:
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], True
 
         # R5: Only make decision at one round
         if transitions.count(State.Zero.value) > 1 or transitions.count(State.One.value) > 1:
             log(this_func, 2, "Make decision at more than one round, negative rewards")
-            return REWARDS["Bad"]
+            return REWARDS["Bad"], False
 
-        return REWARDS["Good"][0]
+        return REWARDS["Good"][0], None
