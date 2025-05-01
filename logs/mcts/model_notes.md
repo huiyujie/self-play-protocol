@@ -48,3 +48,9 @@
 - pb_3p_v0.7: same as above
 - pb_3p_v0.8: from scratch, same as above, good
 - pb_3p_v0.9: from scratch, no history, auto fixing
+
+no hisotry:
+- pb_3p_pretrain: pretrain withno fixing logic
+- pb_3p_pretrain_1: same as above
+
+- pb_3p_v2.0: from pb_3p_pretrain
