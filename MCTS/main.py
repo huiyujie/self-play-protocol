@@ -73,7 +73,7 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     fix_cnt = 0
     StateClass = import_states(opt.protocol)
 
-    for self_play_idx in range(1000):
+    for self_play_idx in range(50):
         if random.random() < 0.4:
             setting_id = random.choices(failed_id, k=1)[0]
             print(f"pick setting: {setting_id}")
@@ -181,13 +181,17 @@ def main():
         best_failed = len(failed_cases)
     else:
         failed_cases = range(len(all_combs))
-    random.seed(15)
+
+    seed = 18
+    random.seed(seed)
+    print(f"random seed: {seed}")
+
     while len(failed_cases) > 0:
-        is_fix = opt.fix and (iter_idx % 10 == 0)
+        is_fix = opt.fix and (iter_idx % 40 == 0) and iter_idx > 80
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
-        if ret:
+        if ret and opt.load_dir:
             curr_model.load(opt.load_dir)
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
         curr_model.train(value_buffer, policy_buffer, 10)
