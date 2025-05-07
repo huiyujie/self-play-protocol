@@ -14,7 +14,7 @@ from primary_backup import PrimaryBackup
 from generate_combs import generate_all_combs
 from MultiSM import MultiStateMachine
 from checkpoint import load_checkpointer
-from config import configuration
+from config import CUTOF_INDEX, configuration
 from init_agent import init_agent
 from init_network import init_q_net
 from utils import hash_observation, log, parse_arg, divide_list
@@ -111,11 +111,10 @@ def mcts_custom_action(time_step, model, action_space, mapping, cur_round, num_r
 
     # Compute policy network
     policies = softmax(np.squeeze(model.policy_model(obs).numpy())).tolist()
-    cutoff_idx = 0
     if cur_round == num_round:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
-        index = np.argmax(np.array(policies[cutoff_idx:])) + cutoff_idx
+        index = np.argmax(np.array(policies[CUTOF_INDEX:])) + CUTOF_INDEX
     if verbose:
         update_map(time_step.observation.tolist(), index, values, policies, mapping, cur_round)
     return index

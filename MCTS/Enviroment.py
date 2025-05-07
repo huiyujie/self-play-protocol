@@ -3,6 +3,7 @@ import random
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
+from config import CUTOF_INDEX
 from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
@@ -34,7 +35,7 @@ class EnvManager:
             ]
             self.lost_action = PBState.Lost.value
             self.actions_per_round = {
-                i: self.all_actions if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
+                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
             }  # Set action range for different rounds
 
         elif protocol == "distributed_locking":
