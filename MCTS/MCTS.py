@@ -7,7 +7,7 @@ from config import EPSILON
 from import_functions import import_states
 from primary_backup.State import State as PBState
 from atomic_commit.State import State as ACState
-from util import get_min, masked_softmax, softmax
+from util import get_avg, get_min, masked_softmax, softmax
 from utils import hash_observation, log
 
 
