@@ -70,6 +70,12 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
     def transit(self, action):
         self.state_machine.transit(action)
 
+    def is_decided(self):
+        """Check if this node already made a decision"""
+        if self.state_machine.final_decision is not None:
+            return True
+        return False
+
     def _reset(self):
         return ts.restart(np.array(self.states, dtype=np.int32), reward_spec=self._reward_spec)
 

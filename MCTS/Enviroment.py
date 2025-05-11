@@ -56,6 +56,19 @@ class EnvManager:
 
         self._backup = {}
 
+    def filter_action(self, actions):
+        """
+        Filter out actions by defined rules
+        """
+        # Rule 1: If one node make decision at 1st round, keep that state at the following round
+        conditions = []
+        for i in range(self.players):
+            if not self.is_crash(i) and self.envs[i].is_decided():
+                conditions.append([i, self.envs[i].get_decision()])  # get limitation pair as [index, fix_value]
+
+        filtered = [row for row in actions if all(row[i] == val for i, val in conditions)]
+        return filtered
+
     def get_actions(self, round, freeze_idx, freeze_action):
         """
         Get all possible actions based on currenct state
@@ -82,7 +95,7 @@ class EnvManager:
                 else:
                     full_comb.append(comb.pop(0))
             all_combs.append(full_comb)
-
+        # all_combs = self.filter_action(all_combs)
         return all_combs
 
     def step(self, actions, setting=None):
@@ -135,6 +148,10 @@ class EnvManager:
 
     def get_crash_nodes(self):
         return self.envs[0].crash_nodes
+
+    def is_crash(self, id):
+        assert id < self.players
+        return self.envs[id].is_crash
 
     def get_env(self, id):
         assert id < self.players

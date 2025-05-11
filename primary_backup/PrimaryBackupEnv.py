@@ -16,19 +16,11 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.obs_shape = players * 2
         self.action_space = 4
         # Action: 0, and 1 is decision,  2: do nothing
-        self._action_spec = array_spec.BoundedArraySpec(
-            shape=(), dtype=np.int32, minimum=0, maximum=3, name="action"
-        )
+        self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=3, name="action")
         self._observation_spec = array_spec.BoundedArraySpec(
-            shape=(self.obs_shape,),
-            dtype=np.int32,
-            minimum=0,
-            maximum=6,
-            name="observation",
+            shape=(self.obs_shape,), dtype=np.int32, minimum=0, maximum=6, name="observation"
         )
-        self._reward_spec = array_spec.ArraySpec(
-            shape=(), dtype=np.float32, name="reward"
-        )
+        self._reward_spec = array_spec.ArraySpec(shape=(), dtype=np.float32, name="reward")
         self.initial_states = [0] * self.players
         self.current_round = 1
         self.num_round = num_round
@@ -42,7 +34,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self.encode_history = is_history
         self._done = False
 
-        self._backup = {} # backup the state variables when store() is called
+        self._backup = {}  # backup the state variables when store() is called
 
     def action_state_map(self, action):
         assert State(action).value == action
@@ -73,6 +65,16 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
     def transit(self, action):
         self.state_machine.transit(action)
 
+    def is_decided(self):
+        """Check if this node already made a decision"""
+        if self.state_machine.final_decision is not None:
+            return True
+        return False
+
+    def get_decision(self):
+        """Get the decision of this node"""
+        return self.state_machine.final_decision
+
     def store(self):
         """Store the current values of fields I want to save"""
         self._backup = {
@@ -93,9 +95,7 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         self._backup = {}
 
     def _reset(self):
-        return ts.restart(
-            np.array(self.states, dtype=np.int32), reward_spec=self._reward_spec
-        )
+        return ts.restart(np.array(self.states, dtype=np.int32), reward_spec=self._reward_spec)
 
     def _step(self, action):
         this_func = "PBENV: step"
@@ -106,29 +106,20 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
             reward = 0
         if self._done:
             return ts.termination(
-                np.array(self.states, dtype=np.int32),
-                np.array(reward, dtype=np.float32),
-                outer_dims=(),
+                np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32), outer_dims=()
             )
         else:
             return ts.transition(
-                np.array(self.states, dtype=np.int32),
-                np.array(reward, dtype=np.float32),
-                discount=1.0,
-                outer_dims=(),
+                np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32), discount=1.0, outer_dims=()
             )
 
     def reward(self):
-        '''
+        """
         Return: reward of one node, is global fault
-        '''
+        """
         this_func = f"PrimaryBackupEnv_reward: Node {self.idx}"
         if not self._done:
-            log(
-                this_func,
-                2,
-                f"Protocol is not done. Current round is {self.current_round}, no rewards",
-            )
+            log(this_func, 2, f"Protocol is not done. Current round is {self.current_round}, no rewards")
             return 0, None
         if self.is_crash and self.state_machine.final_decision is None:
             return 0, None
@@ -148,25 +139,11 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
 
         # R2: The decision doesn't exist in the initial states
         if my_decision is not None:
-            if (
-                self.initial_states.count(State.LocalZero.value) == self.players
-                and my_decision == State.One.value
-            ):
-                log(
-                    this_func,
-                    2,
-                    "Decision doesn't exist in the initial states, negative rewards",
-                )
+            if self.initial_states.count(State.LocalZero.value) == self.players and my_decision == State.One.value:
+                log(this_func, 2, "Decision doesn't exist in the initial states, negative rewards")
                 return REWARDS["Bad"], True
-            if (
-                self.initial_states.count(State.LocalOne.value) == self.players
-                and my_decision == State.Zero.value
-            ):
-                log(
-                    this_func,
-                    2,
-                    "Decision doesn't exist in the initial states, negative rewards",
-                )
+            if self.initial_states.count(State.LocalOne.value) == self.players and my_decision == State.Zero.value:
+                log(this_func, 2, "Decision doesn't exist in the initial states, negative rewards")
                 return REWARDS["Bad"], True
 
         # R3: There is no decision at the end
