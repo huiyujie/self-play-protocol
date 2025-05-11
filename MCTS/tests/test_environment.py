@@ -14,7 +14,7 @@ from primary_backup.PrimaryBackup import reset_envs, step_envs
 class TestEnvMgr(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_mgr = EnvManager(3, "primary_backup", 2)
+        cls.env_mgr = EnvManager(3, "primary_backup", 2, is_history=True)
         all_combs = generate_all_combs(players=3, num_round=2)
         cls.setting = all_combs[556]
         """

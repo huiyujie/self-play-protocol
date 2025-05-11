@@ -14,7 +14,7 @@ import random
 import numpy as np
 import multiprocessing
 from multiprocessing import Pool
-from import_functions import import_states
+from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
 from fix_logic import fix, fix_specific, unfix
@@ -29,18 +29,14 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 np.set_printoptions(precision=3, suppress=True)
 
+
 def main():
     opt = parse_arg()
     print(opt)
 
     # Init model
     input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
-    if opt.protocol == "primary_backup":
-        curr_model = AlphaNet(input_size, 4)
-    elif opt.protocol == "distributed_locking":
-        curr_model = AlphaNet(opt.players + 1, 2)
-    elif opt.protocol == "atomic_commit":
-        curr_model = AlphaNet(input_size, 3)
+    curr_model = AlphaNet(input_size, get_action_space(opt.protocol))
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
@@ -64,8 +60,7 @@ def main():
     init_key = env_mgr.construct_crash_key()
     mcts = MCTS(curr_model, players, init_key, opt.protocol)
     while not env_mgr.is_done():
-        action, pi_target = mcts.execute(env_mgr, dfs_tracker, 500)
-        mcts.visualize_tree(mcts.root, 0)
+        action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
         for i in range(players):
             if action[i] == StateClass.Lost.value:
                 continue
@@ -75,8 +70,8 @@ def main():
         if env_mgr.is_done():
             break
         mcts.update_tree(env_mgr, action)
-        
-        break
+    env_mgr.print_current_states()
+    mcts.visualize_tree(mcts.root, 0)
     rewards = env_mgr.get_rewards()
     print("Final rewards: ", rewards)
 

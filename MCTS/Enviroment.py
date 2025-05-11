@@ -27,12 +27,7 @@ class EnvManager:
                 PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
                 for i in range(players)
             ]
-            self.all_actions = [
-                PBState.Zero.value,
-                PBState.One.value,
-                PBState.DoNothing_Zero.value,
-                PBState.DoNothing_One.value,
-            ]
+            self.all_actions = [action.value for action in list(PBState)[: self.action_space]]
             self.lost_action = PBState.Lost.value
             self.actions_per_round = {
                 i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
@@ -50,7 +45,7 @@ class EnvManager:
                 AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
                 for i in range(players)
             ]
-            self.all_actions = [ACState.Commit.value, ACState.Abort.value, ACState.DoNothing.value]
+            self.all_actions = [action.value for action in list(ACState)[: self.action_space]]
             self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
             self.lost_action = ACState.Lost.value
 

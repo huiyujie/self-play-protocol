@@ -14,7 +14,7 @@ import random
 import numpy as np
 import multiprocessing
 from multiprocessing import Pool
-from import_functions import import_states
+from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
 from fix_logic import fix, fix_specific, unfix
@@ -147,12 +147,7 @@ def main():
 
     # Init model
     input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
-    if opt.protocol == "primary_backup":
-        curr_model = AlphaNet(input_size, 4)
-    elif opt.protocol == "distributed_locking":
-        curr_model = AlphaNet(opt.players + 1, 2)
-    elif opt.protocol == "atomic_commit":
-        curr_model = AlphaNet(input_size, 3)
+    curr_model = AlphaNet(input_size, get_action_space(opt.protocol))
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
