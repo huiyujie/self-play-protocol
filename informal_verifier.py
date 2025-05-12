@@ -2,7 +2,8 @@ import multiprocessing
 import time
 from tf_agents.environments import tf_py_environment
 from tf_agents.trajectories import policy_step
-from import_functions import import_states
+from Enviroment import EnvManager
+from import_functions import get_action_space, import_states
 from model import AlphaNet
 from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
@@ -48,7 +49,7 @@ os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 # Get gt action for primary backup at this point. TODO: Add more protocols
 def gt_action(obs, round):
     obs = obs[1:]
-    if round == 1:
+    if round == 0:
         # Consists of LocalOne, LocalZero, and crash
         if PBState.State.LocalOne.value in obs and PBState.State.LocalZero.value in obs:
             return int(PBState.State.DoNothing_One.value)
@@ -57,7 +58,7 @@ def gt_action(obs, round):
             return int(PBState.State.DoNothing_One.value)
         elif PBState.State.LocalZero.value in obs:
             return int(PBState.State.DoNothing_Zero.value)
-    if round == 2:
+    if round == 1:
         if PBState.State.One.value in obs:
             return int(PBState.State.One.value)
         elif PBState.State.Zero.value in obs:
@@ -75,71 +76,34 @@ def gt_action(obs, round):
             return int(PBState.State.DoNothing_One.value)
 
 
-def custom_action(time_step, q_net, protocol, mapping, round, verbose=False):
-    # Note: Force all commit cases to commit for atomic commit protocol
-    if protocol == "atomic_commit" and np.all(time_step.observation == int(AtomicComitState.State.LocalCommit.value)):
-        return int(AtomicComitState.State.Commit.value) - 1
-    # if round == 1 and protocol == "primary_backup" and set(time_step.observation) <= {int(PrimaryBackup.State.LocalOne.value)}:
-    #     return int(PrimaryBackup.State.DoNothing_One.value)
-    # elif round == 1 and protocol == "primary_backup" and int(PrimaryBackup.State.LocalZero.value) in time_step.observation:
-    #     return int(PrimaryBackup.State.DoNothing_Zero.value)
-
-    obs = tf.expand_dims(time_step.observation, 0)
-    logits = q_net(obs, step_type=time_step.step_type, training=False)
-    numpy_array = logits[0].numpy()
-    # Find the index with the largest value in the NumPy array
-    index = np.argmax(numpy_array)
-    if verbose:
-        update_map(time_step.observation.tolist(), index, logits, mapping, round)
-    return index
-
-
 def softmax(x):
     # Subtract the max value for numerical stability
     e_x = np.exp(x - np.max(x))
     return e_x / e_x.sum(axis=0)
 
 
-def mcts_custom_action(time_step, model, action_space, mapping, cur_round, num_round, verbose=False):
-    obs = tf.expand_dims(time_step.observation, 0)
-    # Compute value network
-    values = []
-    for a in range(action_space):
-        value_states = np.append(obs, [[a]], axis=1)
-        q_value = model.value_model(value_states)
-        values.append(np.squeeze(q_value.numpy()).tolist())
-
-    # Compute policy network
-    policies = softmax(np.squeeze(model.policy_model(obs).numpy())).tolist()
+def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
+    policies = model.predict_policy(obs)
     if cur_round == num_round:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
         index = np.argmax(np.array(policies[CUTOF_INDEX:])) + CUTOF_INDEX
     if verbose:
-        update_map(time_step.observation.tolist(), index, values, policies, mapping, cur_round)
+        update_map(obs, index, policies, mapping, cur_round)
     return index
 
 
-def update_map(state, action, logits, policies, mapping, round):
+def update_map(state, action, policies, mapping, round):
     obs_list = hash_observation(state)
     if obs_list not in mapping[round]:
         mapping[round][obs_list] = (policies, action)
 
 
-def get_action(state, cache: Dict[str, int]):
+def get_action(state, cache, round: int):
     hashed_state = hash_observation(state)
-    if hashed_state in cache:
-        return cache[hashed_state]
+    if hashed_state in cache[round]:
+        return cache[round][hashed_state][1]
     return None
-
-
-def cache_action(state, cache: Dict[str, int], action: int):
-    hashed_state = hash_observation(state)
-    if hashed_state in cache:
-        assert cache[hashed_state] == action
-    else:
-        cache[hashed_state] = action
-    return action
 
 
 def launch_verify(
@@ -165,28 +129,16 @@ def launch_verify(
     ###
     # is_gt: ground truth flag, if True, the model will always return the human defined action (no nerual network involved)
 
-    state_action = {}
+    state_action_cache = {}
     for i in range(num_round):
-        state_action[i + 1] = {}
-    action_cache = {}
+        state_action_cache[i] = {}
 
     this_func = f"Launch_verify: process id: {p_id}"
-    ProtocolEnv = class_map.get(protocol)[0]
-    Protocol = class_map.get(protocol)[1]
     StateClass = import_states(protocol)
-
-    envs = [None] * players
-    multi_sm = MultiStateMachine(players, protocol)
-    for i in range(players):
-        envs[i] = ProtocolEnv(players, i, num_round, multi_sm, history, is_training=False)
+    env_mgr = EnvManager(players, protocol, num_round, history)
 
     input_size = players * 2 + 1 if history else players + 1
-    if protocol == "primary_backup":
-        curr_model = AlphaNet(input_size, 4)
-    elif protocol == "distributed_locking":
-        curr_model = AlphaNet(players + 1, 2)
-    elif protocol == "atomic_commit":
-        curr_model = AlphaNet(input_size, 3)
+    curr_model = AlphaNet(input_size, get_action_space(protocol))
 
     if not is_gt:
         curr_model.load(q_network)
@@ -196,63 +148,40 @@ def launch_verify(
     # traverse all possible input space
     for key in combs_key:
         input_setting = all_combs[key]
-        log(this_func, 2, f"input: {input_setting}")
-        Protocol.reset_envs(envs, players, input=input_setting)
-        time_steps = [None] * players
-        next_time_steps = [None] * players
-        for p_idx in range(players):
-            time_steps[p_idx] = envs[p_idx].reset()
-        while not time_steps[0].is_last():
-            for ts in time_steps:
-                log(this_func, 2, f"{ts.observation}")
-            action_steps = []
+        env_mgr.init(input_setting)
+        while not env_mgr.is_done():
+            zero_based_round = env_mgr.get_zero_based_round()
             actions = []
             for p_idx in range(players):
-                action = get_action(time_steps[p_idx].observation, action_cache)
-
+                action = get_action(env_mgr.get_states(p_idx), state_action_cache, zero_based_round)
+                if action is not None:
+                    update_map(env_mgr.get_states(p_idx), action, None, state_action_cache, zero_based_round)
                 # if the node crashed
-                if p_idx in envs[0].crash_nodes:
+                if env_mgr.is_crash(p_idx):
                     actions.append(int(StateClass.Lost.value))
-                    action_step = policy_step.PolicyStep(action=int(StateClass.Lost.value))
-                    action_steps.append(action_step)
                     continue
 
                 if action is None:
                     if is_gt:
-                        action = gt_action(time_steps[p_idx].observation, envs[p_idx].current_round)
-                        update_map(
-                            time_steps[p_idx].observation, action, None, None, state_action, envs[p_idx].current_round
-                        )
+                        action = gt_action(env_mgr.get_states(p_idx), zero_based_round)
+                        update_map(env_mgr.get_states(p_idx), action, None, state_action_cache, zero_based_round)
                     else:
-                        if freezer.is_freezed():
-                            action = freezer.apply_freeze_rules(time_steps[p_idx].observation.tolist(), players)
-                        if action is None:
-                            action = mcts_custom_action(
-                                time_steps[p_idx],
-                                curr_model,
-                                envs[p_idx].action_space,
-                                state_action,
-                                envs[p_idx].current_round,
-                                num_round,
-                                verbose,
-                            )
-                    cache_action(time_steps[p_idx].observation, action_cache, action)
-                action_step = policy_step.PolicyStep(action=action)
-                action_steps.append(action_step)
+                        action = take_action(
+                            env_mgr.get_states(p_idx),
+                            curr_model,
+                            state_action_cache,
+                            zero_based_round,
+                            num_round,
+                            verbose,
+                        )
                 actions.append(action)
-                # print(f"{list(map(lambda x : meaning_mapping[int(x[1])] if x[0] != 0 else x[1], enumerate(
-                # time_steps[p_idx].observation.numpy().squeeze())))} -> " f"{meaning_mapping[int(
-                # action_step.action)]}")
             log(this_func, 2, f"action selected: {actions}")
-            Protocol.step_envs(envs, actions, players, input=input_setting)
-            for p_idx in range(players):
-                next_time_steps[p_idx] = envs[p_idx].step(action_steps[p_idx])
+            env_mgr.step(actions, input_setting)
 
-            time_steps = next_time_steps[:]
-
-        # check final time_steps to check if the model is correct
-        for ts in time_steps:
-            if ts.reward < 0:
+        # check final rewards to check if the model is correct
+        rewards = env_mgr.get_rewards()
+        for r in rewards:
+            if r < 0:
                 if not is_testall:
                     return [key]
                 else:
@@ -260,22 +189,19 @@ def launch_verify(
                     failed.append(key)
                     break
 
-        # if is_testall and failed_cnt == failed_thresh:
-        #     break
-
     if is_testall:
         assert failed_cnt == len(failed)
 
     if verbose:
-        for round in state_action:
+        for round in state_action_cache:
             print(f"Round {round} Observation-Action Mapping:")
-            for obs in state_action[round]:
-                print(f"{obs}: {state_action[round][obs]}")
+            for obs in state_action_cache[round]:
+                print(f"{obs}: {state_action_cache[round][obs]}")
 
     if is_log:
-        for obs in action_cache:
-            if obs not in shared_action_cache:
-                shared_action_cache[obs] = action_cache[obs]
+        for round in state_action_cache:
+            if obs not in shared_action_cache[round]:
+                shared_action_cache[round][obs] = state_action_cache[round][obs]
 
     return failed
 
