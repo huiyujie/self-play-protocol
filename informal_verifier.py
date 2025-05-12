@@ -76,7 +76,7 @@ def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
     """
     IMPORANT: Have to use model.policy_model() instead of model.policy_model.predict()
     Otherwise, it will cause a deadlock in multiprocessing.
-    Reason could be that there is an interal tensorflow thread that is not released.
+    Reason could be that there is an internal tensorflow thread that is not released.
 
     Use spwan instead of fork will not have this issue, but it is slower.
     """
