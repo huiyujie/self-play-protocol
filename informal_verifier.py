@@ -83,8 +83,8 @@ def softmax(x):
 
 
 def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
-    policies = model.predict_policy(obs)
-    if cur_round == num_round:  # Last round
+    policies = np.squeeze(model.predict_policy(obs))
+    if cur_round == num_round - 1:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
         index = np.argmax(np.array(policies[CUTOF_INDEX:])) + CUTOF_INDEX
