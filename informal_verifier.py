@@ -1,29 +1,19 @@
 import multiprocessing
 import time
-from tf_agents.environments import tf_py_environment
-from tf_agents.trajectories import policy_step
 from Enviroment import EnvManager
 from import_functions import get_action_space, import_states
 from model import AlphaNet
-from action_freezer import ActionFreezer
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking import DistributedLocking
 from math_func.MathEnv import MathEnv
 from math_func import Math
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
-from generate_combs import generate_all_combs
-from MultiSM import MultiStateMachine
-from checkpoint import load_checkpointer
-from config import CUTOF_INDEX, configuration
-from init_agent import init_agent
-from init_network import init_q_net
-from utils import hash_observation, log, parse_arg, divide_list
+from config import CUTOF_INDEX
+from utils import hash_observation, log, divide_list
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit import AtomicCommit
-from atomic_commit import State as AtomicComitState
 import primary_backup.State as PBState
-from typing import Dict
 
 import numpy as np
 from multiprocessing import Pool
@@ -82,8 +72,18 @@ def softmax(x):
     return e_x / e_x.sum(axis=0)
 
 
+"""
+IMPORANT: Have to use model.policy_model() instead of model.policy_model.predict()
+Otherwise, it will cause a deadlock in multiprocessing. 
+Reason could be that there is an interal tensorflow thread that is not released.
+
+Use spwan instead of fork will not have this issue, but it is slower.
+"""
+
+
 def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
-    policies = np.squeeze(model.predict_policy(obs))
+    obs = tf.expand_dims(obs, 0)
+    policies = np.squeeze(model.policy_model(obs).numpy()).tolist()
     if cur_round == num_round - 1:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
@@ -286,52 +286,3 @@ def informal_verify(
     return parallel_verify(
         opt, q_network, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose, is_gt
     )
-
-
-if __name__ == "__main__":
-    opt = parse_arg()
-    print(opt)
-    if not opt.gpu:
-        # Set CPU as available physical device
-        tf.config.set_visible_devices([], "GPU")
-    else:
-        # Don't allocate all gpu memory for one process
-        gpus = tf.config.experimental.list_physical_devices("GPU")
-        for gpu in gpus:
-            tf.config.experimental.set_memory_growth(gpu, True)
-    conf = configuration(opt)
-
-    all_combs = generate_all_combs(opt.players, opt.rounds)
-    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
-    if opt.test_id is not None:
-        test_list = [opt.test_id]
-        num_process = 1
-    else:
-        test_list = list(id_input_map.keys())
-        num_process = 8
-
-    freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
-    v = Verifier(num_process, all_combs, freezer)
-
-    ProtocolEnv = class_map.get(opt.protocol)[0]
-    Protocol = class_map.get(opt.protocol)[1]
-    envs = [None] * opt.players
-    tf_envs = [None] * opt.players
-    multi_sm = MultiStateMachine(opt.players, opt.protocol)
-    for i in range(opt.players):
-        envs[i] = ProtocolEnv(opt.players, i, opt.rounds, multi_sm, is_training=False)
-        tf_envs[i] = tf_py_environment.TFPyEnvironment(envs[i])
-
-    q_net = init_q_net(envs[0])
-    agent = init_agent(tf_envs[0], q_net)
-    load_checkpointer(opt.load_dir, agent)
-
-    s = time.time()
-    res, failed_cases = informal_verify(
-        opt, opt.load_dir, v, all_combs, test_list, v.num_process, is_testall=True, is_log=False, is_verbose=opt.verbose
-    )
-    e = time.time()
-
-    print(f"elapsed time: {e - s} seconds")
-    print(f"Number of failed cases: {len(failed_cases)} ({len(all_combs)} in total)")
-    v.finish()
