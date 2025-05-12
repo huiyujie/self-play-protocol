@@ -72,16 +72,14 @@ def softmax(x):
     return e_x / e_x.sum(axis=0)
 
 
-"""
-IMPORANT: Have to use model.policy_model() instead of model.policy_model.predict()
-Otherwise, it will cause a deadlock in multiprocessing. 
-Reason could be that there is an interal tensorflow thread that is not released.
-
-Use spwan instead of fork will not have this issue, but it is slower.
-"""
-
-
 def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
+    """
+    IMPORANT: Have to use model.policy_model() instead of model.policy_model.predict()
+    Otherwise, it will cause a deadlock in multiprocessing.
+    Reason could be that there is an interal tensorflow thread that is not released.
+
+    Use spwan instead of fork will not have this issue, but it is slower.
+    """
     obs = tf.expand_dims(obs, 0)
     policies = np.squeeze(model.policy_model(obs).numpy()).tolist()
     if cur_round == num_round - 1:  # Last round
