@@ -1,25 +1,14 @@
-import numpy as np
-from tf_agents.environments import py_environment
-from tf_agents.specs import array_spec
-from tf_agents.trajectories import time_step as ts
-
 from config import REWARDS
 from primary_backup.State import State
 from utils import log
 
 
-class PrimaryBackupEnv(py_environment.PyEnvironment):
+class PrimaryBackupEnv:
     def __init__(self, players, index, num_round, multi_sm, is_history, is_training=True):
         self.idx = index
         self.is_crash = False
         self.players = players
         self.obs_shape = players * 2
-        # Action: 0, and 1 is decision,  2: do nothing
-        self._action_spec = array_spec.BoundedArraySpec(shape=(), dtype=np.int32, minimum=0, maximum=3, name="action")
-        self._observation_spec = array_spec.BoundedArraySpec(
-            shape=(self.obs_shape,), dtype=np.int32, minimum=0, maximum=6, name="observation"
-        )
-        self._reward_spec = array_spec.ArraySpec(shape=(), dtype=np.float32, name="reward")
         self.initial_states = [0] * self.players
         self.current_round = 1
         self.num_round = num_round
@@ -92,25 +81,6 @@ class PrimaryBackupEnv(py_environment.PyEnvironment):
         for name, value in self._backup.items():
             setattr(self, name, value)
         self._backup = {}
-
-    def _reset(self):
-        return ts.restart(np.array(self.states, dtype=np.int32), reward_spec=self._reward_spec)
-
-    def _step(self, action):
-        this_func = "PBENV: step"
-        log(this_func, 2, f"{self.states}")
-        reward, _ = self.reward()
-        self.current_round += 1
-        if self.is_crash and self.state_machine.final_decision is None:
-            reward = 0
-        if self._done:
-            return ts.termination(
-                np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32), outer_dims=()
-            )
-        else:
-            return ts.transition(
-                np.array(self.states, dtype=np.int32), np.array(reward, dtype=np.float32), discount=1.0, outer_dims=()
-            )
 
     def reward(self):
         """
