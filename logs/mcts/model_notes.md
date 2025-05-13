@@ -54,3 +54,6 @@ no hisotry:
 - pb_3p_pretrain_1: same as above
 
 - pb_3p_v2.0: from pb_3p_pretrain
+- pb_3p_v3.0: pretrain 80 iters; dfs interval: 20 iters; only do nothing at 1st round; good model; unfixing triggered
+- pb_3p_v3.1: Same as above, but no fixing triggered, get good model
+- pb_3p_v3.3: same as above; good; 1 unfixing triggered (loose unfixing condition)
