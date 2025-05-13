@@ -1,3 +1,4 @@
+from collections import defaultdict
 import itertools
 import random
 from MultiSM import MultiStateMachine
@@ -9,7 +10,7 @@ from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
 from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
 from distributed_locking.State import State as DLState
-from utils import log
+from utils import hash_observation, log
 
 
 class EnvManager:
@@ -75,22 +76,31 @@ class EnvManager:
         alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
         log(func, 2, f"crash_idx: {crash_idx}")
-        combinations = list(itertools.product(actions, repeat=len(alive_idx) - len(freeze_idx)))
+
+        # Get the unique observation states of all alive nodes
+        nodes_grouped_by_state = set()
+        for node in alive_idx:
+            obs_state = hash_observation(self.get_states(node))
+            nodes_grouped_by_state.add(obs_state)
+        num_unique_states = len(nodes_grouped_by_state)
+
+        combinations = list(itertools.product(actions, repeat=num_unique_states))
         random.shuffle(combinations)
         all_combs = []
         for comb in combinations:
+            # Create a mapping of observation state to action
+            state_to_action_map = {state: action for state, action in zip(nodes_grouped_by_state, comb)}
             comb = list(comb)
-            full_comb = []
+            full_comb = [None] * self.players
             for i in range(self.players):
                 if i in crash_idx:
-                    full_comb.append(self.lost_action)
+                    full_comb[i] = self.lost_action
                 elif i in freeze_idx:
                     assert freeze_action is not None
-                    full_comb.append(freeze_action)
+                    full_comb[i] = freeze_action
                 else:
-                    full_comb.append(comb.pop(0))
+                    full_comb[i] = state_to_action_map[hash_observation(self.get_states(i))]
             all_combs.append(full_comb)
-        # all_combs = self.filter_action(all_combs)
         return all_combs
 
     def step(self, actions, setting=None):
@@ -118,7 +128,7 @@ class EnvManager:
         if self.is_done():
             if all(r >= 0 for r in rewards):
                 rewards = [1] * self.players
-            if any(r < 0 for r in rewards) and any(global_flags):
+            if any(r < 0 for r in rewards):
                 rewards = [-1] * self.players
 
         return rewards
