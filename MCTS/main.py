@@ -207,20 +207,24 @@ def main():
         if pass_all_failed:
             print("pass all previous failed cases")
             pass_all, failed_cases = evaluate(opt, v, opt.save_dir, range(len(all_combs)))
+
             if len(failed_cases) < best_failed:
                 best_failed = len(failed_cases)
                 print(f"Save best model: {opt.save_dir}_{iter_idx}_best")
                 curr_model.save(opt.save_dir + f"_{iter_idx}_best")
+
+            print(f"Iteration: {iter_idx}, failed_cases: {len(failed_cases)}")
+
+            if len(failed_cases) <= 20:
+                print(f"Failed cases: {failed_cases}")
+
+            if pass_all:
+                print("All cases passed")
+                failed_cases = range(len(all_combs))
+        else:
+            print(f"Iteration: {iter_idx}, remaining: {len(failed_cases)}")
         e = time.time()
         print(f"evaluation time: {e - s} seconds")
-
-        print(f"Iteration: {iter_idx}, failed_cases: {len(failed_cases)}")
-        if len(failed_cases) <= 20:
-            print(f"Failed cases: {failed_cases}")
-
-        if pass_all:
-            print("All cases passed")
-            failed_cases = range(len(all_combs))
 
         iter_idx += 1
 
