@@ -133,10 +133,9 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     return fixed or unfixed
 
 
-def evaluate(opt, verifier, model_path):
-    all_combs_id = range(len(verifier.all_combs))
+def evaluate(opt, verifier, model_path, eval_combs):
     pass_all, failed_cases = informal_verify(
-        opt, model_path, verifier, verifier.all_combs, all_combs_id, verifier.num_process, is_testall=True, is_log=False
+        opt, model_path, verifier, verifier.all_combs, eval_combs, verifier.num_process, is_testall=True, is_log=False
     )
     return pass_all, failed_cases
 
@@ -182,7 +181,7 @@ def main():
     print(f"random seed: {seed}")
 
     while len(failed_cases) > 0:
-        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx > 80
+        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx > opt.pre_train
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
@@ -199,17 +198,25 @@ def main():
         curr_model.clear_map()
         if ret:
             dfs_tracker.print_stack_info()
+
+        ## Evaluate updated model
         s = time.time()
-        pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
+        # step-1: evaluate failed cases from previous iteration, if passed all then evaluate the rest cases
+        pass_all_failed, failed_cases = evaluate(opt, v, opt.save_dir, failed_cases)
+        # step-2: evaluate all cases (remaining cases)
+        if pass_all_failed:
+            print("pass all previous failed cases")
+            pass_all, failed_cases = evaluate(opt, v, opt.save_dir, range(len(all_combs)))
+            if len(failed_cases) < best_failed:
+                best_failed = len(failed_cases)
+                print(f"Save best model: {opt.save_dir}_{iter_idx}_best")
+                curr_model.save(opt.save_dir + f"_{iter_idx}_best")
         e = time.time()
         print(f"evaluation time: {e - s} seconds")
-        print(f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}")
+
+        print(f"Iteration: {iter_idx}, failed_cases: {len(failed_cases)}")
         if len(failed_cases) <= 20:
             print(f"Failed cases: {failed_cases}")
-        if len(failed_cases) < best_failed:
-            best_failed = len(failed_cases)
-            print(f"Save best model: {opt.save_dir}_{iter_idx}_best")
-            curr_model.save(opt.save_dir + f"_{iter_idx}_best")
 
         if pass_all:
             print("All cases passed")
