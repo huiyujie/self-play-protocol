@@ -38,7 +38,7 @@ SUPPORT_PROTOCOLS = [
     "primary_backup",
 ]
 PROFILE_FRE = 500
-CUTOF_INDEX = 0
+CUTOF_INDEX = 2
 
 
 class configuration:
