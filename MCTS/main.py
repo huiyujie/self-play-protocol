@@ -1,6 +1,6 @@
-import gc
 import sys
 import os
+import time
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 from typing import List
@@ -157,7 +157,7 @@ def main():
 
     # Init verifier
     freezer = ActionFreezer(opt.protocol, enable_freeze=opt.freeze)
-    v = Verifier(8, all_combs, freezer)
+    v = Verifier(16, all_combs, freezer)
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
@@ -182,7 +182,7 @@ def main():
     print(f"random seed: {seed}")
 
     while len(failed_cases) > 0:
-        is_fix = opt.fix and (iter_idx % 40 == 0) and iter_idx > 80
+        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx > 80
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
@@ -199,9 +199,13 @@ def main():
         curr_model.clear_map()
         if ret:
             dfs_tracker.print_stack_info()
+        s = time.time()
         pass_all, failed_cases = evaluate(opt, v, opt.save_dir)
+        e = time.time()
+        print(f"evaluation time: {e - s} seconds")
         print(f"Iteration: {iter_idx}, pass_all: {pass_all}, failed_cases: {len(failed_cases)}")
-        print(f"Failed cases: {failed_cases}")
+        if len(failed_cases) <= 20:
+            print(f"Failed cases: {failed_cases}")
         if len(failed_cases) < best_failed:
             best_failed = len(failed_cases)
             print(f"Save best model: {opt.save_dir}_{iter_idx}_best")
