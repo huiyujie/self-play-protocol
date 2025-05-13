@@ -1,4 +1,5 @@
 from StateActionTracker import StateActionStack
+from utils import hash_observation
 
 
 def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
@@ -81,24 +82,30 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
 
 
 def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, actions, lost_value):
-    unfix_states = []
+    unfix_states = set()
     for round in range(num_round):
         for i in range(players):
             if actions[round][i] is lost_value:
                 continue
             if rewards[i] < 0 and dfs_tracker.is_fixed(states[round][i]):
-                unfix_states.append(states[round][i])
-    if len(unfix_states) == 0:
-        return False
-    unfix_key = dfs_tracker.find_latest_key(unfix_states)
-    dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
-    next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)
-    if next_action is not None:
-        dfs_tracker.set_fixing_action(unfix_key, next_action)
-    else:
-        dfs_tracker.pop_specific_key(unfix_key)
+                unfix_states.add(hash_observation(states[round][i]))
 
-    return len(unfix_states) > 0
+    fixed_action = []
+    for state in unfix_states:
+        fixed_action.append(dfs_tracker.get_fixing_action(state))
+
+    # IMPORTANT: this condition is hard coded.
+    if 0 in fixed_action and 1 in fixed_action:
+        unfix_key = dfs_tracker.find_latest_key(list(unfix_states))
+        dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
+        next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)
+        if next_action is not None:
+            dfs_tracker.set_fixing_action(unfix_key, next_action)
+        else:
+            dfs_tracker.pop_specific_key(unfix_key)
+        return True
+
+    return False
 
 
 def fix_specific(dfs_tracker: StateActionStack, state, action):
