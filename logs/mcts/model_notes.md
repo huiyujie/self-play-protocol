@@ -57,3 +57,5 @@ no hisotry:
 - pb_3p_v3.0: pretrain 80 iters; dfs interval: 20 iters; only do nothing at 1st round; good model; unfixing triggered
 - pb_3p_v3.1: Same as above, but no fixing triggered, get good model
 - pb_3p_v3.3: same as above; good; 1 unfixing triggered (loose unfixing condition)
+
+- pb_4p_v0.0: encode round number rather than node id. (pb_4p_v0.0_433_best)
