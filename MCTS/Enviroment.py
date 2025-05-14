@@ -14,7 +14,7 @@ from utils import hash_observation, log
 
 
 class EnvManager:
-    def __init__(self, players, protocol, num_rounds, is_history):
+    def __init__(self, players, protocol, num_rounds, is_history, encode_id):
         self.players = players
         self.round = 0  # 0-based round number
         self.done = False
@@ -25,7 +25,7 @@ class EnvManager:
         self.receive_comb = {i: [] for i in range(num_rounds)}
         if protocol == "primary_backup":
             self.envs = [
-                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
+                PrimaryBackupEnv(players, i, num_rounds, self.multi_sm, is_history, encode_id, is_training=True)
                 for i in range(players)
             ]
             self.all_actions = [action.value for action in list(PBState)[: self.action_space]]

@@ -28,3 +28,10 @@ def masked_softmax(x):
     ret = np.zeros_like(x, dtype=x.dtype)
     ret[mask] = softmax_value
     return ret
+
+
+def get_input_dim(opt):
+    input_size = 1  # round number
+    input_size += opt.players * 2 if opt.history else opt.players
+    input_size += 1 if opt.encode_id else 0
+    return input_size

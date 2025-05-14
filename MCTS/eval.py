@@ -1,10 +1,11 @@
 import os
 import sys
-import time 
+import time
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from MCTS import MCTS
+from util import get_input_dim
 from Enviroment import EnvManager
 from model import AlphaNet
 from typing import List
@@ -29,6 +30,7 @@ def evaluate(opt, all_combs):
     pass_all, failed_cases = informal_verify(
         opt,
         opt.load_dir,
+        get_input_dim(opt),
         v,
         v.all_combs,
         test_list,
@@ -41,6 +43,7 @@ def evaluate(opt, all_combs):
     e = time.time()
     print(f"elapsed time: {e - s} seconds")
     return pass_all, failed_cases
+
 
 def mcts_eval(opt, all_combs):
     all_combs_id = range(len(all_combs))
@@ -67,8 +70,9 @@ def mcts_eval(opt, all_combs):
             if r < 0:
                 failed_cases.append(id)
                 break
-        
+
     return len(failed_cases) == 0, failed_cases
+
 
 def main():
     opt = parse_arg()

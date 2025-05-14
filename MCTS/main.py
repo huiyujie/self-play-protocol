@@ -18,7 +18,7 @@ from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
 from fix_logic import fix, fix_specific, unfix
-from util import softmax
+from util import get_input_dim, softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
 from primary_backup.State import State
@@ -67,7 +67,7 @@ def prepare_train_data(
 def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_id, is_fix=False):
     func = "self_play"
     players = opt.players
-    env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history)
+    env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
     fix_cnt = 0
@@ -133,9 +133,17 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
     return fixed or unfixed
 
 
-def evaluate(opt, verifier, model_path, eval_combs):
+def evaluate(opt, verifier, input_dim, model_path, eval_combs):
     pass_all, failed_cases = informal_verify(
-        opt, model_path, verifier, verifier.all_combs, eval_combs, verifier.num_process, is_testall=True, is_log=False
+        opt,
+        model_path,
+        input_dim,
+        verifier,
+        verifier.all_combs,
+        eval_combs,
+        verifier.num_process,
+        is_testall=True,
+        is_log=False,
     )
     return pass_all, failed_cases
 
@@ -145,8 +153,8 @@ def main():
     print(opt)
 
     # Init model
-    input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
-    curr_model = AlphaNet(input_size, get_action_space(opt.protocol))
+    input_dim = get_input_dim(opt)
+    curr_model = AlphaNet(input_dim, get_action_space(opt.protocol))
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
@@ -176,12 +184,12 @@ def main():
     else:
         failed_cases = range(len(all_combs))
 
-    seed = 18
+    seed = 15
     random.seed(seed)
     print(f"random seed: {seed}")
 
     while len(failed_cases) > 0:
-        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx > opt.pre_train
+        is_fix = opt.fix and (iter_idx % 30 == 0) and iter_idx > opt.pre_train
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
@@ -202,11 +210,11 @@ def main():
         ## Evaluate updated model
         s = time.time()
         # step-1: evaluate failed cases from previous iteration, if passed all then evaluate the rest cases
-        pass_all_failed, failed_cases = evaluate(opt, v, opt.save_dir, failed_cases)
+        pass_all_failed, failed_cases = evaluate(opt, v, input_dim, opt.save_dir, failed_cases)
         # step-2: evaluate all cases (remaining cases)
         if pass_all_failed:
             print("pass all previous failed cases")
-            pass_all, failed_cases = evaluate(opt, v, opt.save_dir, range(len(all_combs)))
+            pass_all, failed_cases = evaluate(opt, v, input_dim, opt.save_dir, range(len(all_combs)))
 
             if len(failed_cases) < best_failed:
                 best_failed = len(failed_cases)
