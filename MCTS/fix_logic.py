@@ -1,3 +1,4 @@
+import random
 from StateActionTracker import StateActionStack
 from utils import hash_observation
 
@@ -70,14 +71,19 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
     :param policy_outputs: list of policy training traget of all rounds after MCTS
     """
     fixed = False
+    index_pairs = []
+    for r_idx in range(num_round):
+        for p_idx in range(players):
+            index_pairs.append((r_idx, p_idx))
 
-    for round in range(num_round):
-        for i in range(players):
-            if actions[round][i] is lost_value:
-                continue
-            fixed = fix_close_prob(dfs_tracker, states[round][i], policy_outputs[round][i])
-            if fixed:
-                return fixed
+    random.shuffle(index_pairs)
+
+    for r_idx, p_idx in index_pairs:
+        if actions[r_idx][p_idx] is lost_value:
+            continue
+        fixed = fix_close_prob(dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx])
+        if fixed:
+            return fixed
     return fixed
 
 
@@ -95,7 +101,7 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
         fixed_action.append(dfs_tracker.get_fixing_action(state))
 
     # IMPORTANT: this condition is hard coded.
-    if 0 in fixed_action and 1 in fixed_action:
+    if len(unfix_states) > 1:
         unfix_key = dfs_tracker.find_latest_key(list(unfix_states))
         dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
         next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)
