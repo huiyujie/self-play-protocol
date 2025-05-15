@@ -60,16 +60,18 @@ def main():
     init_key = env_mgr.construct_crash_key()
     mcts = MCTS(curr_model, players, init_key, opt.protocol)
     while not env_mgr.is_done():
-        action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
+        action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
         for i in range(players):
             if action[i] == StateClass.Lost.value:
                 continue
             policy_output = softmax(np.squeeze(curr_model.predict_policy(env_mgr.get_states(i))))
-            print(f"state: {env_mgr.get_states(i)}, policy: {pi_target[i]}, value_target: {policy_output}")
+            print(f"state: {env_mgr.get_states(i)}, policy_target: {pi_target[i]}, policy_output: {policy_output}")
         env_mgr.step(action, setting)
         if env_mgr.is_done():
             break
+        mcts.test_get_ucb()
         mcts.update_tree(env_mgr, action)
+        break
     env_mgr.print_current_states()
     mcts.visualize_tree(mcts.root, 0)
     rewards = env_mgr.get_rewards()
