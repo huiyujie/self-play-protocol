@@ -9,9 +9,9 @@ class CrashInfo:
     """
 
     def __init__(self, crash, alive, receive, round):
-        self.crash = crash
-        self.alive = alive
-        self.receive = receive
+        self.crash = crash  # New crashed nodes at this round
+        self.alive = alive  # Alive nodes after new node crashed at this round
+        self.receive = receive  # Receive or not receive of the alive nodes from new crashed nodes
         self.round = round  # 0-based round
 
     def __str__(self):
@@ -47,9 +47,7 @@ class Info:
         return self.initial
 
 
-def recursive_get_combintaions(
-    remaining_nodes, round, final_round, cur_result, all_results
-):
+def recursive_get_combintaions(remaining_nodes, round, final_round, cur_result, all_results):
     """
     This function is used to generate all possible combinations of crashed nodes and alive nodes
     The output is stored in all_results, formatted as:
@@ -60,16 +58,10 @@ def recursive_get_combintaions(
         cur_result = []
 
     for r in range(len(remaining_nodes)):
-        for selection in itertools.combinations(
-            remaining_nodes, r
-        ):  # make the selection
-            new_remaining_nodes = [
-                node for node in remaining_nodes if node not in selection
-            ]
+        for selection in itertools.combinations(remaining_nodes, r):  # make the selection
+            new_remaining_nodes = [node for node in remaining_nodes if node not in selection]
             if round == final_round:
-                all_results.append(
-                    cur_result + [list(selection)] + [new_remaining_nodes]
-                )
+                all_results.append(cur_result + [list(selection)] + [new_remaining_nodes])
             else:
                 recursive_get_combintaions(
                     new_remaining_nodes,
@@ -117,14 +109,7 @@ def dfs_create_crash_info(
         else:
             new_pb_info = copy.deepcopy(pb_info)
         new_pb_info.add_crash_info(CrashInfo(crash, alive, receive_comb, round))
-        dfs_create_crash_info(
-            crash_comb,
-            initial_state,
-            round + 1,
-            num_round,
-            new_pb_info,
-            all_combs,
-        )
+        dfs_create_crash_info(crash_comb, initial_state, round + 1, num_round, new_pb_info, all_combs)
 
 
 # This function is exposed to other code to generate all Info
@@ -142,6 +127,7 @@ def generate_all_combs(players, num_round):
             dfs_create_crash_info(comb, init_states, 0, num_round, None, all_combs)
 
     return all_combs
+
 
 # Scenario that no crash and only 1 rounds (Dedicated for distribtued locking)
 def generate_all_combs_nocrash(players, num_round=1):
