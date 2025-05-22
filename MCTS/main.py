@@ -64,18 +64,23 @@ def prepare_train_data(
 
 
 # Return whether new state is fixed
-def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_id, is_fix=False):
+def self_play(
+    opt, model, dfs_tracker: StateActionStack, value_buffer, policy_buffer, all_combs, failed_id, is_fix=False
+):
     func = "self_play"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
+    sample_id = set(failed_id).union(dfs_tracker.state_to_input_ids[dfs_tracker.latest_key()])
+    sample_id = list(sample_id)
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
     fix_cnt = 0
     StateClass = import_states(opt.protocol)
 
     for self_play_idx in range(50):
-        if random.random() < 0.4:
-            setting_id = random.choices(failed_id, k=1)[0]
+        store_data = False  # Whether to store data in this simulation for training
+        if random.random() < 0.7:
+            setting_id = random.choices(list(sample_id), k=1)[0]
             print(f"pick setting: {setting_id}")
             setting = all_combs[setting_id]
         else:
@@ -83,8 +88,8 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
             print(f"randomly pick setting: {setting_id}")
             setting = all_combs[setting_id]
         env_mgr.init(setting)
-        init_key = env_mgr.construct_crash_key()
-        mcts = MCTS(model, players, init_key, opt.protocol)
+        init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
+        mcts = MCTS(model, players, setting.get_crash_info(0), init_key, opt.protocol)
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
         actions = [[] for _ in range(opt.rounds)]
@@ -94,10 +99,17 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
+                # if (
+                #     not env_mgr.is_crash(i)
+                #     and hash_observation(env_mgr.get_states(i)) == dfs_tracker.latest_key()
+                #     and not store_data
+                # ):
+                #     dfs_tracker.record_state(env_mgr.get_states(i), setting_id)
+                #     store_data = True
                 states[current_round].append(env_mgr.get_states(i))
                 policies[current_round].append(pi_target[i])
                 actions[current_round].append(action[i])
-            env_mgr.step(action, setting)
+            env_mgr.step(action, setting.get_crash_info(current_round + 1))
             if env_mgr.is_done():
                 break
             mcts.update_tree(env_mgr, action)
@@ -117,18 +129,20 @@ def self_play(opt, model, dfs_tracker, value_buffer, policy_buffer, all_combs, f
                 print("[FIXING LOGIC TRIGGERED]: unfix")
 
         log(func, 1, f"rewards: {rewards}")
-        prepare_train_data(
-            model,
-            value_buffer,
-            policy_buffer,
-            actions,
-            states,
-            policies,
-            rewards,
-            lost_value=StateClass.Lost.value,
-            is_greedy=False,
-            debug=True,
-        )
+        # if store_data or dfs_tracker.latest_key() is None:
+        if True:
+            prepare_train_data(
+                model,
+                value_buffer,
+                policy_buffer,
+                actions,
+                states,
+                policies,
+                rewards,
+                lost_value=StateClass.Lost.value,
+                is_greedy=False,
+                debug=True,
+            )
         del mcts
     return fixed or unfixed
 
@@ -189,7 +203,10 @@ def main():
     print(f"random seed: {seed}")
 
     while len(failed_cases) > 0:
-        is_fix = opt.fix and (iter_idx % 30 == 0) and iter_idx > opt.pre_train
+        if iter_idx == opt.pre_train:
+            policy_buffer.clear()
+            value_buffer.clear()
+        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx >= opt.pre_train
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )

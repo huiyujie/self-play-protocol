@@ -80,8 +80,8 @@ def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
 
     Use spwan instead of fork will not have this issue, but it is slower.
     """
-    obs = tf.expand_dims(obs, 0)
-    policies = np.squeeze(model.policy_model(obs).numpy()).tolist()
+    tf_obs = tf.expand_dims(obs, 0)
+    policies = softmax(np.squeeze(model.policy_model(tf_obs).numpy())).tolist()
     if cur_round == num_round - 1:  # Last round
         index = np.argmax(np.array(policies))
     else:  # The rounds before the last round
@@ -175,7 +175,7 @@ def launch_verify(
                         )
                 actions.append(action)
             log(this_func, 2, f"action selected: {actions}")
-            env_mgr.step(actions, input_setting)
+            env_mgr.step(actions, input_setting.get_crash_info(zero_based_round + 1))
 
         # check final rewards to check if the model is correct
         rewards = env_mgr.get_rewards()

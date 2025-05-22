@@ -27,7 +27,7 @@ def reset_envs(envs, players, input=None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    return insert_failure(envs, initial_states, 1, envs[0].encode_history, envs[0].encode_id, input)
+    return insert_failure(envs, initial_states, 1, envs[0].encode_history, envs[0].encode_id, input.get_crash_info(0))
 
 
 def step_envs(envs, actions, players, input=None):
@@ -61,7 +61,7 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
     # Randomly select crashed nodes
     new_crashed_nodes = evenly_distributed_crash_with_survival(alive_nodes)
     if input is not None:
-        crash, alive, r_comb = input.get_crash_info(round)
+        crash, alive, r_comb = input.get_info()
         new_crashed_nodes = crash
     log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:

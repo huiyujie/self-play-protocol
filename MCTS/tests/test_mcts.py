@@ -42,23 +42,24 @@ class TestMCTS(unittest.TestCase):
     def test_mcts(self):
         print(os.path.dirname(__file__))
         random.seed(15)
-        env_mgr = EnvManager(3, self.protocol, 2, is_history=False)
+        env_mgr = EnvManager(3, self.protocol, 2, is_history=False, encode_id=False)
         policy_outputs = []
         StateClass = import_states(self.protocol)
         setting = self.all_combs[256]
         env_mgr.init(setting)
-        init_key = env_mgr.construct_crash_key()
-        mcts = MCTS(self.curr_model, 3, init_key, "primary_backup")
+        init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
+        mcts = MCTS(self.curr_model, 3, setting.get_crash_info(0), init_key, "primary_backup")
         while not env_mgr.is_done():
             action, pi_target = mcts.execute(env_mgr, self.dfs_tracker, 1000)
             for i in range(self.players):
                 if action[i] == StateClass.Lost.value:
                     continue
                 policy_outputs.append(pi_target[i])
-            env_mgr.step(action, setting)
+            next_round = env_mgr.get_zero_based_round() + 1
+            env_mgr.step(action, setting.get_crash_info(next_round))
             if env_mgr.is_done():
                 break
-            mcts.update_tree(env_mgr, action)
+            mcts.update_tree(env_mgr, action, setting.get_crash_info(next_round))
 
         self.assertListsAlmostEqual(policy_outputs[0].tolist(), [0.734, 0.05, 0.18, 0.036], places=3)
         self.assertListsAlmostEqual(policy_outputs[1].tolist(), [0.722, 0.061, 0.174, 0.043], places=3)

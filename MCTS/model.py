@@ -14,7 +14,7 @@ class AlphaNet:
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.hidden_sizes = [128, 64, 32]
-        self.learning_rate = 0.0001
+        self.learning_rate = 0.001
         self.value_map = {}  # value network
         self.policy_map = {}  # policy network
 

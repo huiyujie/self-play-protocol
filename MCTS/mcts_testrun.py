@@ -46,19 +46,22 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-
+    fix_specific(dfs_tracker, [1, 4, 2, 4], 0)
+    # fix_specific(dfs_tracker, [1, 4, 2, 2], 0)
+    # fix_specific(dfs_tracker, [1, 2, 2, 4], 0)
+    # fix_specific(dfs_tracker, [1, 2, 2, 2], 0)
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
-    random.seed(15)
+    random.seed(10)
 
     players = opt.players
-    env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history)
+    env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
     StateClass = import_states(opt.protocol)
     setting = all_combs[opt.test_id]
     env_mgr.init(setting)
-    init_key = env_mgr.construct_crash_key()
-    mcts = MCTS(curr_model, players, init_key, opt.protocol)
+    init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
+    mcts = MCTS(curr_model, players, setting.get_crash_info(0), init_key, opt.protocol)
     while not env_mgr.is_done():
         action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
         for i in range(players):
@@ -66,11 +69,12 @@ def main():
                 continue
             policy_output = softmax(np.squeeze(curr_model.predict_policy(env_mgr.get_states(i))))
             print(f"state: {env_mgr.get_states(i)}, policy_target: {pi_target[i]}, policy_output: {policy_output}")
-        env_mgr.step(action, setting)
+        next_round = env_mgr.get_zero_based_round() + 1
+        crash_info = setting.get_crash_info(next_round)
+        env_mgr.step(action, crash_info)
         if env_mgr.is_done():
             break
-        mcts.test_get_ucb()
-        mcts.update_tree(env_mgr, action)
+        mcts.update_tree(env_mgr, action, crash_info)
         break
     env_mgr.print_current_states()
     mcts.visualize_tree(mcts.root, 0)

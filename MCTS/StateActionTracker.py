@@ -1,3 +1,4 @@
+from collections import defaultdict
 from typing import List, Optional, Any, Dict, Set
 
 StateType = str  # Caller ensures list states are converted to strings
@@ -11,6 +12,13 @@ class StateActionStack:
         self.unexplored: Dict[StateType, Set[ActionType]] = {}  # Unexplored actions per state
         self.fixing: Dict[StateType, Optional[ActionType]] = {}  # Fixing action per state
         self._last_popped_state: Optional[StateType] = None  # Track last popped state
+
+        self.state_to_input_ids = defaultdict(set)  # Track all input id that may lead to this state
+
+    def record_state(self, state, input_id):
+        if isinstance(state, list):
+            state = str(state)
+        self.state_to_input_ids[state].add(input_id)
 
     def push_state(self, state, actions: Set[ActionType]):
         """Push a new state onto the stack with its unexplored actions."""
@@ -170,6 +178,12 @@ class StateActionStack:
                 print(f"[FIND] {state}. Found latest key {state}.")
                 return state
         return None  # No matching key found
+
+    def latest_key(self) -> StateType:
+        """Return the most recently added key."""
+        if self.stack:
+            return self.stack[-1]
+        return None
 
     def is_empty(self) -> bool:
         """Check whether the stack is empty."""

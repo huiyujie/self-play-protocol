@@ -20,6 +20,7 @@ def evaluate(opt, all_combs):
     all_combs_id = range(len(all_combs))
     if opt.test_id is not None:
         test_list = [opt.test_id]
+        print(all_combs[test_list[0]])
         num_process = 1
     else:
         test_list = all_combs_id
@@ -43,35 +44,6 @@ def evaluate(opt, all_combs):
     e = time.time()
     print(f"elapsed time: {e - s} seconds")
     return pass_all, failed_cases
-
-
-def mcts_eval(opt, all_combs):
-    all_combs_id = range(len(all_combs))
-    env_mgr = EnvManager(opt.players, opt.protocol, opt.rounds)
-    model = AlphaNet(opt.players + 1, env_mgr.action_space)
-    model.load(opt.load_dir)
-    failed_cases = []
-    for id in all_combs_id:
-        setting = all_combs[id]
-        env_mgr.init(setting)
-        mcts = MCTS(model, opt.players, env_mgr.get_crash_nodes())
-        while not env_mgr.is_done():
-            action, pi_target = mcts.execute(env_mgr, 400)
-            env_mgr.step(action, setting)
-            if env_mgr.is_done():
-                break
-            mcts.update_tree(env_mgr, action)
-        if opt.debug:
-            env_mgr.print_current_states()
-            mcts.visualize_tree(mcts.root, 0)
-
-        rewards = env_mgr.get_rewards()
-        for r in rewards:
-            if r < 0:
-                failed_cases.append(id)
-                break
-
-    return len(failed_cases) == 0, failed_cases
 
 
 def main():

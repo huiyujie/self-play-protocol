@@ -5,6 +5,7 @@ from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
 from config import CUTOF_INDEX
+from generate_combs import CrashInfo
 from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
@@ -17,6 +18,7 @@ class EnvManager:
     def __init__(self, players, protocol, num_rounds, is_history, encode_id):
         self.players = players
         self.round = 0  # 0-based round number
+        self.num_rounds = num_rounds
         self.done = False
         self.action_space = get_action_space(protocol)
         self.multi_sm = MultiStateMachine(players, protocol)
@@ -103,8 +105,8 @@ class EnvManager:
             all_combs.append(full_comb)
         return all_combs
 
-    def step(self, actions, setting=None):
-        ret = self.step_envs(self.envs, actions, self.players, setting)
+    def step(self, actions, crash_info=None):
+        ret = self.step_envs(self.envs, actions, self.players, crash_info)
         # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
         # But we will not call _step in this implementation
         for env in self.envs:
@@ -176,8 +178,8 @@ class EnvManager:
     def get_cur_receive_comb(self):
         return self.receive_comb[self.round]
 
-    def construct_crash_key(self):
-        return str(self.get_crash_nodes()) + " " + str(self.get_cur_receive_comb())
+    def construct_crash_key(self, crash_info: CrashInfo):
+        return str(set(crash_info.crash) | self.get_crash_nodes()) + " " + str(crash_info.receive)
 
     def get_current_states(self):
         current_state = [env.states for env in self.envs]

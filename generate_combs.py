@@ -17,6 +17,9 @@ class CrashInfo:
     def __str__(self):
         return f"round: {self.round + 1}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
 
+    def get_info(self):
+        return self.crash, self.alive, self.receive
+
 
 class Info:
     """
@@ -37,10 +40,11 @@ class Info:
     def add_crash_info(self, crash_info: CrashInfo):
         self.crash_infos.append(crash_info)
 
-    # This function will be exposed to training code
-    def get_crash_info(self, round):
-        crash_info = self.crash_infos[round - 1]
-        return crash_info.crash, crash_info.alive, crash_info.receive
+    # This function will be exposed to MCTS.py
+    def get_crash_info(self, round) -> CrashInfo:
+        if round == self.num_round:
+            return None
+        return self.crash_infos[round]
 
     def get_init(self):
         assert len(self.crash_infos) == self.num_round

@@ -1,9 +1,11 @@
+import itertools
 from typing import Dict
 import numpy as np
 import random
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
 from config import EPSILON
+from generate_combs import CrashInfo
 from import_functions import import_states
 from primary_backup.State import State as PBState
 from atomic_commit.State import State as ACState
@@ -36,14 +38,16 @@ class CrashNode:
     Insert between 2 MCTSNode to track crashed nodes
     """
 
-    def __init__(self, parent: MCTSNode, crash_key: str):
-        self.crash_cnt = 0
+    def __init__(self, parent: MCTSNode, crash_info: CrashInfo, crash_key: str):
+        self.n = 1
+        self.crash_info = crash_info
         self.crash_key = crash_key
+        self.score = 0  # Track the score of this crash scenario
         self.parent = parent
         self.childs: list[MCTSNode] = []  # should be the same as parent.childs
 
     def __str__(self):
-        ret = f"crashed nodes: {self.crash_key}, crashed cnt: {self.crash_cnt}"
+        ret = f"crashed nodes: {self.crash_key}, crashed cnt: {self.n}, score: {self.score}, average score: {self.score / self.n:.3f}"
         return ret
 
 
@@ -52,9 +56,9 @@ class MCTS:
     Implement Monte Carlo Tree Search
     """
 
-    def __init__(self, model, players, init_key, protocol):
+    def __init__(self, model, players, init_crash_info, init_key, protocol):
         self.root = MCTSNode(None, 0, 0, players, dict())
-        self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_key)
+        self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_crash_info, init_key)
         self.sub_root = self.root.crashed_nodes_map[init_key]
         self.model = model
         self.unfix_list = []
@@ -92,11 +96,14 @@ class MCTS:
     def backprop(self, visited_nodes, rewards, players):
         for node in visited_nodes:
             node.n += 1
-            if node.action is None:  # The root node
-                continue
-            for i in range(players):
-                if node.action[i] != self.StateClass.Lost.value:
-                    node.w[i] += rewards[i]
+            if isinstance(node, CrashNode):
+                node.score -= min(rewards)  # Minimax
+            elif isinstance(node, MCTSNode):
+                if node.action is None:  # The root node
+                    continue
+                for i in range(players):
+                    if node.action[i] != self.StateClass.Lost.value:
+                        node.w[i] += rewards[i]
 
     def get_ucb(self, parent: CrashNode, add_noise, ucb_c):
         # sum_n = np.sqrt(parent.parent.n)
@@ -141,11 +148,48 @@ class MCTS:
             idx = np.random.choice(np.arange(len(pi), dtype=int), 1, p=pi)[0]
         return idx, n
 
-    def policy(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, visited_nodes, setting=None):
+    # TODO: This function is duplicated with the one in generate_combs.py.
+    #       Need to refactor
+    def create_crash_info(self, alive_nodes, current_round):
+        """
+        Create all possible crash info in this round
+        """
+        new_crash_node = [s for r in range(len(alive_nodes)) for s in itertools.combinations(alive_nodes, r)]
+        all_crash_infos = []
+        for new_crash in new_crash_node:
+            receive_per_node = list(itertools.product([0, 1], repeat=len(new_crash)))
+            new_alive_nodes = list(set(alive_nodes) - set(new_crash))
+            all_receive = list(itertools.product(receive_per_node, repeat=len(new_alive_nodes)))
+            for receive_comb in all_receive:
+                crash_info = CrashInfo(new_crash, new_alive_nodes, receive_comb, current_round)
+                all_crash_infos.append(crash_info)
+        return all_crash_infos
+
+    def expand_crash_node(self, env_mgr: EnvManager, node: MCTSNode):
+        alive_nodes = env_mgr.get_alive_nodes()
+        all_crash_infos = self.create_crash_info(alive_nodes, env_mgr.get_zero_based_round())
+        for crash_info in all_crash_infos:
+            key = env_mgr.construct_crash_key(crash_info)
+            assert key not in node.crashed_nodes_map
+            crash_node = CrashNode(node, crash_info, key)
+            node.crashed_nodes_map[key] = crash_node
+
+    def sample_crash_node(self, env_mgr: EnvManager, node: MCTSNode) -> CrashNode:
+        """
+        Sample a CrashNode from current MCTSNode
+        """
+        # If this is the last round, we don't need to sample a new crash node
+        if env_mgr.get_zero_based_round() + 1 == env_mgr.num_rounds:
+            return None
+        if not node.crashed_nodes_map:
+            self.expand_crash_node(env_mgr, node)
+        return max(node.crashed_nodes_map.values(), key=lambda x: x.score / x.n)
+
+    def policy(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, visited_nodes):
         func = "MCTS: policy"
         node = self.sub_root  # Start from CrashNode because the crash state is already determined
         visited_nodes.append(node.parent)  # Track visited MCTSNode during search
-        assert setting is None
+        visited_nodes.append(node)  # Track visited CrashNode during search
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
@@ -162,6 +206,8 @@ class MCTS:
                     MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)
                 ]
                 return node, [0] * env_mgr.players
+
+            """ Select MCTSNode (select action) """
             if random.random() < EPSILON:
                 idx = random.choice(range(len(node.childs)))
             else:
@@ -169,20 +215,18 @@ class MCTS:
                 ucb = self.get_ucb(node, False, ucb_c=10 / (env_mgr.get_zero_based_round() + 1))
                 idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
-            visited_nodes.append(node)
-            # _, ws = self.compute_mcts_wp(env_mgr, [node.action])
-            env_mgr.step(list(node.action), setting)  # uncertainty is injected here
+            visited_nodes.append(node)  # Append MCTSNode for backpropagation
+
+            """ Select CrashNode (select environment) """
+            crash_node = self.sample_crash_node(env_mgr, node)  # Create new CrashNode if needed
+            env_mgr.step(
+                list(node.action), crash_node.crash_info if crash_node is not None else None
+            )  # uncertainty is injected here
             # We don't need to insert another crashnode
             if env_mgr.is_done():
                 break
-            key = env_mgr.construct_crash_key()
-            if key in node.crashed_nodes_map:
-                node = node.crashed_nodes_map[key]
-                node.crash_cnt += 1
-            else:
-                crash_node = CrashNode(node, key)
-                node.crashed_nodes_map[key] = crash_node
-                node = crash_node
+            visited_nodes.append(crash_node)  # Append CrashNode for backpropagation
+            node = crash_node
 
         rewards = env_mgr.get_rewards()
         return node, rewards
@@ -218,7 +262,7 @@ class MCTS:
             policy_nodes = []  # visited node during current iteration
             env_mgr.store()
             _, rewards = self.policy(env_mgr, dfs_tracker, policy_nodes)
-            steps = len(policy_nodes) - 1
+            steps = sum(1 for node in policy_nodes if isinstance(node, MCTSNode)) - 1
             env_mgr.step_back(steps)
             env_mgr.restore()
             self.backprop(policy_nodes, rewards, env_mgr.players)
@@ -237,7 +281,7 @@ class MCTS:
     This function updates the tree based on the action taken by the environment after calling step_envs()
     """
 
-    def update_tree(self, env_mgr, action):
+    def update_tree(self, env_mgr: EnvManager, action, crash_info: CrashInfo = None):
         # Get MCTSNode based on action
         if len(self.sub_root.childs) == 0:
             log("MCTS: update_tree", 1, "Action not found in tree, expand the tree")
@@ -249,7 +293,7 @@ class MCTS:
                     log("MCTS: update_tree", 1, "Action found in tree")
                     self.sub_root = child
 
-        key = env_mgr.construct_crash_key()
+        key = env_mgr.construct_crash_key(crash_info)
         if key in self.sub_root.crashed_nodes_map:
             log("MCTS: update_tree", 1, "Find next CrashNode")
             self.sub_root = self.sub_root.crashed_nodes_map[key]

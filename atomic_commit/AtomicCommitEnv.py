@@ -82,7 +82,7 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
     def _step(self, action):
         this_func = "ACENV: step"
         log(this_func, 2, f"{self.states}")
-        reward = self.reward()
+        reward, _ = self.reward()
         self.current_round += 1
         if self.is_crash and self.state_machine.final_decision is None:
             reward = 0
@@ -99,7 +99,7 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
         this_func = "AtomicCommitSMEnv_reward"
         if self.current_round == 1:
             log(this_func, 2, "Current round is 1, no rewards")
-            return 0
+            return 0, None
 
         log(this_func, 2, f"Current round is {self.current_round}")
         log(this_func, 2, f"Initial states: {self.initial_states}")
@@ -114,33 +114,33 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
         # R1: Cannot change action from abort->commit or commit -> abort
         if State.Abort.value in transitions and State.Commit.value in transitions:
             log(this_func, 2, "change action, negative rewards")
-            return REWARDS["Bad"]
+            return REWARDS["Bad"], None
 
         # R2: If all initial states are LocalCommit and no crash, should COMMIT
         if all_commits:
             if State.Commit.value in transitions and len(self.crash_nodes) == 0:
                 log(this_func, 2, "all localcommits and no crash: Commit, positive rewards")
-                return REWARDS["Good"][0]
+                return REWARDS["Good"][0], None
             if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                 log(this_func, 2, "all localcommits and no crash: Abort, negative rewards")
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], None
 
         # R3: If there is localabort in initial states, should not commit
         if any_abort:
             if State.Commit.value in transitions:
                 log(this_func, 2, "There is localabort but Commit: negative rewards")
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], None
             if State.Abort.value in transitions and len(self.crash_nodes) == 0:
                 log(this_func, 2, "There is localabort and no crash, Abort: positive rewards")
-                return REWARDS["Good"][0]
+                return REWARDS["Good"][0], None
 
         # R4: should have decision if there is no crash
         if my_decision is None:
             log(this_func, 2, "no decision")
             if len(self.crash_nodes) > 0:
-                return REWARDS["Good"][0]
+                return REWARDS["Good"][0], None
             else:
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], None
 
         # R5: Decision conflicts
         for i, decision in enumerate(all_decisions):
@@ -152,6 +152,6 @@ class AtomicCommitEnv(py_environment.PyEnvironment):
                     2,
                     f"My Decision: {my_decision}, Node {i} decision: {decision}.Decision conflicts, negative rewards",
                 )
-                return REWARDS["Bad"]
+                return REWARDS["Bad"], None
 
-        return REWARDS["Good"][0]
+        return REWARDS["Good"][0], None
