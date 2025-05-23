@@ -212,7 +212,7 @@ class MCTS:
                 idx = random.choice(range(len(node.childs)))
             else:
                 # select the child node with the highest UCB value
-                ucb = self.get_ucb(node, False, ucb_c=10 / (env_mgr.get_zero_based_round() + 1))
+                ucb = self.get_ucb(node, False, ucb_c=5 / (env_mgr.get_zero_based_round() + 1))
                 idx = np.argmax(ucb)
             node = node.childs[idx]  # Get MCTSNode from CrahsNode
             visited_nodes.append(node)  # Append MCTSNode for backpropagation

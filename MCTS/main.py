@@ -112,7 +112,7 @@ def self_play(
             env_mgr.step(action, setting.get_crash_info(current_round + 1))
             if env_mgr.is_done():
                 break
-            mcts.update_tree(env_mgr, action)
+            mcts.update_tree(env_mgr, action, setting.get_crash_info(current_round + 1))
         env_mgr.print_current_states()
         if opt.debug:
             mcts.visualize_tree(mcts.root, 0)
