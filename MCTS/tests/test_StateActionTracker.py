@@ -49,6 +49,26 @@ class TestStateActionTrack(unittest.TestCase):
         self.dfs_tracker.push_state([3, 3, 3], {0, 1})
         self.assertTrue(self.dfs_tracker.should_push([3, 3, 3]))
 
+    def test_load_from_stack_info(self):
+        info = """
+        [STACK INFO] Current State Stack (Top -> Bottom):
+          - State [2, 2, 4, 4, 2]
+            - Unexplored Actions: {0, 1}
+            - Explored Actions: set()
+            - Fixing Action: 0
+          - State [2, 4, 3, 4, 4]
+            - Unexplored Actions: {0, 1}
+            - Explored Actions: set()
+            - Fixing Action: 1
+          - State [2, 2, 4, 2, 4]
+            - Unexplored Actions: {0, 1}
+            - Explored Actions: set()
+            - Fixing Action: 0    
+        [END OF STACK INFO]
+        """
+        self.dfs_tracker.load_from_stack_info(info)
+        self.dfs_tracker.print_stack_info()
+
 
 if __name__ == "__main__":
     suite = unittest.TestSuite()
@@ -56,6 +76,7 @@ if __name__ == "__main__":
     suite.addTest(TestStateActionTrack("test_set_fixing_action"))
     suite.addTest(TestStateActionTrack("test_find_latest_key"))
     suite.addTest(TestStateActionTrack("test_push_again"))
+    suite.addTest(TestStateActionTrack("test_load_from_stack_info"))
 
     runner = unittest.TextTestRunner(verbosity=2)
     runner.run(suite)

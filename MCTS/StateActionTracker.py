@@ -1,3 +1,5 @@
+import ast
+import re
 from collections import defaultdict
 from typing import List, Optional, Any, Dict, Set
 
@@ -205,3 +207,42 @@ class StateActionStack:
             print(f"    - Explored Actions: {explored}")
             print(f"    - Fixing Action: {fixing}")
         print("[END OF STACK INFO]\n")
+
+    def load_from_stack_info(self, output: str):
+        """Parse a print_stack_info() output and reconstruct the internal state."""
+        lines = output.strip().splitlines()
+
+        # Clear current state
+        self.stack.clear()
+        self.explored.clear()
+        self.unexplored.clear()
+        self.fixing.clear()
+        self._last_popped_state = None
+
+        current_state = None
+        states_in_order = []  # From top to bottom
+
+        for line in lines:
+            line = line.strip()
+            if line.startswith("- State"):
+                match = re.match(r"- State (.+)", line)
+                if match:
+                    current_state = match.group(1)
+                    states_in_order.append(current_state)
+            elif line.startswith("- Unexplored Actions:"):
+                match = re.match(r"- Unexplored Actions: (.+)", line)
+                if match and current_state:
+                    self.unexplored[current_state] = ast.literal_eval(match.group(1))
+            elif line.startswith("- Explored Actions:"):
+                match = re.match(r"- Explored Actions: (.+)", line)
+                if match and current_state:
+                    self.explored[current_state] = ast.literal_eval(match.group(1))
+            elif line.startswith("- Fixing Action:"):
+                match = re.match(r"- Fixing Action: (.+)", line)
+                if match and current_state:
+                    val = match.group(1)
+                    self.fixing[current_state] = None if val == "None" else ast.literal_eval(val)
+
+        # Rebuild the stack (bottom to top)
+        for state in reversed(states_in_order):
+            self.stack.append(state)
