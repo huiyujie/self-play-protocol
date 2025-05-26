@@ -58,4 +58,7 @@ no hisotry:
 - pb_3p_v3.1: Same as above, but no fixing triggered, get good model
 - pb_3p_v3.3: same as above; good; 1 unfixing triggered (loose unfixing condition)
 
+- pb_3p_v5.0: no node id, with minimax-style design, good
+
 - pb_4p_v0.0: encode round number rather than node id. (pb_4p_v0.0_433_best)
+- pb_4p_v1.0: no node id, with minimax-style design, not good.
