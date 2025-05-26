@@ -55,6 +55,7 @@ def parse_arg():
     parser.add_argument("--test_id", type=int, default=None, help="specify the test id that you want to test")
     parser.add_argument("--history", type=bool, default=False, help="encode previous history into input state")
     parser.add_argument("--pre_train", type=int, default=0, help="iterations for pre train without fixing logic")
+    parser.add_argument("--interval", type=int, default=20, help="interval for fixing logic")
 
     opt = parser.parse_args()
     return opt

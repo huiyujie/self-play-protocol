@@ -206,7 +206,7 @@ def main():
         if iter_idx == opt.pre_train:
             policy_buffer.clear()
             value_buffer.clear()
-        is_fix = opt.fix and (iter_idx % 20 == 0) and iter_idx >= opt.pre_train
+        is_fix = opt.fix and (iter_idx % opt.interval == 0) and iter_idx >= opt.pre_train
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
