@@ -28,6 +28,30 @@ from StateActionTracker import StateActionStack
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 np.set_printoptions(precision=3, suppress=True)
+stack_info = """
+[STACK INFO] Current State Stack (Top -> Bottom):
+  - State [2, 3, 4, 4, 3]
+    - Unexplored Actions: {0, 1}
+    - Explored Actions: set()
+    - Fixing Action: 0
+  - State [1, 2, 4, 4, 2]
+    - Unexplored Actions: set()
+    - Explored Actions: {2}
+    - Fixing Action: 3
+  - State [1, 4, 2, 4, 2]
+    - Unexplored Actions: {2, 3}
+    - Explored Actions: set()
+    - Fixing Action: 3
+  - State [1, 2, 4, 2, 2]
+    - Unexplored Actions: {2, 3}
+    - Explored Actions: set()
+    - Fixing Action: 3
+  - State [2, 4, 4, 4, 2]
+    - Unexplored Actions: {0, 1}
+    - Explored Actions: set()
+    - Fixing Action: 0
+[END OF STACK INFO]
+"""
 
 
 def main():
@@ -46,14 +70,11 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    fix_specific(dfs_tracker, [1, 4, 2, 4], 0)
-    # fix_specific(dfs_tracker, [1, 4, 2, 2], 0)
-    # fix_specific(dfs_tracker, [1, 2, 2, 4], 0)
-    # fix_specific(dfs_tracker, [1, 2, 2, 2], 0)
+    dfs_tracker.load_from_stack_info(stack_info)
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
-    random.seed(10)
+    random.seed(15)
 
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)

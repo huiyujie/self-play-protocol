@@ -39,7 +39,7 @@ class CrashNode:
     """
 
     def __init__(self, parent: MCTSNode, crash_info: CrashInfo, crash_key: str):
-        self.n = 1
+        self.n = 0
         self.crash_info = crash_info
         self.crash_key = crash_key
         self.score = 0  # Track the score of this crash scenario
@@ -183,7 +183,21 @@ class MCTS:
             return None
         if not node.crashed_nodes_map:
             self.expand_crash_node(env_mgr, node)
-        return max(node.crashed_nodes_map.values(), key=lambda x: x.score / x.n)
+        # Compute total parent visit count
+        N_parent = sum(c.n for c in node.crashed_nodes_map.values())
+        best_crashnode = None
+        best_score = -float("inf")
+        for crash_node in node.crashed_nodes_map.values():
+            if crash_node.n == 0:
+                return crash_node  # Return the first unvisited CrashNode
+            # UCB value for each CrashNode
+            mean = crash_node.score / crash_node.n
+            ucb = mean + 0 * np.sqrt(np.log(N_parent) / crash_node.n)
+            if ucb > best_score:
+                best_score = ucb
+                best_crashnode = crash_node
+
+        return best_crashnode
 
     def policy(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, visited_nodes):
         func = "MCTS: policy"
@@ -315,7 +329,8 @@ class MCTS:
             for crash_child in root.crashed_nodes_map.values():
                 self.visualize_tree(crash_child, level + 1)
         elif isinstance(root, CrashNode):
-            print("\t" * level, root)
+            if root.n > 0:
+                print("\t" * level, root)
             for child in root.childs:
                 self.visualize_tree(child, level + 1)
 

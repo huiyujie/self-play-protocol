@@ -33,6 +33,39 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 np.set_printoptions(precision=3, suppress=True)
 
 
+def sample_settings(fixed_ids, failed_ids, all_combs):
+    """
+    Chooses one setting based on:
+      50% from fixed_ids
+      30% from failed_ids
+      20% random from all_combs
+    """
+    r = random.random()
+    total_ids = list(range(len(all_combs)))
+
+    if r < 0.5:
+        # 50%: pick from fixed_ids
+        pool = list(fixed_ids)
+        label = "fixed_ids"
+    elif r < 0.8:
+        # next 30%: pick from failed_ids
+        pool = list(failed_ids)
+        label = "failed_ids"
+    else:
+        # last 20%: pick from all_combs
+        pool = total_ids
+        label = "all_combs"
+
+    if not pool:
+        # fallback to all_combs if selected pool is empty
+        pool = total_ids
+
+    setting_id = random.choice(pool)
+    print(f"pick setting from {label}, setting_id: {setting_id}")
+
+    return setting_id, all_combs[setting_id]
+
+
 def prepare_train_data(
     model, value_buffer, policy_buffer, actions, states, policies, rewards, lost_value, is_greedy=False, debug=False
 ):
@@ -70,8 +103,6 @@ def self_play(
     func = "self_play"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
-    sample_id = set(failed_id).union(dfs_tracker.state_to_input_ids[dfs_tracker.latest_key()])
-    sample_id = list(sample_id)
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
     fix_cnt = 0
@@ -79,17 +110,13 @@ def self_play(
 
     for self_play_idx in range(50):
         store_data = False  # Whether to store data in this simulation for training
-        if random.random() < 0.7:
-            setting_id = random.choices(list(sample_id), k=1)[0]
-            print(f"pick setting: {setting_id}")
-            setting = all_combs[setting_id]
-        else:
-            setting_id = random.choices(range(len(all_combs)), k=1)[0]
-            print(f"randomly pick setting: {setting_id}")
-            setting = all_combs[setting_id]
+        setting_id, setting = sample_settings(list(dfs_tracker.get_all_ids_for_fixed_states()), failed_id, all_combs)
+        if setting_id in failed_id:
+            store_data = True
         env_mgr.init(setting)
         init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
         mcts = MCTS(model, players, setting.get_crash_info(0), init_key, opt.protocol)
+        reached_states = []
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
         actions = [[] for _ in range(opt.rounds)]
@@ -99,13 +126,11 @@ def self_play(
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
-                # if (
-                #     not env_mgr.is_crash(i)
-                #     and hash_observation(env_mgr.get_states(i)) == dfs_tracker.latest_key()
-                #     and not store_data
-                # ):
-                #     dfs_tracker.record_state(env_mgr.get_states(i), setting_id)
-                #     store_data = True
+                if not env_mgr.is_crash(i):
+                    dfs_tracker.record_state(env_mgr.get_states(i), setting_id)
+                    if dfs_tracker.is_fixed(env_mgr.get_states(i)):
+                        store_data = True
+                    reached_states.append(env_mgr.get_states(i))
                 states[current_round].append(env_mgr.get_states(i))
                 policies[current_round].append(pi_target[i])
                 actions[current_round].append(action[i])
@@ -113,6 +138,7 @@ def self_play(
             if env_mgr.is_done():
                 break
             mcts.update_tree(env_mgr, action, setting.get_crash_info(current_round + 1))
+        dfs_tracker.update_record(setting_id, reached_states)
         env_mgr.print_current_states()
         if opt.debug:
             mcts.visualize_tree(mcts.root, 0)
@@ -130,7 +156,7 @@ def self_play(
 
         log(func, 1, f"rewards: {rewards}")
         # if store_data or dfs_tracker.latest_key() is None:
-        if True:
+        if store_data or dfs_tracker.is_empty():
             prepare_train_data(
                 model,
                 value_buffer,

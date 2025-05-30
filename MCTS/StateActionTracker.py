@@ -15,12 +15,34 @@ class StateActionStack:
         self.fixing: Dict[StateType, Optional[ActionType]] = {}  # Fixing action per state
         self._last_popped_state: Optional[StateType] = None  # Track last popped state
 
-        self.state_to_input_ids = defaultdict(set)  # Track all input id that may lead to this state
+        self.state_to_input_ids = defaultdict(set)  # Track all input id that may lead to this fixed state
 
     def record_state(self, state, input_id):
         if isinstance(state, list):
             state = str(state)
         self.state_to_input_ids[state].add(input_id)
+        print(f"[RECORD STATE] {state}, input_id: {input_id}")
+
+    def update_record(self, input_id, reached_states):
+        """
+        After simulating input_id, if fixed states that stored in state_to_input_ids are not reached.
+        Remove it from all state-to-id mappings.
+        """
+        reached_set = {str(s) if isinstance(s, list) else s for s in reached_states}
+        for state, ids in self.state_to_input_ids.items():
+            if input_id in ids and state not in reached_set:
+                print(f"[UPDATE RECORD] Removed input_id {input_id} from {state}")
+                ids.remove(input_id)
+
+    def get_all_ids_for_fixed_states(self) -> set:
+        """
+        Return a set of all input-ids that can reach any currently fixed state.
+        """
+        ids_for_fixed_states = set()
+        for state, action in self.fixing.items():
+            if action is not None:
+                ids_for_fixed_states.update(self.state_to_input_ids.get(state, set()))
+        return ids_for_fixed_states
 
     def push_state(self, state, actions: Set[ActionType]):
         """Push a new state onto the stack with its unexplored actions."""
@@ -186,6 +208,10 @@ class StateActionStack:
         if self.stack:
             return self.stack[-1]
         return None
+
+    def get_all_states(self) -> List[StateType]:
+        """Return all states currently in the stack."""
+        return list(self.stack)
 
     def is_empty(self) -> bool:
         """Check whether the stack is empty."""
