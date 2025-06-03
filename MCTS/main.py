@@ -18,7 +18,7 @@ from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
 from fix_logic import fix, fix_specific, unfix
-from util import get_input_dim, softmax
+from util import extract_critical_settings, get_input_dim, softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
 from primary_backup.State import State
@@ -122,13 +122,13 @@ def self_play(
         actions = [[] for _ in range(opt.rounds)]
         while not env_mgr.is_done():
             current_round = env_mgr.get_zero_based_round()
-            action, pi_target = mcts.execute(env_mgr, dfs_tracker, 1000)
+            action, pi_target = mcts.execute(env_mgr, dfs_tracker)
 
             log(func, 1, f"selected move, actions: {action}")
             for i in range(players):
                 if not env_mgr.is_crash(i):
-                    dfs_tracker.record_state(env_mgr.get_states(i), setting_id)
                     if dfs_tracker.is_fixed(env_mgr.get_states(i)):
+                        dfs_tracker.record_state(env_mgr.get_states(i), setting_id)
                         store_data = True
                     reached_states.append(env_mgr.get_states(i))
                 states[current_round].append(env_mgr.get_states(i))
@@ -219,7 +219,7 @@ def main():
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
-        _, failed_cases = evaluate(opt, v, opt.load_dir)
+        _, failed_cases = evaluate(opt, v, input_dim, opt.load_dir, range(len(all_combs)))
         best_failed = len(failed_cases)
     else:
         failed_cases = range(len(all_combs))

@@ -35,3 +35,15 @@ def get_input_dim(opt):
     input_size += opt.players * 2 if opt.history else opt.players
     input_size += 1 if opt.encode_id else 0
     return input_size
+
+
+def extract_critical_settings(all_combs, players):
+    all_localone = []
+    all_localzero = []
+    for i, comb in enumerate(all_combs):
+        if comb.get_init() == 0:
+            all_localzero.append(i)
+        elif comb.get_init() == (2**players - 1):
+            all_localone.append(i)
+
+    return all_localzero, all_localone

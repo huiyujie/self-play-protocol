@@ -269,9 +269,11 @@ class MCTS:
                 filtered_action.append(action)
         return filtered_action
 
-    def execute(self, env_mgr: EnvManager, dfs_tracker, iterations):
+    def execute(self, env_mgr: EnvManager, dfs_tracker):
         func = "MCTS: execute"
-        for i in range(iterations // (env_mgr.get_zero_based_round() + 1)):
+        # Determine number of iterations based on number of rounds and players
+        iterations = (env_mgr.num_rounds - env_mgr.get_zero_based_round()) * len(env_mgr.get_alive_nodes()) * 800
+        for i in range(iterations):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
             env_mgr.store()
@@ -329,7 +331,7 @@ class MCTS:
             for crash_child in root.crashed_nodes_map.values():
                 self.visualize_tree(crash_child, level + 1)
         elif isinstance(root, CrashNode):
-            if root.n > 0:
+            if root.n > 1:
                 print("\t" * level, root)
             for child in root.childs:
                 self.visualize_tree(child, level + 1)
