@@ -291,13 +291,12 @@ class MCTS:
 
         return self.sub_root.childs[idx].action, policy_target
 
-    """
-    self.root is MCTSNode
-    self.sub_root is CrashNode
-    This function updates the tree based on the action taken by the environment after calling step_envs()
-    """
-
     def update_tree(self, env_mgr: EnvManager, action, crash_info: CrashInfo = None):
+        """
+        self.root is MCTSNode
+        self.sub_root is CrashNode
+        This function updates the tree based on the action taken by the environment after calling step_envs()
+        """
         # Get MCTSNode based on action
         if len(self.sub_root.childs) == 0:
             log("MCTS: update_tree", 1, "Action not found in tree, expand the tree")
