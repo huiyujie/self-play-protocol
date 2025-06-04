@@ -240,8 +240,10 @@ def main():
         ret = self_play(
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, failed_cases, is_fix=is_fix
         )
-        if ret and opt.load_dir:
-            curr_model.load(opt.load_dir)
+        if ret:
+            dfs_tracker.print_stack_info()
+            print(f"Save fix model: {opt.save_dir}_{iter_idx}_fix")
+            curr_model.save(opt.save_dir + f"_{iter_idx}_fix")
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
         curr_model.train(value_buffer, policy_buffer, 10)
         if len(value_buffer) > buffer_size:
@@ -251,9 +253,6 @@ def main():
 
         curr_model.save(opt.save_dir)
         curr_model.clear_map()
-        if ret:
-            dfs_tracker.print_stack_info()
-            curr_model.save(opt.save_dir + f"_{iter_idx}_fix")
 
         ## Evaluate updated model
         s = time.time()

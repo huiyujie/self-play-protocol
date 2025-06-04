@@ -6,7 +6,7 @@ from utils import hash_observation
 
 @dataclass
 class FixCandidates:
-    state: str
+    state: list
     actions: list
     round: int
     alive_nodes: int
@@ -63,7 +63,7 @@ def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, l
     fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
     if fix_groups is not None:
         actions = [pair[0] for pair in fix_groups]
-        candidate = FixCandidates(str(state), actions, round, sum(1 for val in state[1:] if val != lost_value))
+        candidate = FixCandidates(state, actions, round, sum(1 for val in state[1:] if val != lost_value))
         return candidate
     return None
 
@@ -145,3 +145,11 @@ def fix_specific(dfs_tracker: StateActionStack, state, action):
     """
     dfs_tracker.push_state(state, {action})
     dfs_tracker.set_fixing_action(state, action)
+
+
+def find_neighbors(state):
+    """
+    TODO:
+    Find neighbors of a specific state
+    """
+    pass
