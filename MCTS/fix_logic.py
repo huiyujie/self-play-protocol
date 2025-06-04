@@ -1,6 +1,15 @@
 import random
+from dataclasses import dataclass
 from StateActionTracker import StateActionStack
 from utils import hash_observation
+
+
+@dataclass
+class FixCandidates:
+    state: str
+    actions: list
+    round: int
+    alive_nodes: int
 
 
 def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
@@ -50,18 +59,18 @@ def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
 
 
 # Current design, fix actions with close probablities
-def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output):
+def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, lost_value):
     fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
     if fix_groups is not None:
-        pushed = dfs_tracker.push_state(state, {pair[0] for pair in fix_groups})
-        if pushed:
-            dfs_tracker.set_fixing_action(state, fix_groups[0][0])
-        else:
-            return False
-    return fix_groups is not None
+        actions = [pair[0] for pair in fix_groups]
+        candidate = FixCandidates(str(state), actions, round, sum(1 for val in state[1:] if val != lost_value))
+        return candidate
+    return None
 
 
-def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value):
+def store_candidates(
+    num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value, candidates: list[FixCandidates]
+):
     """
     Fix actions to some specific states that meet criteria
 
@@ -70,7 +79,6 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
     :param states: list of states of all rounds
     :param policy_outputs: list of policy training traget of all rounds after MCTS
     """
-    fixed = False
     index_pairs = []
     for r_idx in range(num_round):
         for p_idx in range(players):
@@ -81,10 +89,23 @@ def fix(num_round, dfs_tracker, players, states, policy_outputs, actions, lost_v
     for r_idx, p_idx in index_pairs:
         if actions[r_idx][p_idx] is lost_value:
             continue
-        fixed = fix_close_prob(dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx])
-        if fixed:
-            return fixed
-    return fixed
+        candidate = fix_close_prob(dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx], r_idx, lost_value)
+        if candidate:
+            candidates.append(candidate)
+
+
+def select_candidate_to_fix(candidates: list[FixCandidates], dfs_tracker: StateActionStack):
+    if not candidates:
+        return False
+
+    # Sort by: (round descending, alive_nodes descending)
+    candidates.sort(key=lambda x: (x.round, x.alive_nodes), reverse=True)
+    pushed = dfs_tracker.push_state(candidates[0].state, set(candidates[0].actions))
+    if pushed:
+        dfs_tracker.set_fixing_action(candidates[0].state, candidates[0].actions[0])
+        return True
+    else:
+        return False
 
 
 def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, actions, lost_value):
@@ -101,17 +122,21 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
         fixed_action.append(dfs_tracker.get_fixing_action(state))
 
     # IMPORTANT: this condition is hard coded.
-    if len(unfix_states) > 1:
+    if len(fixed_action) == 0:
+        return False
+    elif len(unfix_states) == 1:
+        # If only one action is fixed, we can unfix it
+        unfix_key = list(unfix_states)[0]
+    else:
         unfix_key = dfs_tracker.find_latest_key(list(unfix_states))
-        dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
-        next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)
-        if next_action is not None:
-            dfs_tracker.set_fixing_action(unfix_key, next_action)
-        else:
-            dfs_tracker.pop_specific_key(unfix_key)
-        return True
 
-    return False
+    dfs_tracker.mark_explored(unfix_key, dfs_tracker.get_fixing_action(unfix_key))  # Mark the action as explored
+    next_action = dfs_tracker.pop_next_unexplored_action(unfix_key)
+    if next_action is not None:
+        dfs_tracker.set_fixing_action(unfix_key, next_action)
+    else:
+        dfs_tracker.pop_specific_key(unfix_key)
+    return True
 
 
 def fix_specific(dfs_tracker: StateActionStack, state, action):

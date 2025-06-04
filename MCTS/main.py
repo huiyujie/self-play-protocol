@@ -17,7 +17,7 @@ from multiprocessing import Pool
 from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
-from fix_logic import fix, fix_specific, unfix
+from fix_logic import fix_specific, select_candidate_to_fix, store_candidates, unfix
 from util import extract_critical_settings, get_input_dim, softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
@@ -36,14 +36,14 @@ np.set_printoptions(precision=3, suppress=True)
 def sample_settings(fixed_ids, failed_ids, all_combs):
     """
     Chooses one setting based on:
-      50% from fixed_ids
-      30% from failed_ids
+      40% from fixed_ids
+      40% from failed_ids
       20% random from all_combs
     """
     r = random.random()
     total_ids = list(range(len(all_combs)))
 
-    if r < 0.5:
+    if r < 0.4:
         # 50%: pick from fixed_ids
         pool = list(fixed_ids)
         label = "fixed_ids"
@@ -103,9 +103,9 @@ def self_play(
     func = "self_play"
     players = opt.players
     env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
+    candidates = []
     fixed = False  # Whether an action is fixed for one state
     unfixed = False  # Whether an action is unfixed for one state
-    fix_cnt = 0
     StateClass = import_states(opt.protocol)
 
     for self_play_idx in range(50):
@@ -144,11 +144,11 @@ def self_play(
             mcts.visualize_tree(mcts.root, 0)
         rewards = env_mgr.get_rewards()
         # Fix action for simulation
-        if is_fix and fix_cnt < 1 and all(r >= 0 for r in rewards):
-            fixed = fix(opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value)
-            if fixed:
-                print("[FIXING LOGIC TRIGGERED]: fix")
-                fix_cnt += 1
+        if is_fix:
+            store_candidates(
+                opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value, candidates
+            )
+
         if any(r < 0 for r in rewards):
             unfixed = unfix(opt.rounds, dfs_tracker, players, states, rewards, actions, StateClass.Lost.value)
             if unfixed:
@@ -170,6 +170,10 @@ def self_play(
                 debug=True,
             )
         del mcts
+    if is_fix:
+        fixed = select_candidate_to_fix(candidates, dfs_tracker)
+        if fixed:
+            print("[FIXING LOGIC TRIGGERED]: fix")
     return fixed or unfixed
 
 
@@ -249,6 +253,7 @@ def main():
         curr_model.clear_map()
         if ret:
             dfs_tracker.print_stack_info()
+            curr_model.save(opt.save_dir + f"_{iter_idx}_fix")
 
         ## Evaluate updated model
         s = time.time()
