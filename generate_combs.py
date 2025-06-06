@@ -15,7 +15,7 @@ class CrashInfo:
         self.round = round  # 0-based round
 
     def __str__(self):
-        return f"round: {self.round + 1}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
+        return f"round: {self.round}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
 
     def get_info(self):
         return self.crash, self.alive, self.receive
@@ -167,11 +167,3 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 
 if __name__ == "__main__":
     all_combs = generate_all_combs(players=4, num_round=3)
-    print(len(all_combs))
-    # for comb in all_combs:
-    #     print(comb)
-    print(all_combs[1307])
-    # print(all_combs)
-    all_combs = generate_all_combs_nocrash(players=5, num_round=1)
-    print(len(all_combs))
-    print(all_combs[5])
