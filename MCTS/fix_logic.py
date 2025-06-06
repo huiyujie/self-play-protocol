@@ -10,6 +10,7 @@ class FixCandidates:
     actions: list
     round: int
     alive_nodes: int
+    setting_id: int
 
 
 def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
@@ -59,17 +60,25 @@ def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
 
 
 # Current design, fix actions with close probablities
-def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, lost_value):
+def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, lost_value, setting_id):
     fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
     if fix_groups is not None:
         actions = [pair[0] for pair in fix_groups]
-        candidate = FixCandidates(state, actions, round, sum(1 for val in state[1:] if val != lost_value))
+        candidate = FixCandidates(state, actions, round, sum(1 for val in state[1:] if val != lost_value), setting_id)
         return candidate
     return None
 
 
 def store_candidates(
-    num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value, candidates: list[FixCandidates]
+    num_round,
+    dfs_tracker,
+    players,
+    states,
+    policy_outputs,
+    actions,
+    lost_value,
+    setting_id,
+    candidates: list[FixCandidates],
 ):
     """
     Fix actions to some specific states that meet criteria
@@ -89,7 +98,9 @@ def store_candidates(
     for r_idx, p_idx in index_pairs:
         if actions[r_idx][p_idx] is lost_value:
             continue
-        candidate = fix_close_prob(dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx], r_idx, lost_value)
+        candidate = fix_close_prob(
+            dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx], r_idx, lost_value, setting_id
+        )
         if candidate:
             candidates.append(candidate)
 
@@ -103,6 +114,7 @@ def select_candidate_to_fix(candidates: list[FixCandidates], dfs_tracker: StateA
     pushed = dfs_tracker.push_state(candidates[0].state, set(candidates[0].actions))
     if pushed:
         dfs_tracker.set_fixing_action(candidates[0].state, candidates[0].actions[0])
+        dfs_tracker.record_state(candidates[0].state, candidates[0].setting_id)
         return True
     else:
         return False
@@ -114,7 +126,11 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
         for i in range(players):
             if actions[round][i] is lost_value:
                 continue
-            if rewards[i] < 0 and dfs_tracker.is_fixed(states[round][i]):
+            if (
+                rewards[i] < 0
+                and dfs_tracker.is_fixed(states[round][i])
+                and not dfs_tracker.is_locked(states[round][i])
+            ):
                 unfix_states.add(hash_observation(states[round][i]))
 
     fixed_action = []

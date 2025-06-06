@@ -31,6 +31,39 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 # tf.get_logger().setLevel("ERROR")
 
 np.set_printoptions(precision=3, suppress=True)
+stack_info_1 = """
+[STACK INFO] Current State Stack (Top -> Bottom):
+  - State [0, 5, 5, 5, 5]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
+  - State [1, 2, 2, 2, 2]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
+  - State [2, 2, 2, 2, 2]
+    - Unexplored Actions: {0}
+    - Explored Actions: set()
+    - Fixing Action: 0
+[END OF STACK INFO]
+"""
+
+stack_info_2 = """
+[STACK INFO] Current State Stack (Top -> Bottom):
+  - State [0, 4, 4, 4, 5]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
+  - State [1, 4, 4, 4, 2]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
+  - State [2, 4, 4, 4, 2]
+    - Unexplored Actions: {0}
+    - Explored Actions: set()
+    - Fixing Action: 0
+[END OF STACK INFO]
+"""
 
 
 def sample_settings(fixed_ids, failed_ids, all_combs):
@@ -146,7 +179,15 @@ def self_play(
         # Fix action for simulation
         if is_fix:
             store_candidates(
-                opt.rounds, dfs_tracker, players, states, policies, actions, StateClass.Lost.value, candidates
+                opt.rounds,
+                dfs_tracker,
+                players,
+                states,
+                policies,
+                actions,
+                StateClass.Lost.value,
+                setting_id,
+                candidates,
             )
 
         if any(r < 0 for r in rewards):
@@ -211,11 +252,18 @@ def main():
     v = Verifier(16, all_combs, freezer)
 
     # Init StateActionStack
+    start_setting_id = None
+    version = stack_info_2
     dfs_tracker = StateActionStack()
-
+    dfs_tracker.load_from_stack_info(version)
+    if version == stack_info_1:
+        start_setting_id = 0
+    elif version == stack_info_2:
+        start_setting_id = 5441
+    dfs_tracker.lock_all_states(start_setting_id)
     value_buffer = []
     policy_buffer = []
-    buffer_size = 10000
+    buffer_size = 1000
     best_failed = len(all_combs)
     need_to_unfix_cnt = 0
     iter_idx = 0
@@ -228,7 +276,7 @@ def main():
     else:
         failed_cases = range(len(all_combs))
 
-    seed = 15
+    seed = 19970127
     random.seed(seed)
     print(f"random seed: {seed}")
 

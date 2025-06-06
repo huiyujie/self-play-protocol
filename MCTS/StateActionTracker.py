@@ -16,12 +16,28 @@ class StateActionStack:
         self._last_popped_state: Optional[StateType] = None  # Track last popped state
 
         self.state_to_input_ids = defaultdict(set)  # Track all input id that may lead to this fixed state
+        self.locked_map = set()  # States that are locked at beginning and can never be unfixed
 
     def record_state(self, state, input_id):
         if isinstance(state, list):
             state = str(state)
         self.state_to_input_ids[state].add(input_id)
         print(f"[RECORD STATE] {state}, input_id: {input_id}")
+
+    def lock_all_states(self, start_setting_id):
+        """
+        Lock all states at the beginning of the game.
+        These states cannot be unfixed later.
+        """
+        for state in self.stack:
+            self.locked_map.add(state)
+            self.record_state(state, start_setting_id)
+            print(f"[LOCK STATE] {state} is locked.")
+
+    def is_locked(self, state):
+        if isinstance(state, list):
+            state = str(state)
+        return state in self.locked_map
 
     def update_record(self, input_id, reached_states):
         """
