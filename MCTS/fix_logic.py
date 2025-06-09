@@ -12,6 +12,9 @@ class FixCandidates:
     alive_nodes: int
     setting_id: int
 
+    def __str__(self):
+        return f"FixCandidates(state={self.state}, actions={self.actions})"
+
 
 def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
     """
@@ -70,15 +73,7 @@ def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, l
 
 
 def store_candidates(
-    num_round,
-    dfs_tracker,
-    players,
-    states,
-    policy_outputs,
-    actions,
-    lost_value,
-    setting_id,
-    candidates: list[FixCandidates],
+    num_round, dfs_tracker, players, states, policy_outputs, actions, lost_value, setting_id, candidates: list[FixCandidates]
 ):
     """
     Fix actions to some specific states that meet criteria
@@ -98,10 +93,9 @@ def store_candidates(
     for r_idx, p_idx in index_pairs:
         if actions[r_idx][p_idx] is lost_value:
             continue
-        candidate = fix_close_prob(
-            dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx], r_idx, lost_value, setting_id
-        )
+        candidate = fix_close_prob(dfs_tracker, states[r_idx][p_idx], policy_outputs[r_idx][p_idx], r_idx, lost_value, setting_id)
         if candidate:
+            print(f"Found candidate: {candidate}")
             candidates.append(candidate)
 
 
@@ -126,11 +120,7 @@ def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, ac
         for i in range(players):
             if actions[round][i] is lost_value:
                 continue
-            if (
-                rewards[i] < 0
-                and dfs_tracker.is_fixed(states[round][i])
-                and not dfs_tracker.is_locked(states[round][i])
-            ):
+            if rewards[i] < 0 and dfs_tracker.is_fixed(states[round][i]) and not dfs_tracker.is_locked(states[round][i]):
                 unfix_states.add(hash_observation(states[round][i]))
 
     fixed_action = []

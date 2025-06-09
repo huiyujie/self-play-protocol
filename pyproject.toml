@@ -1,5 +1,5 @@
 [tool.ruff]
-line-length = 120  # Adjust line length as needed
+line-length = 130  # Adjust line length as needed
 
 [tool.ruff.format]
 # Allow function calls to stay on a single line if they fit

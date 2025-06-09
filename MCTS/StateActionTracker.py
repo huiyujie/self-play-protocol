@@ -24,14 +24,19 @@ class StateActionStack:
         self.state_to_input_ids[state].add(input_id)
         print(f"[RECORD STATE] {state}, input_id: {input_id}")
 
-    def lock_all_states(self, start_setting_id):
+    def print_track_info(self):
+        for state, input_ids in self.state_to_input_ids.items():
+            print(f"[TRACK INFO] State: {state}, setting_ids: {input_ids}")
+
+    def lock_all_states(self, start_setting_id=None):
         """
         Lock all states at the beginning of the game.
         These states cannot be unfixed later.
         """
         for state in self.stack:
             self.locked_map.add(state)
-            self.record_state(state, start_setting_id)
+            if start_setting_id:
+                self.record_state(state, start_setting_id)
             print(f"[LOCK STATE] {state} is locked.")
 
     def is_locked(self, state):

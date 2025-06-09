@@ -9,10 +9,10 @@ class CrashInfo:
     """
 
     def __init__(self, crash, alive, receive, round):
-        self.crash = crash  # New crashed nodes at this round
-        self.alive = alive  # Alive nodes after new node crashed at this round
-        self.receive = receive  # Receive or not receive of the alive nodes from new crashed nodes
-        self.round = round  # 0-based round
+        self.crash: list = crash  # New crashed nodes at this round
+        self.alive: list = alive  # Alive nodes after new node crashed at this round
+        self.receive: tuple = receive  # Receive or not receive of the alive nodes from new crashed nodes
+        self.round: int = round  # 0-based round
 
     def __str__(self):
         return f"round: {self.round}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
