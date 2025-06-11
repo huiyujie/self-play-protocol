@@ -4,15 +4,13 @@ import time
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from MCTS import MCTS
 from util import get_input_dim
-from Enviroment import EnvManager
-from model import AlphaNet
 from typing import List
 from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 from utils import parse_arg
+from filter_combs import filter_combs
 
 
 def evaluate(opt, all_combs):
@@ -23,7 +21,7 @@ def evaluate(opt, all_combs):
         print(all_combs[test_list[0]])
         num_process = 1
     else:
-        test_list = all_combs_id
+        test_list = filter_combs([0, 2**opt.players - 1], [1, 2, 2, 2, 2], all_combs, lost_value=4)
         num_process = 8
 
     v = Verifier(num_process, all_combs, freezer)

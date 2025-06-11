@@ -26,16 +26,11 @@ else:
 
 def parse_arg():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--players", type=int, default=3, help="number of players")
-    parser.add_argument("--rounds", type=int, default=2, help="number of rounds")
+    parser.add_argument("--players", type=int, required=True, default=3, help="number of players")
+    parser.add_argument("--rounds", type=int, required=True, default=2, help="number of rounds")
     parser.add_argument("--save_dir", type=str, help="path to save the model")
     parser.add_argument("--load_dir", type=str, help="path to load the model")
-    parser.add_argument("--collect_iter", type=int, default=10000, help="number of iterations to collect data")
-    parser.add_argument("--iteration", type=int, default=30000, help="number of iterations to train")
-    parser.add_argument("--num_episodes", type=int, default=6000, help="number of episodes to collect data")
-    parser.add_argument(
-        "--protocol", type=str, default="primary_backup", help="protocol type", choices=SUPPORT_PROTOCOLS
-    )
+    parser.add_argument("--protocol", type=str, default="primary_backup", help="protocol type", choices=SUPPORT_PROTOCOLS)
     parser.add_argument(
         "--math_fn",
         type=str,
@@ -43,7 +38,7 @@ def parse_arg():
         choices=["sum", "min_idx", "max_idx"],
     )
     parser.add_argument(
-        "--model", type=str, help="choose model (MLP or Transformer)", choices=["mlp", "transformer"], default="mlp"
+        "--model_type", type=str, required=True, help="choose model (MLP or Transformer)", choices=["mlp", "transformer"]
     )
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
@@ -240,8 +235,7 @@ def evenly_distributed_crash_with_survival(alive_nodes):
 
     # Get all non-empty crash scenarios except total failure
     crash_scenarios = [
-        set(subset)
-        for subset in itertools.chain.from_iterable(itertools.combinations(alive_nodes, r) for r in range(n))
+        set(subset) for subset in itertools.chain.from_iterable(itertools.combinations(alive_nodes, r) for r in range(n))
     ]
 
     # Select one scenario uniformly at random

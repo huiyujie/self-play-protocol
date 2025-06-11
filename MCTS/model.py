@@ -1,16 +1,17 @@
 import os
 import numpy as np
 import tensorflow as tf
+import keras_nlp
 from tensorflow.keras import regularizers  # type: ignore
 from tensorflow.keras.models import Model  # type: ignore
-from tensorflow.keras.layers import Input, Dense  # type: ignore
+from tensorflow.keras.layers import Input, Dense, GlobalAveragePooling1D  # type: ignore
 from tensorflow.keras.optimizers import Adam
 
 from utils import hash_observation, log  # type: ignore
 
 
 class AlphaNet:
-    def __init__(self, input_dim, output_dim):
+    def __init__(self, input_dim, output_dim, type="mlp"):
         self.input_dim = input_dim
         self.output_dim = output_dim
         self.hidden_sizes = [128, 64, 32]
@@ -19,7 +20,12 @@ class AlphaNet:
         self.policy_map = {}  # policy network
 
         self.value_model = self._build_value_model()
-        self.policy_model = self._build_policy_model()
+        if type == "mlp":
+            self.policy_model = self._build_policy_model()
+        elif type == "transformer":
+            self.policy_model = self._build_transformer_policy_model()
+        else:
+            raise ValueError(f"Unsupported model type: {type}")
 
     def policy_head(self, x):
         x = Dense(
@@ -47,24 +53,14 @@ class AlphaNet:
         inputs = Input(shape=(self.input_dim + 1,), name="input")
         for i, hidden_size in enumerate(self.hidden_sizes):
             if i == 0:
-                x = Dense(
-                    hidden_size,
-                    activation="relu",
-                    name="dense_0",
-                    kernel_initializer="glorot_uniform",
-                )(inputs)
+                x = Dense(hidden_size, activation="relu", name="dense_0", kernel_initializer="glorot_uniform")(inputs)
             else:
-                x = Dense(
-                    hidden_size,
-                    activation="relu",
-                    name=f"dense_{i}",
-                    kernel_initializer="glorot_uniform",
-                )(x)
+                x = Dense(hidden_size, activation="relu", name=f"dense_{i}", kernel_initializer="glorot_uniform")(x)
 
         x = self.value_head(x)
         model = Model(inputs=inputs, outputs=x)
         model.compile(
-            loss=tf.keras.losses.Huber(delta=0.5), # Try huber loss since conflicting rewards
+            loss=tf.keras.losses.Huber(delta=0.5),  # Try huber loss since conflicting rewards
             optimizer=Adam(learning_rate=self.learning_rate),
         )
         return model
@@ -73,32 +69,51 @@ class AlphaNet:
         inputs = Input(shape=(self.input_dim,), name="input")
         for i, hidden_size in enumerate(self.hidden_sizes):
             if i == 0:
-                x = Dense(
-                    hidden_size,
-                    activation="relu",
-                    name="dense_0",
-                    kernel_initializer="glorot_uniform",
-                )(inputs)
+                x = Dense(hidden_size, activation="relu", name="dense_0", kernel_initializer="glorot_uniform")(inputs)
             else:
-                x = Dense(
-                    hidden_size,
-                    activation="relu",
-                    name=f"dense_{i}",
-                    kernel_initializer="glorot_uniform",
-                )(x)
+                x = Dense(hidden_size, activation="relu", name=f"dense_{i}", kernel_initializer="glorot_uniform")(x)
 
         x = self.policy_head(x)
         model = Model(inputs=inputs, outputs=x)
 
         def custom_loss(y_true, logits):
-            return tf.reduce_mean(
-                tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits)
-            )
+            return tf.reduce_mean(tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits))
 
-        model.compile(
-            loss=custom_loss,
-            optimizer=Adam(learning_rate=self.learning_rate),
-        )
+        model.compile(loss=custom_loss, optimizer=Adam(learning_rate=self.learning_rate))
+        return model
+
+    def _build_transformer_policy_model(self):
+        inputs = Input(shape=(self.input_dim,), name="input")
+        # TODO: avoid hardcoding these 2 values
+        round_offset = 7
+        one_hot_length = 4  # Calculated by the range of possible values after shifting round number
+        round_number = inputs[:, 0] + round_offset  # shape: [batch_size]
+        rest_states = inputs[:, 1:]  # shape: [batch_size, sequence_length - 1]
+
+        # Reconstruct input with shifted round number
+        shifted_inputs = tf.concat([tf.expand_dims(round_number, axis=1), rest_states], axis=1)  # [batch_size, sequence_length]
+        x = tf.cast(shifted_inputs, tf.int32)
+
+        # One-hot encoding
+        x = tf.one_hot(x, depth=one_hot_length)  # shape: [batch_size, sequence_length, one_hot_length]
+
+        # Transformer hidden_dim must match vocab_size to accept direct input
+        x = keras_nlp.layers.TransformerEncoder(intermediate_dim=one_hot_length * 4, num_heads=4)(
+            x
+        )  # shape: [batch_size, sequence_length, intermediate_dim]
+
+        # Average pooling over the sequence length dimension
+        x = GlobalAveragePooling1D()(x)  # shape: [batch_size, intermediate_dim]
+
+        # Final linear layer to get logits for each action
+        x = Dense(self.output_dim, activation="linear")(x)  # shape: [batch_size, num_actions]
+
+        model = Model(inputs=inputs, outputs=x)
+
+        def custom_loss(y_true, logits):
+            return tf.reduce_mean(tf.nn.softmax_cross_entropy_with_logits(labels=y_true, logits=logits))
+
+        model.compile(loss=custom_loss, optimizer=Adam(learning_rate=self.learning_rate))
         return model
 
     # This function is deprecated but leave it here for reference in case
@@ -115,10 +130,7 @@ class AlphaNet:
 
         model = Model(inputs=inputs, outputs=[vh, ph])
         model.compile(
-            loss={
-                "value_head": "mean_squared_error",
-                "policy_head": tf.nn.softmax_cross_entropy_with_logits,
-            },
+            loss={"value_head": "mean_squared_error", "policy_head": tf.nn.softmax_cross_entropy_with_logits},
             optimizer=Adam(learning_rate=self.learning_rate),
             loss_weights={"value_head": 0.5, "policy_head": 0.5},
         )
@@ -130,11 +142,7 @@ class AlphaNet:
     def predict_all_values(self, state, action_space):
         all_values = []
         for a in range(action_space):
-            value_states = np.append(
-                np.array(state).reshape(1, -1),
-                [[a]],
-                axis=1,
-            )
+            value_states = np.append(np.array(state).reshape(1, -1), [[a]], axis=1)
             hashed_state = hash_observation(value_states)
             if hashed_state in self.value_map:
                 value = self.value_map[hashed_state]
@@ -159,38 +167,20 @@ class AlphaNet:
         return policy
 
     def train_value(self, value_buffer, epochs):
-        value_states, values, actions = list(
-            zip(*[value_buffer[i] for i in range(len(value_buffer))])
-        )
+        value_states, values, actions = list(zip(*[value_buffer[i] for i in range(len(value_buffer))]))
         value_states = np.array(value_states)
         values = np.array(values)
         actions = np.array(actions)
         value_states = np.hstack((value_states, actions.reshape(-1, 1)))
         print("Train value model")
-        self.value_model.fit(
-            value_states,
-            values,
-            epochs=epochs,
-            verbose=2,
-            validation_split=0,
-            batch_size=32,
-        )
+        self.value_model.fit(value_states, values, epochs=epochs, verbose=2, validation_split=0, batch_size=32)
 
     def train_policy(self, policy_buffer, epochs):
-        policy_states, policies = list(
-            zip(*[policy_buffer[i] for i in range(len(policy_buffer))])
-        )
+        policy_states, policies = list(zip(*[policy_buffer[i] for i in range(len(policy_buffer))]))
         policy_states = np.array(policy_states)
         policies = np.array(policies)
         print("Train policy model")
-        self.policy_model.fit(
-            policy_states,
-            policies,
-            epochs=epochs,
-            verbose=2,
-            validation_split=0,
-            batch_size=32,
-        )
+        self.policy_model.fit(policy_states, policies, epochs=epochs, verbose=2, validation_split=0, batch_size=32)
 
     def train(self, value_buffer, policy_buffer, epochs):
         # self.train_value(value_buffer, epochs)

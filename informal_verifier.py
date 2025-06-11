@@ -107,6 +107,7 @@ def get_action(state, cache, round: int):
 def launch_verify(
     p_id,
     q_network,
+    model_type,
     input_size,
     freezer,
     all_combs,
@@ -137,7 +138,7 @@ def launch_verify(
     StateClass = import_states(protocol)
     env_mgr = EnvManager(players, protocol, num_round, history, encode_id)
 
-    curr_model = AlphaNet(input_size, get_action_space(protocol))
+    curr_model = AlphaNet(input_size, get_action_space(protocol), model_type)
 
     if not is_gt:
         curr_model.load(q_network)
@@ -166,12 +167,7 @@ def launch_verify(
                         update_map(env_mgr.get_states(p_idx), action, None, state_action_cache, zero_based_round)
                     else:
                         action = take_action(
-                            env_mgr.get_states(p_idx),
-                            curr_model,
-                            state_action_cache,
-                            zero_based_round,
-                            num_round,
-                            verbose,
+                            env_mgr.get_states(p_idx), curr_model, state_action_cache, zero_based_round, num_round, verbose
                         )
                 actions.append(action)
             log(this_func, 2, f"action selected: {actions}")
@@ -217,13 +213,12 @@ class Verifier:
         self.pool.join()
 
 
-def sequential_verify(
-    opt, q_network, input_size, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose
-):
+def sequential_verify(opt, q_network, input_size, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose):
     this_func = "sequential_verify"
     failed = launch_verify(
         0,
         q_network,
+        opt.model_type,
         input_size,
         verifier.freezer,
         all_combs,
@@ -256,6 +251,7 @@ def parallel_verify(
             (
                 i,
                 q_network,
+                opt.model_type,
                 input_size,
                 verifier.freezer,
                 all_combs,
@@ -286,17 +282,7 @@ def parallel_verify(
 
 
 def informal_verify(
-    opt,
-    q_network,
-    input_size,
-    verifier,
-    all_combs,
-    combs_id,
-    num_process,
-    is_testall,
-    is_log,
-    is_verbose=False,
-    is_gt=False,
+    opt, q_network, input_size, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose=False, is_gt=False
 ):
     return parallel_verify(
         opt, q_network, input_size, verifier, all_combs, combs_id, num_process, is_testall, is_log, is_verbose, is_gt
