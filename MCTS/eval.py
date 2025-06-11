@@ -21,7 +21,7 @@ def evaluate(opt, all_combs):
         print(all_combs[test_list[0]])
         num_process = 1
     else:
-        test_list = filter_combs([0, 2**opt.players - 1], [1, 2, 2, 2, 2], all_combs, lost_value=4)
+        test_list = all_combs_id
         num_process = 8
 
     v = Verifier(num_process, all_combs, freezer)
