@@ -76,7 +76,7 @@ class StateActionStack:
             return False
 
         if state in self.stack:
-            raise ValueError(f"State {state} already exists in the stack.")
+            return False
         if state not in self.explored:
             self.explored[state] = set()  # Initialize explored actions
         if state not in self.unexplored:

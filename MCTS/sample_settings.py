@@ -34,14 +34,27 @@ def sample_settings(fixed_ids, failed_ids, all_combs):
     return setting_id, all_combs[setting_id]
 
 
-def sample_settings_from_combs(combs_id, all_combs):
+def sample_settings_from_combs(combs_id, failed_ids, all_combs):
     """
     Sample a setting from the provided combinations.
     """
     if not combs_id:
         raise ValueError("No combinations provided to sample from.")
 
-    setting_id = random.choice(combs_id)
-    print(f"setting ID: {setting_id}")
+    r = random.random()
+    if r < 0.5:
+        # 50%: pick from combs_id
+        pool = combs_id
+        label = "combs_id"
+    else:
+        # 50%: pick from all_combs
+        pool = failed_ids
+        label = "failed_ids"
+
+    if not pool:
+        pool = combs_id
+
+    setting_id = random.choice(pool)
+    print(f"pick setting from {label}, setting_id: {setting_id}")
 
     return setting_id, all_combs[setting_id]
