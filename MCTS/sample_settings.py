@@ -42,7 +42,7 @@ def sample_settings_from_combs(combs_id, failed_ids, all_combs):
         raise ValueError("No combinations provided to sample from.")
 
     r = random.random()
-    if r < 0.5:
+    if r < 0.3:
         # 50%: pick from combs_id
         pool = combs_id
         label = "combs_id"

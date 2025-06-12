@@ -86,7 +86,7 @@ class AlphaNet:
         inputs = Input(shape=(self.input_dim,), name="input")
         # TODO: avoid hardcoding these 2 values
         round_offset = 7
-        one_hot_length = 4  # Calculated by the range of possible values after shifting round number
+        one_hot_length = 10  # Calculated by the range of possible values after shifting round number
         round_number = inputs[:, 0] + round_offset  # shape: [batch_size]
         rest_states = inputs[:, 1:]  # shape: [batch_size, sequence_length - 1]
 
