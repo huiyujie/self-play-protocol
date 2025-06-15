@@ -83,7 +83,7 @@ class AlphaNet:
         return model
 
     def _build_transformer_policy_model(self):
-        inputs = Input(shape=(self.input_dim,), name="input")
+        inputs = Input(shape=(None,), name="input")
         # TODO: avoid hardcoding these 2 values
         round_offset = 7
         one_hot_length = 10  # Calculated by the range of possible values after shifting round number
@@ -97,8 +97,7 @@ class AlphaNet:
         # One-hot encoding
         x = tf.one_hot(x, depth=one_hot_length)  # shape: [batch_size, sequence_length, one_hot_length]
 
-        # Transformer hidden_dim must match vocab_size to accept direct input
-        x = keras_nlp.layers.TransformerEncoder(intermediate_dim=one_hot_length * 4, num_heads=4)(
+        x = keras_nlp.layers.TransformerEncoder(intermediate_dim=one_hot_length * 4, num_heads=2)(
             x
         )  # shape: [batch_size, sequence_length, intermediate_dim]
 

@@ -62,3 +62,6 @@ no hisotry:
 
 - pb_4p_v0.0: encode round number rather than node id. (pb_4p_v0.0_433_best)
 - pb_4p_v1.0: no node id, with minimax-style design, not good.
+
+- pb_4p_tran_v0.*/v1.*: transformer + stage sampling
+- pb_4p_tran_v2.*: Same, but remove input dimension limitation

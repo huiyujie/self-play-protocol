@@ -60,7 +60,7 @@ def main():
 
     # Init model
     input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
-    curr_model = AlphaNet(input_size, get_action_space(opt.protocol))
+    curr_model = AlphaNet(input_size, get_action_space(opt.protocol), opt.model_type)
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
@@ -84,7 +84,7 @@ def main():
     init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
     mcts = MCTS(curr_model, players, setting.get_crash_info(0), init_key, opt.protocol)
     while not env_mgr.is_done():
-        action, pi_target = mcts.execute(env_mgr, dfs_tracker, 2000)
+        action, pi_target = mcts.execute(env_mgr, dfs_tracker)
         for i in range(players):
             if action[i] == StateClass.Lost.value:
                 continue
