@@ -67,7 +67,7 @@ def get_action_space(protocol):
     elif protocol == "distributed_locking":
         return 2
     elif protocol == "atomic_commit":
-        return 3
+        return 4
     else:
         raise ValueError(f"Protocol {protocol} not supported")
 

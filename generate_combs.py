@@ -117,9 +117,9 @@ def dfs_create_crash_info(
 
 
 # This function is exposed to other code to generate all Info
-def generate_all_combs(players, num_round):
+def generate_all_combs(initials, players, num_round):
     all_combs = []
-    all_initials = range(2**players)
+    all_initials = initials
     raw_combs = []
     recursive_get_combintaions(range(players), 1, num_round, None, raw_combs)
     for init_states in all_initials:
@@ -166,4 +166,7 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 
 
 if __name__ == "__main__":
-    all_combs = generate_all_combs(players=4, num_round=3)
+    all_combs = generate_all_combs(players=5, num_round=4)
+    for i, comb in enumerate(all_combs):
+        print(i)
+        print(comb)

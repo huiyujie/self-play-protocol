@@ -37,20 +37,20 @@ class EnvManager:
             }  # Set action range for different rounds
 
         elif protocol == "distributed_locking":
-            self.envs = [
-                DistributedLockingEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)
-            ]
+            self.envs = [DistributedLockingEnv(players, i, num_rounds, self.multi_sm, is_training=True) for i in range(players)]
             self.all_actions = [DLState.Enter.value, DLState.NoEnter.value]
             self.actions_per_round = {0: self.all_actions}
 
         elif protocol == "atomic_commit":
             self.envs = [
-                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, is_training=True)
+                AtomicCommitEnv(players, i, num_rounds, self.multi_sm, is_history, encode_id, is_training=True)
                 for i in range(players)
             ]
             self.all_actions = [action.value for action in list(ACState)[: self.action_space]]
-            self.actions_per_round = {i: self.all_actions for i in range(num_rounds)}
             self.lost_action = ACState.Lost.value
+            self.actions_per_round = {
+                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
+            }  # Set action range for different rounds
 
         self._backup = {}
 

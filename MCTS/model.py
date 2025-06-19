@@ -11,9 +11,10 @@ from utils import hash_observation, log  # type: ignore
 
 
 class AlphaNet:
-    def __init__(self, input_dim, output_dim, type="mlp"):
+    def __init__(self, input_dim, output_dim, num_rounds, type="mlp"):
         self.input_dim = input_dim
         self.output_dim = output_dim
+        self.num_rounds = num_rounds  # Used for transformer model
         self.hidden_sizes = [128, 64, 32]
         self.learning_rate = 0.001
         self.value_map = {}  # value network
@@ -85,8 +86,16 @@ class AlphaNet:
     def _build_transformer_policy_model(self):
         inputs = Input(shape=(None,), name="input")
         # TODO: avoid hardcoding these 2 values
+        """
+        This model can accept inputs with various sequence lengths. But the one_hot_length has to be fixed.
+        one_hot_length has to be dividable by num_heads, otherwise input after one_hot will be truncated.
+        Set one_hot_length = round_offset + self.num_rounds + 1 becuase:
+        we have 7 (states) + self.num_rounds (rounds) possible values in input. 
+        +1 is for the zero padding in one-hot encoding to make input dividable by num_heads in Transformer
+        """
         round_offset = 7
-        one_hot_length = 10  # Calculated by the range of possible values after shifting round number
+        # Calculated by the range of possible values after shifting round number
+        one_hot_length = round_offset + self.num_rounds + 1
         round_number = inputs[:, 0] + round_offset  # shape: [batch_size]
         rest_states = inputs[:, 1:]  # shape: [batch_size, sequence_length - 1]
 
@@ -192,7 +201,7 @@ class AlphaNet:
 
     def load(self, path):
         """Load model weight"""
-        self.value_model.load_weights(os.path.join(path, "value"))
+        # self.value_model.load_weights(os.path.join(path, "value"))
         self.policy_model.load_weights(os.path.join(path, "policy"))
 
     def load_policy_model(self, path):

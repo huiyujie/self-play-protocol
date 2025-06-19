@@ -50,7 +50,7 @@ def main():
     if opt.protocol == "distributed_locking":
         all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
     else:
-        all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
+        all_combs: List[Info] = generate_all_combs(range(2**opt.players), opt.players, opt.rounds)
     pass_all, failed_cases = evaluate(opt, all_combs)
     print(f"pass_all: {pass_all}")
     print(f"failed_cases: {len(failed_cases)}")

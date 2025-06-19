@@ -138,7 +138,7 @@ def launch_verify(
     StateClass = import_states(protocol)
     env_mgr = EnvManager(players, protocol, num_round, history, encode_id)
 
-    curr_model = AlphaNet(input_size, get_action_space(protocol), model_type)
+    curr_model = AlphaNet(input_size, get_action_space(protocol), num_round, model_type)
 
     if not is_gt:
         curr_model.load(q_network)

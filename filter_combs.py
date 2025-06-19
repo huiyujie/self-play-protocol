@@ -37,13 +37,33 @@ def filter_combs(initials, state, all_combs: list[Info], lost_value):
                 filtered_combs.append(i)
             else:
                 prev_info: CrashInfo = comb.get_crash_info(round - 1)
-                if is_subset(alive_nodes, prev_info.alive): # If received msg from other nodes -> those nodes must be alive in previous round
+                if is_subset(
+                    alive_nodes, prev_info.alive
+                ):  # If received msg from other nodes -> those nodes must be alive in previous round
                     if crashed_nodes:
                         if is_subset(crashed_nodes, acc_crashed_nodes):
                             filtered_combs.append(i)
                     else:
                         filtered_combs.append(i)
 
+    return filtered_combs
+
+
+def filter_combs_by_initial_and_round(initials, round, players, all_combs: list[Info]):
+    """
+    Filter all combinations based on initial state and round.
+    Guarantee that all nodes are alive in previous round (round - 1).
+    """
+    filtered_combs = []
+    for i, comb in enumerate(all_combs):
+        if comb.get_init() in initials:
+            if round == 0:
+                filtered_combs.append(i)
+                continue
+            else:
+                prev_info: CrashInfo = comb.get_crash_info(round - 1)
+                if len(prev_info.alive) == players:  # Means all node are alive in previous round
+                    filtered_combs.append(i)
     return filtered_combs
 
 

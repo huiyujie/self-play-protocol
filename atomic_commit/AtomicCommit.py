@@ -31,7 +31,7 @@ def reset_envs(envs, players, input=None):
         env.initial_states = initial_states[:]
         env.state_machine.set_initial(initial_states[i])
 
-    return insert_failure(envs, initial_states, 1, envs[0].encode_history, input)
+    return insert_failure(envs, initial_states, 1, envs[0].encode_history, envs[0].encode_id, input.get_crash_info(0))
 
 
 def step_envs(envs, actions, players, input=None):
@@ -52,10 +52,10 @@ def step_envs(envs, actions, players, input=None):
             # env.states = actions[:]
             env._done = True
     else:
-        return insert_failure(envs, actions[:], current_round + 1, envs[0].encode_history, input)
+        return insert_failure(envs, actions[:], current_round + 1, envs[0].encode_history, envs[0].encode_id, input)
 
 
-def insert_failure(envs, input_states, round, history, input=None):
+def insert_failure(envs, input_states, round, history, encode_id, input=None):
     this_func = f"AC: insert_failure, round{round}"
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
@@ -65,7 +65,7 @@ def insert_failure(envs, input_states, round, history, input=None):
     # Randomly select crashed nodes
     new_crashed_nodes = evenly_distributed_crash_with_survival(alive_nodes)
     if input is not None:
-        crash, alive, r_comb = input.get_crash_info(round)
+        crash, alive, r_comb = input.get_info()
         new_crashed_nodes = crash
     log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
@@ -109,9 +109,15 @@ def insert_failure(envs, input_states, round, history, input=None):
     # Insert history states of each node and update node state
     for i, env in enumerate(envs):
         if history:
-            env.states = [i] + insert_history(env, env.states)
+            if encode_id:
+                env.states = [i] + [round - 1] + insert_history(env, env.states)
+            else:
+                env.states = [round - 1] + insert_history(env, env.states)
         else:
-            env.states = [i] + env.states
+            if encode_id:
+                env.states = [i] + [round - 1] + env.states
+            else:
+                env.states = [round - 1] + env.states
 
     # Update crash_nodes
     crash_nodes.update(set(new_crashed_nodes))

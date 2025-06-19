@@ -8,47 +8,28 @@ from typing import List
 # Add the project root directory to sys.path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Timer import Timer
-import tensorflow as tf
 import random
 import numpy as np
-import multiprocessing
 from multiprocessing import Pool
 from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
-from fix_logic import fix_specific, select_candidate_to_fix, store_candidates, unfix
-from util import extract_critical_settings, get_input_dim, softmax
+from fix_info import *
+from fix_logic import select_candidate_to_fix, store_candidates, unfix
+from util import get_input_dim, softmax
 from model import AlphaNet
-from utils import hash_observation, log, parse_arg
-from primary_backup.State import State
+from utils import log, parse_arg
 from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
 from StateActionTracker import StateActionStack
 from sample_settings import sample_settings_from_combs
-from filter_combs import filter_combs, filter_combs_by_initial_states
+from filter_combs import filter_combs, filter_combs_by_initial_and_round, filter_combs_by_initial_states
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 # os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 # tf.get_logger().setLevel("ERROR")
 
 np.set_printoptions(precision=3, suppress=True)
-stack_info_1 = """
-[STACK INFO] Current State Stack (Top -> Bottom):
-  - State [2, 2, 2, 2, 2]
-    - Unexplored Actions: {0}
-    - Explored Actions: set()
-    - Fixing Action: 0
-  - State [1, 2, 2, 2, 2]
-    - Unexplored Actions: {2}
-    - Explored Actions: set()
-    - Fixing Action: 2
-  - State [0, 5, 5, 5, 5]
-    - Unexplored Actions: {2}
-    - Explored Actions: set()
-    - Fixing Action: 2
-[END OF STACK INFO]
-"""
 
 
 def prepare_train_data(
@@ -173,11 +154,14 @@ def main():
 
     # Init model
     input_dim = get_input_dim(opt)
-    curr_model = AlphaNet(input_dim, get_action_space(opt.protocol), opt.model_type)
+    curr_model = AlphaNet(input_dim, get_action_space(opt.protocol), opt.rounds, opt.model_type)
+
+    # MCTS simulation sample settings
+    sample_round = opt.rounds - 1  # Use this parameter to control the sampling set size. Start with the last round
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
-        all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
+        all_combs: List[Info] = generate_all_combs([0, 2**opt.players - 1], opt.players, opt.rounds)
     else:
         all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
 
@@ -186,9 +170,8 @@ def main():
     v = Verifier(16, all_combs, freezer)
 
     # Init StateActionStack
-    version = stack_info_1
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(version)
+    dfs_tracker.load_from_stack_info(five_node_pb)
     dfs_tracker.lock_all_states()
     value_buffer = []
     policy_buffer = []
@@ -196,18 +179,17 @@ def main():
     best_failed = len(all_combs)
     iter_idx = 0
 
-    # Get subset_combs that we sample from all combs
-    StateClass = import_states(opt.protocol)
-    subset_combs = filter_combs([0, 2**opt.players - 1], [0, 5, 5, 5, 5], all_combs, lost_value=StateClass.Lost.value)
+    # Get subset_combs that we sample from all combs, start with combinations with single values
+    subset_combs = filter_combs_by_initial_and_round([0, 2**opt.players - 1], sample_round, opt.players, all_combs)
 
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
         _, failed_cases = evaluate(opt, v, input_dim, opt.load_dir, subset_combs)
         failed_cases = subset_combs if len(failed_cases) == 0 else failed_cases
-        best_failed = len(failed_cases)
     else:
         failed_cases = subset_combs
+    best_failed = len(failed_cases)
 
     seed = 19970127
     random.seed(seed)
@@ -267,6 +249,16 @@ def main():
 
             if pass_all:
                 print("All cases passed")
+                print(f"Current simulation set is sampled from round: {sample_round}, total cases: {len(subset_combs)}")
+                if sample_round > 0:
+                    sample_round -= 1
+                    subset_combs = filter_combs_by_initial_and_round(
+                        [0, 2**opt.players - 1], sample_round, opt.players, all_combs
+                    )
+                    print("Increase sample size by one round")
+                else:
+                    print("Increase the sample size to the full set")
+                    subset_combs = range(len(all_combs))
                 failed_cases = subset_combs
         else:
             print(f"Iteration: {iter_idx}, remaining: {len(failed_cases)}")

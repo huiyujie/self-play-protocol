@@ -17,7 +17,8 @@ from multiprocessing import Pool
 from import_functions import get_action_space, import_states
 from Enviroment import EnvManager
 from MCTS import MCTS
-from fix_logic import fix, fix_specific, unfix
+from fix_info import three_node_ac
+from fix_logic import fix_specific, unfix
 from util import softmax
 from model import AlphaNet
 from utils import hash_observation, log, parse_arg
@@ -28,30 +29,6 @@ from StateActionTracker import StateActionStack
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 np.set_printoptions(precision=3, suppress=True)
-stack_info = """
-[STACK INFO] Current State Stack (Top -> Bottom):
-  - State [2, 3, 4, 4, 3]
-    - Unexplored Actions: {0, 1}
-    - Explored Actions: set()
-    - Fixing Action: 0
-  - State [1, 2, 4, 4, 2]
-    - Unexplored Actions: set()
-    - Explored Actions: {2}
-    - Fixing Action: 3
-  - State [1, 4, 2, 4, 2]
-    - Unexplored Actions: {2, 3}
-    - Explored Actions: set()
-    - Fixing Action: 3
-  - State [1, 2, 4, 2, 2]
-    - Unexplored Actions: {2, 3}
-    - Explored Actions: set()
-    - Fixing Action: 3
-  - State [2, 4, 4, 4, 2]
-    - Unexplored Actions: {0, 1}
-    - Explored Actions: set()
-    - Fixing Action: 0
-[END OF STACK INFO]
-"""
 
 
 def main():
@@ -60,7 +37,7 @@ def main():
 
     # Init model
     input_size = opt.players * 2 + 1 if opt.history else opt.players + 1
-    curr_model = AlphaNet(input_size, get_action_space(opt.protocol), opt.model_type)
+    curr_model = AlphaNet(input_size, get_action_space(opt.protocol), opt.rounds, opt.model_type)
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
@@ -70,7 +47,8 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(stack_info)
+    dfs_tracker.load_from_stack_info(three_node_ac)
+    dfs_tracker.lock_all_states()
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
@@ -96,7 +74,7 @@ def main():
         if env_mgr.is_done():
             break
         mcts.update_tree(env_mgr, action, crash_info)
-        break
+        # break
     env_mgr.print_current_states()
     mcts.visualize_tree(mcts.root, 0)
     rewards = env_mgr.get_rewards()
