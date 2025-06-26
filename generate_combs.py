@@ -1,3 +1,5 @@
+import re
+import ast
 import itertools
 import copy
 from typing import List
@@ -49,6 +51,37 @@ class Info:
     def get_init(self):
         assert len(self.crash_infos) == self.num_round
         return self.initial
+
+
+def parse_info_from_string(data: str) -> Info:
+    """
+    Reverse function to generate Info and CrashInfo objects from the given string representation.
+    """
+    # Extract the initial value
+    initial_match = re.search(r"initial: (\d+)", data)
+    if not initial_match:
+        raise ValueError("Invalid data format: 'initial' not found.")
+    initial = int(initial_match.group(1))
+
+    # Extract all rounds
+    round_pattern = r"round: (\d+), crash: (\[.*?\]), alive: (\[.*?\]), receive: (\([^)]*\)(?:,\s*\([^)]*\))*\,?\))"
+    rounds = re.findall(round_pattern, data)
+
+    # Create Info object
+    num_round = len(rounds)
+    info = Info(initial, num_round)
+
+    # Create CrashInfo objects for each round
+    for round_data in rounds:
+        round_num = int(round_data[0])
+        crash = ast.literal_eval(round_data[1])
+        alive = ast.literal_eval(round_data[2])
+        receive = ast.literal_eval(round_data[3])
+
+        crash_info = CrashInfo(crash, alive, receive, round_num)
+        info.add_crash_info(crash_info)
+
+    return info
 
 
 def recursive_get_combintaions(remaining_nodes, round, final_round, cur_result, all_results):
