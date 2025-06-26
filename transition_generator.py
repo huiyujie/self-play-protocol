@@ -1,104 +1,61 @@
-from tf_agents.environments import tf_py_environment
-from MultiSM import MultiStateMachine
-from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
-from informal_verifier import Verifier, informal_verify
-from generate_combs import generate_all_combs
-from utils import parse_arg
-import itertools
-from primary_backup.State import State as PBState
-from distributed_locking.DistributedLockingEnv import DistributedLockingEnv
-from distributed_locking import DistributedLocking
-from math_func.MathEnv import MathEnv
-from math_func import Math
-from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
-from primary_backup import PrimaryBackup
-from checkpoint import load_checkpointer
-from init_agent import init_agent
-from init_network import init_q_net
-from atomic_commit import AtomicCommit
+import logging
 
+logging.getLogger("tensorflow").setLevel(logging.ERROR)
 import os
+import itertools
+import numpy as np
 
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # INFO and WARNING messages are not printed
-import tensorflow as tf
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 
-tf.get_logger().setLevel("INFO")
-
-
-class_map = {
-    "math": (MathEnv, Math),
-    "distributed_locking": (DistributedLockingEnv, DistributedLocking),
-    "primary_backup": (PrimaryBackupEnv, PrimaryBackup),
-    "atomic_commit": (AtomicCommitEnv, AtomicCommit),
-}
+from MCTS.model import AlphaNet
+from MCTS.util import get_input_dim
+from config import CUTOF_INDEX
+from import_functions import get_action_space
+from utils import parse_arg
+from primary_backup.State import State as PBState
 
 
-def generate_pb_transition(players, policy, env, tf_env, log=False):
-    r1 = [PBState.LocalZero.value, PBState.LocalOne.value, PBState.Lost.value]
-    r2 = [
-        PBState.Zero.value,
-        PBState.One.value,
-        PBState.Lost.value,
-        PBState.DoNothing_Zero.value,
-        PBState.DoNothing_One.value,
-    ]
-    round1_comb = list(itertools.product(r1, repeat=players))
-    round2_comb = list(itertools.product(r2, repeat=players))
-    for comb in round1_comb:
-        comb = list(comb)
-        env.states = comb
-        time_step = tf_env.reset()
-        action_step = policy.action(time_step)
-        if log:
-            print(f"{','.join(map(str, comb))}:{int(action_step.action)}")
+def generate_pb_transition(players, model: AlphaNet, protocol, num_rounds, output_file):
+    f = open(output_file, "w")
+    print(f"Generating transitions, and writing to {output_file} ...")
+    action_space = get_action_space(opt.protocol)
+    all_intiial_states = [PBState.LocalOne.value, PBState.LocalZero.value]
+    all_actions = [action.value for action in list(PBState)[:action_space]]
+    # Possible action after each round
+    actions_per_round = {i: all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else all_actions for i in range(num_rounds)}
+    for r in range(num_rounds):
+        # Generate all possible states that every round can appear
+        if r == 0:
+            # can only consists of initial states and lost
+            all_input = list(itertools.product(all_intiial_states + [PBState.Lost.value], repeat=players))
+        else:
+            # can consists of actions_per_round[i] with lost
+            all_input = list(itertools.product(actions_per_round[r - 1] + [PBState.Lost.value], repeat=players))
+            pass
 
-    for comb in round2_comb:
-        comb = list(comb)
-        env.states = comb
-        time_step = tf_env.reset()
-        action_step = policy.action(time_step)
-        if log:
-            print(f"{','.join(map(str, comb))}:{int(action_step.action)}")
+        for input_state in all_input:
+            state = [r] + list(input_state)
+            policy_output = np.squeeze(model.predict_policy(state))
+            if r == num_rounds - 1:  # Last round
+                index = np.argmax(policy_output)
+            else:  # The rounds before the last round
+                index = np.argmax(policy_output[CUTOF_INDEX:]) + CUTOF_INDEX
+            output_str = ",".join(map(str, state)) + ":" + str(index)
+            f.write(output_str + "\n")
 
-
-def generate_from_verifier(opt, agent):
-    all_combs = generate_all_combs(opt.players, opt.rounds)
-    id_input_map = {i: comb for i, comb in enumerate(all_combs)}
-    if opt.test_id is not None:
-        test_list = [opt.test_id]
-    else:
-        test_list = list(id_input_map.keys())
-
-    v = Verifier(8, all_combs)
-
-    res, failed_cases = informal_verify(
-        opt,
-        agent._q_network,
-        v,
-        all_combs,
-        test_list,
-        v.num_process,
-        is_testall=True,
-        is_log=True,
-        is_verbose=opt.verbose,
-        is_gt=False,
-    )
+    f.close()
+    print(f"Transitions generated and saved to {output_file}")
 
 
 if __name__ == "__main__":
     opt = parse_arg()
+    print(opt)
 
-    ProtocolEnv = class_map.get(opt.protocol)[0]
-    Protocol = class_map.get(opt.protocol)[1]
+    input_dim = get_input_dim(opt)
+    curr_model = AlphaNet(input_dim, get_action_space(opt.protocol), opt.rounds, opt.model_type)
+    curr_model.load(opt.load_dir)
 
-    multi_sm = MultiStateMachine(opt.players, opt.protocol)
-    env = ProtocolEnv(opt.players, 0, opt.rounds, multi_sm, is_training=False)
-    tf_env = tf_py_environment.TFPyEnvironment(env)
-
-    q_net = init_q_net(env)
-    agent = init_agent(tf_env, q_net)
-    if opt.load_dir:
-        load_checkpointer(opt.load_dir, agent, log=False)
-
-    # generate_pb_transition(opt.players, agent.policy, env, tf_env, log=True)
-    generate_from_verifier(opt, agent)
+    # Construct output file name
+    model_name = os.path.basename(os.path.normpath(opt.load_dir))
+    output_file = model_name + "_transitions.txt"
+    generate_pb_transition(opt.players, curr_model, opt.protocol, opt.rounds, output_file)
