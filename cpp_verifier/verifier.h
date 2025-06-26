@@ -16,9 +16,11 @@ class SMVerifier {
    private:
     int num_nodes;
     int num_rounds;
-    int encode_id;
+    // flag to indicate whether the node id and round number are encoded in the input
+    bool encode_id = false;
+    bool encode_round = false;
     // flag to indicate whether the history is encoded in the input, no command line argument so far
-    // By default, it is true
+    // By default, it is false
     bool is_history_encoded = false;
     std::string protocol_name;
     std::vector<TransitionZ3Ptr> my_transitions;
@@ -60,7 +62,7 @@ class SMVerifier {
 
    public:
     SMVerifier(const std::vector<std::string>& states, std::string& protocol, int num_node, int num_rounds,
-               const std::string& mode);
+               bool encode_id, bool encode_round);
     ~SMVerifier() = default;
 
     /*

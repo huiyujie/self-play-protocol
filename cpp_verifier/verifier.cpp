@@ -23,11 +23,12 @@ void SMVerifier::build_protocol_mapping() {
 }
 
 SMVerifier::SMVerifier(const std::vector<std::string>& states, std::string& protocol, int num_node, int num_rounds,
-                       const std::string& mode)
+                       bool encode_id, bool encode_round)
     : protocol_name(protocol),
       num_nodes(num_node),
       num_rounds(num_rounds),
-      encode_id(mode != "node_independent" ? 1 : 0),
+      encode_id(encode_id),
+      encode_round(encode_round),
       context(),
       solver(z3::solver(context)),
       state_sort(z3::sort(context)),
@@ -52,16 +53,32 @@ std::vector<TransitionPtr> SMVerifier::read_from_transitions_file(const std::str
         std::vector<std::string> edge = split_string(str, ':');
         std::vector<std::string> inputs = split_string(edge[0], ',');
         std::vector<std::string> comb;
-        int id = 0;
-        if (encode_id == 0) {
-            for (int i = 0; i < inputs.size(); ++i) comb.push_back(value_name_mapping[inputs[i]]);
-        } else {
+        int id = -1;
+        int round = -1;
+        if (encode_id && encode_round) {
+            round = std::stoi(inputs[0]);
+            id = std::stoi(inputs[1]);
+            for (int i = 2; i < inputs.size(); ++i) {
+                comb.push_back(value_name_mapping[inputs[i]]);
+            }
+        } else if (encode_id) {
             id = std::stoi(inputs[0]);
-            for (int i = 1; i < inputs.size(); ++i) comb.push_back(value_name_mapping[inputs[i]]);
+            for (int i = 1; i < inputs.size(); ++i) {
+                comb.push_back(value_name_mapping[inputs[i]]);
+            }
+        } else if (encode_round) {
+            round = std::stoi(inputs[0]);
+            for (int i = 1; i < inputs.size(); ++i) {
+                comb.push_back(value_name_mapping[inputs[i]]);
+            }
+        } else {
+            for (const auto& input : inputs) {
+                comb.push_back(value_name_mapping[input]);
+            }
         }
         std::string action = value_name_mapping[edge[1]];
 
-        TransitionPtr transition = std::make_shared<Transition>(comb, action, id);
+        TransitionPtr transition = std::make_shared<Transition>(comb, action, id, round);
         transitions.push_back(transition);
     }
     return transitions;
@@ -74,8 +91,11 @@ void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) 
             tran_z3->combs.push_back(get_type(s));
         }
         tran_z3->action = get_type(tran->edge);
-        if (encode_id == 1) {
+        if (encode_id) {
             tran_z3->id = tran->id;
+        }
+        if (encode_round) {
+            tran_z3->round = tran->round;
         }
         my_transitions.push_back(tran_z3);
     }
@@ -231,19 +251,13 @@ z3::expr_vector SMVerifier::take_action(const std::vector<z3::expr_vector>& curr
     }
 
     for (int i = 0; i < num_nodes; ++i) {
-        if (encode_id == 1) {
-            std::stringstream name;
-            name << "n" << round << "_nid" << i;
-            z3::expr nid = context.int_const(name.str().c_str());
-            constrains.push_back(nid == i);
-        }
-
         for (int j = 0; j < my_transitions.size(); ++j) {
             TransitionZ3Ptr tran = my_transitions[j];
 
             // match input states to transition lists
             z3::expr_vector match_states(context);
-            if (encode_id == 1) match_states.push_back(tran->id == context.int_val(i));
+            if (encode_id) match_states.push_back(tran->id == context.int_val(i));
+            if (encode_round) match_states.push_back(tran->round == context.int_val(round));
             for (int k = 0; k < curr_states[i].size(); ++k) {
                 if (is_history_encoded) {
                     match_states.push_back(tran->combs[k * 2] == curr_states[i][k]);
