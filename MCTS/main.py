@@ -161,7 +161,7 @@ def main():
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
-        all_combs: List[Info] = generate_all_combs([0, 2**opt.players - 1], opt.players, opt.rounds)
+        all_combs: List[Info] = generate_all_combs(range(2**opt.players), opt.players, opt.rounds)
     else:
         all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
 
@@ -171,7 +171,7 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(five_node_pb)
+    dfs_tracker.load_from_stack_info(four_node_pb)
     dfs_tracker.lock_all_states()
     value_buffer = []
     policy_buffer = []
@@ -191,10 +191,12 @@ def main():
         failed_cases = subset_combs
     best_failed = len(failed_cases)
 
-    seed = 19970127
-    random.seed(seed)
-    print(f"random seed: {seed}")
+    # seed = 19970127
+    # random.seed(seed)
+    # print(f"random seed: {seed}")
 
+    is_full_set = False
+    start = time.time()
     while len(failed_cases) > 0:
         if iter_idx == opt.pre_train:
             policy_buffer.clear()
@@ -216,7 +218,7 @@ def main():
 
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
         if len(value_buffer) > 0:
-            curr_model.train(value_buffer, policy_buffer, 10)
+            curr_model.train(value_buffer, policy_buffer, 5)
         if len(value_buffer) > buffer_size:
             value_buffer = value_buffer[-int(buffer_size / 2) :]
         if len(policy_buffer) > buffer_size:
@@ -249,6 +251,11 @@ def main():
 
             if pass_all:
                 print("All cases passed")
+                if is_full_set:
+                    print("Already evaluated the full set, exit")
+                    end = time.time()
+                    print(f"Total time: {end - start} seconds")
+                    return
                 print(f"Current simulation set is sampled from round: {sample_round}, total cases: {len(subset_combs)}")
                 if sample_round > 0:
                     sample_round -= 1
@@ -258,6 +265,7 @@ def main():
                     print("Increase sample size by one round")
                 else:
                     print("Increase the sample size to the full set")
+                    is_full_set = True
                     subset_combs = range(len(all_combs))
                 failed_cases = subset_combs
         else:
