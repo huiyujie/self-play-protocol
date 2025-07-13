@@ -5,7 +5,7 @@ import random
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
 from config import EPSILON
-from generate_combs import CrashInfo
+from generate_combs import CrashInfo, _get_receiver_row_patterns
 from import_functions import import_states
 from primary_backup.State import State as PBState
 from atomic_commit.State import State as ACState
@@ -107,9 +107,7 @@ class MCTS:
 
     def get_ucb(self, parent: CrashNode, add_noise, ucb_c):
         # sum_n = np.sqrt(parent.parent.n)
-        pnw = np.array(
-            [[get_min(child.p), child.n, get_min(child.w), child.dirichlet_noise] for child in parent.childs]
-        )
+        pnw = np.array([[get_min(child.p), child.n, get_min(child.w), child.dirichlet_noise] for child in parent.childs])
         sum_n = np.sqrt(np.sum(pnw[:, 1]))
         p = pnw[:, 0]  # priors
         n = pnw[:, 1]  # visit count
@@ -127,12 +125,12 @@ class MCTS:
     # Calculated by summing up all visited count of each action and normalize it
     # Return: [s1:[p1, p2, p3, ...], s2:[], [], ...]
     def get_policy_train_dnn(self, env_mgr, actions, pis):
+        active_nodes = set(env_mgr.get_alive_nodes()).union(env_mgr.newly_crash)
         target = np.zeros((env_mgr.players, env_mgr.action_space))
         for action_set, pi in zip(actions, pis):
-            for i in range(env_mgr.players):
-                if i in env_mgr.get_alive_nodes():
-                    action_value = action_set[i]
-                    target[i][action_value] += pi
+            for i in active_nodes:
+                action_value = action_set[i]
+                target[i][action_value] += pi
         row_sums = np.sum(target, axis=1, keepdims=True)
         row_sums[row_sums == 0] = 1
         target = target / row_sums
@@ -154,15 +152,24 @@ class MCTS:
         """
         Create all possible crash info in this round
         """
-        new_crash_node = [s for r in range(len(alive_nodes)) for s in itertools.combinations(alive_nodes, r)]
+        all_crash_sets = itertools.chain.from_iterable(itertools.combinations(alive_nodes, r) for r in range(len(alive_nodes)))
         all_crash_infos = []
-        for new_crash in new_crash_node:
-            receive_per_node = list(itertools.product([0, 1], repeat=len(new_crash)))
-            new_alive_nodes = list(set(alive_nodes) - set(new_crash))
-            all_receive = list(itertools.product(receive_per_node, repeat=len(new_alive_nodes)))
-            for receive_comb in all_receive:
-                crash_info = CrashInfo(new_crash, new_alive_nodes, receive_comb, current_round)
-                all_crash_infos.append(crash_info)
+        for crash_tuple in all_crash_sets:
+            crash = sorted(list(crash_tuple))
+            new_alive = [n for n in alive_nodes if n not in crash]
+            receivers = sorted(new_alive + crash)
+            if len(receivers) == 0:
+                receive_mat = np.empty((len(receivers), 0), dtype=bool)
+                all_crash_infos.append(CrashInfo(crash, new_alive, receive_mat, current_round))
+                continue
+
+            row_options = [
+                _get_receiver_row_patterns(crash, rcv) for rcv in receivers
+            ]  # each element: list[np.ndarray bool shape(len(crash))]
+
+            for row_choice in itertools.product(*row_options):
+                receive_mat = np.stack(row_choice, axis=0)  # (rows, cols)
+                all_crash_infos.append(CrashInfo(crash, new_alive, receive_mat, current_round))
         return all_crash_infos
 
     def expand_crash_node(self, env_mgr: EnvManager, node: MCTSNode):
@@ -207,18 +214,12 @@ class MCTS:
         while not env_mgr.is_done():
             # env_mgr.get_current_states()
             if len(node.childs) == 0:
-                # freeze_idx, freeze_action = self.get_filter_idx(env_mgr)
-                freeze_idx, freeze_action = [], 0
-                actions = env_mgr.get_actions(
-                    env_mgr.get_zero_based_round(), freeze_idx, freeze_action
-                )  # get possible actions
+                actions = env_mgr.get_actions(env_mgr.get_zero_based_round())  # get possible actions
                 actions = self.filter_action(env_mgr, dfs_tracker, actions)
                 log(func, 2, actions)
                 ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
                 dirichlet_noise = np.random.dirichlet([0.1] * len(actions))
-                node.childs = [
-                    MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)
-                ]
+                node.childs = [MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)]
                 return node, [0] * env_mgr.players
 
             """ Select MCTSNode (select action) """
@@ -246,16 +247,17 @@ class MCTS:
         return node, rewards
 
     # Filter action set by checking those fixed actions
-    def filter_action(self, env_mgr, dfs_tracker: StateActionStack, actions):
+    def filter_action(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, actions):
+        newly_crash = env_mgr.newly_crash
+        crash_prev = env_mgr.get_crash_nodes() - newly_crash
         filtered_action = []
         simulated_actions = []  # action that is already simulated that should be fixed
         for i in range(env_mgr.players):
-            if i in env_mgr.get_alive_nodes():
-                simulated_actions.append(
-                    dfs_tracker.get_fixing_action(env_mgr.get_states(i))
-                )  # can be None if hasn't been simulated before
-            else:
+            if i in crash_prev:
                 simulated_actions.append(self.StateClass.Lost.value)
+            else:
+                simulated_actions.append(dfs_tracker.get_fixing_action(env_mgr.get_states(i)))
+
         for action in actions:
             ok_to_add = True
             for i in range(env_mgr.players):
@@ -272,7 +274,7 @@ class MCTS:
     def execute(self, env_mgr: EnvManager, dfs_tracker):
         func = "MCTS: execute"
         # Determine number of iterations based on number of rounds and players
-        iterations = (env_mgr.num_rounds - env_mgr.get_zero_based_round()) * len(env_mgr.get_alive_nodes()) * 650
+        iterations = (env_mgr.num_rounds - env_mgr.get_zero_based_round()) * len(env_mgr.get_alive_nodes()) * 800
         for i in range(iterations):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration

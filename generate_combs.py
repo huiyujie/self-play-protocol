@@ -3,6 +3,7 @@ import ast
 import itertools
 import copy
 from typing import List
+import numpy as np
 
 
 class CrashInfo:
@@ -11,13 +12,19 @@ class CrashInfo:
     """
 
     def __init__(self, crash, alive, receive, round):
+        if receive.shape != (len(alive) + len(crash), len(crash)):
+            raise ValueError(f"receive shape {receive.shape} does not match (rows={len(alive) + len(crash)}, cols={len(crash)})")
         self.crash: list = crash  # New crashed nodes at this round
         self.alive: list = alive  # Alive nodes after new node crashed at this round
-        self.receive: tuple = receive  # Receive or not receive of the alive nodes from new crashed nodes
+        self.receive: np.ndarray = np.asarray(
+            receive, dtype=bool
+        ).copy()  # Receive or not receive of the alive + new crashed nodes from new crashed nodes
         self.round: int = round  # 0-based round
 
     def __str__(self):
-        return f"round: {self.round}, crash: {self.crash}, alive: {self.alive}, receive: {self.receive} "
+        mat_str = np.array2string(self.receive.astype(int), separator="")
+        mat_str = mat_str.replace("\n", "")
+        return f"round {self.round}: crash={self.crash}, alive={self.alive}, receive={mat_str} "
 
     def get_info(self):
         return self.crash, self.alive, self.receive
@@ -109,6 +116,39 @@ def recursive_get_combintaions(remaining_nodes, round, final_round, cur_result, 
                 )
 
 
+def _get_receiver_row_patterns(senders: List[int], receiver: int) -> List[np.ndarray]:
+    """
+    Return a *list* of NumPy bool arrays, each of length |senders|,
+    representing every legal bit-row for this receiver.
+
+    If the receiver itself is one of the just-crashed senders, its
+    own bit (diagonal) is forced to 1.
+
+    Eaxmple:
+    _get_receiver_row_patterns(senders = [0, 1], receiver = 0):
+    [array([ True, False]), array([ True,  True])]
+    Meaning:
+    Node 0 and 1 newly crash, node 0 receives has its own message, and can or can not receive node 1's message.
+    """
+    n = len(senders)
+
+    # Receiver not a sender → every 0/1 vector allowed
+    if receiver not in senders:
+        return [
+            np.array(bits, dtype=bool)  # -> shape (n,)
+            for bits in itertools.product([0, 1], repeat=n)
+        ]
+
+    # Receiver *is* a sender → diagonal bit must be 1
+    self_idx = senders.index(receiver)
+    patterns = []
+    for bits in itertools.product([0, 1], repeat=n - 1):
+        vec = list(bits)
+        vec.insert(self_idx, 1)  # force diag = 1
+        patterns.append(np.array(vec, dtype=bool))
+    return patterns
+
+
 def dfs_create_crash_info(
     crash_comb: List[List[int]],
     initial_state: int,
@@ -125,27 +165,21 @@ def dfs_create_crash_info(
         return
     crash = crash_comb[round * 2]
     alive = crash_comb[round * 2 + 1]
-    # Only need to consider new crashed nodes at each round,
-    # There will be possibilities to receive or not receive messages from new crashed nodes
-    # This is all combinations of ONE alive node
-    # Example 1:
-    # crash_r1 = [0] means node 0 crashed at round 1
-    # Receive_r1s = [(0,), (1,)] means alive nodes can receive(1) or not receive(0) messages
-    # from crashed node 0
-    # Exampe 2:
-    # crash_r1 = [0, 1] means node 0 and 1 crashed at round 1
-    # Receive_r1s = [(0, 0), (0, 1), (1, 0), (1, 1)] means all combinations that
-    # alive nodes can receive(1) or not receive(0) messages
-    # Then we can generate all possible combinations of receiving messages from crashed nodes
-    # by taking the product of all possible combinations of remaining nodes
-    receive_per_node = list(itertools.product([0, 1], repeat=len(crash)))
-    all_receive = list(itertools.product(receive_per_node, repeat=len(alive)))
-    for receive_comb in all_receive:
-        if round == 0:
-            new_pb_info = Info(initial_state, num_round)
-        else:
-            new_pb_info = copy.deepcopy(pb_info)
-        new_pb_info.add_crash_info(CrashInfo(crash, alive, receive_comb, round))
+    senders = sorted(crash)  # Only the nodes that just failed can be “unreliable senders” for this round.
+    receivers = sorted(crash + alive)  # Still-alive nodes and the just-crashed nodes act as potential receivers.
+
+    row_options = [_get_receiver_row_patterns(senders, rcv) for rcv in receivers]
+
+    for row_choice in itertools.product(*row_options):
+        receive_np = np.stack(row_choice, axis=0)
+        """
+        Shape of receive_np: (rows, cols)
+        Row i tells you what one particular receiver heard.
+        Column j tells you how well the messages sent by the j-th newly-crashed node propagated.
+        """
+        new_pb_info = Info(initial_state, num_round) if round == 0 else copy.deepcopy(pb_info)
+        new_pb_info.add_crash_info(CrashInfo(crash, alive, receive_np, round))
+
         dfs_create_crash_info(crash_comb, initial_state, round + 1, num_round, new_pb_info, all_combs)
 
 
@@ -199,7 +233,8 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 
 
 if __name__ == "__main__":
-    all_combs = generate_all_combs(players=5, num_round=4)
+    players = 2
+    all_combs = generate_all_combs(range(2**players), players=players, num_round=1)
     for i, comb in enumerate(all_combs):
         print(i)
         print(comb)

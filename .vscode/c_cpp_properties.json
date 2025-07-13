@@ -4,8 +4,8 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/**",
-                "/proj/osu-nfs-test-PG0/yujie/z3-install",
-                "/proj/osu-nfs-test-PG0/yujie/z3-install/include",
+                "/proj/ai-protocol-PG0/yujie/z3-install",
+                "/proj/ai-protocol-PG0/yujie/z3-install/include",
                 "/users/huiyujie/z3-install",
                 "/users/huiyujie/z3-install/include"
             ],

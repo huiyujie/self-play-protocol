@@ -151,15 +151,14 @@ def launch_verify(
         env_mgr.init(input_setting)
         while not env_mgr.is_done():
             zero_based_round = env_mgr.get_zero_based_round()
+            crash_info_now = input_setting.get_crash_info(zero_based_round)
+            new_crashed = crash_info_now.crash if crash_info_now else []
             actions = []
             for p_idx in range(players):
                 action = get_action(env_mgr.get_states(p_idx), state_action_cache, zero_based_round)
                 if action is not None:
                     update_map(env_mgr.get_states(p_idx), action, None, state_action_cache, zero_based_round)
                 # if the node crashed
-                if env_mgr.is_crash(p_idx):
-                    actions.append(int(StateClass.Lost.value))
-                    continue
 
                 if action is None:
                     if is_gt:

@@ -40,6 +40,9 @@ class StateMachine:
     def get_transitions(self):
         return self.transitions
 
+    def get_prev_state(self):
+        return self.transitions[-1]
+
     def reset(self):
         self.cur_state = None
         self.transitions = []

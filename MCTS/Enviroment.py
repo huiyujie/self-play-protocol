@@ -1,11 +1,12 @@
 from collections import defaultdict
 import itertools
 import random
+import numpy as np
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
 from config import CUTOF_INDEX
-from generate_combs import CrashInfo
+from generate_combs import CrashInfo, Info
 from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup.State import State as PBState
@@ -18,6 +19,7 @@ class EnvManager:
     def __init__(self, players, protocol, num_rounds, is_history, encode_id):
         self.players = players
         self.round = 0  # 0-based round number
+        self.newly_crash: set = {}  # Store newly crashed nodes in the current round
         self.num_rounds = num_rounds
         self.done = False
         self.action_space = get_action_space(protocol)
@@ -67,60 +69,57 @@ class EnvManager:
         filtered = [row for row in actions if all(row[i] == val for i, val in conditions)]
         return filtered
 
-    def get_actions(self, round, freeze_idx, freeze_action):
+    def get_actions(self, round):
         """
         Get all possible actions based on currenct state
-        freeze_idx: index of the node that will be frozen to a specific action
-        freeze_action: the action that will be assigned to the node with freeze_idx
         """
         func = "get_actions"
         actions = self.actions_per_round[round]
-        alive_idx = self.get_alive_nodes()
         crash_idx = self.get_crash_nodes()
+        crash_prev = crash_idx - self.newly_crash
+        alive_idx = [n for n in range(self.players) if n not in crash_prev]
         log(func, 2, f"crash_idx: {crash_idx}")
 
         # Get the unique observation states of all alive nodes
-        nodes_grouped_by_state = set()
-        for node in alive_idx:
-            obs_state = hash_observation(self.get_states(node))
-            nodes_grouped_by_state.add(obs_state)
-        num_unique_states = len(nodes_grouped_by_state)
+        obs_states = {hash_observation(self.get_states(n)) for n in alive_idx}
+        num_unique = len(obs_states)
 
-        combinations = list(itertools.product(actions, repeat=num_unique_states))
-        random.shuffle(combinations)
+        combos_per_state = list(itertools.product(actions, repeat=num_unique))
+        random.shuffle(combos_per_state)
         all_combs = []
-        for comb in combinations:
+        for comb in combos_per_state:
             # Create a mapping of observation state to action
-            state_to_action_map = {state: action for state, action in zip(nodes_grouped_by_state, comb)}
-            comb = list(comb)
+            state_to_action_map = {state: action for state, action in zip(obs_states, comb)}
             full_comb = [None] * self.players
             for i in range(self.players):
-                if i in crash_idx:
+                # A)  Crashed prior to this round  -> Lost
+                if i in crash_prev:
                     full_comb[i] = self.lost_action
-                elif i in freeze_idx:
-                    assert freeze_action is not None
-                    full_comb[i] = freeze_action
-                else:
-                    full_comb[i] = state_to_action_map[hash_observation(self.get_states(i))]
+                    continue
+                # B)  Alive or newly-crashing      -> normal mapping
+                obs_hash = hash_observation(self.get_states(i))
+                full_comb[i] = state_to_action_map[obs_hash]
             all_combs.append(full_comb)
         return all_combs
 
-    def step(self, actions, crash_info=None):
-        ret = self.step_envs(self.envs, actions, self.players, crash_info)
+    def step(self, actions, crash_info: CrashInfo):
+        self.step_envs(self.envs, actions, self.players, crash_info)
+        self.newly_crash = set(crash_info.crash) if crash_info else None
         # Need to explicitly increase the round number because this is increased in _step() in PrimaryBackupEnv
         # But we will not call _step in this implementation
         for env in self.envs:
             env.current_round += 1
         self.round += 1
-        self.receive_comb[self.round] = ret
+        self.receive_comb[self.round] = crash_info.receive if crash_info else None
 
     def step_back(self, steps):
         self.multi_sm.step_back(steps)
 
-    def init(self, input_setting=None):
+    def init(self, input_setting: Info):
         self.round = 0
-        ret = self.reset_envs(self.envs, self.players, input_setting)
-        self.receive_comb[self.round] = ret
+        self.reset_envs(self.envs, self.players, input_setting)
+        self.newly_crash = set(input_setting.get_crash_info(0).crash)
+        self.receive_comb[self.round] = input_setting.get_crash_info(0).receive
 
     def get_rewards(self):
         raw_rewards = [env.reward() for env in self.envs]  # Each returns (reward, is_global_fault)
@@ -139,7 +138,7 @@ class EnvManager:
         return self.envs[0]._done
 
     def store(self):
-        self._backup = {"round": self.round, "receive_comb": self.receive_comb.copy()}
+        self._backup = {"round": self.round, "newly_crash": self.newly_crash, "receive_comb": self.receive_comb.copy()}
         for env in self.envs:
             env.store()
 
@@ -179,7 +178,9 @@ class EnvManager:
         return self.receive_comb[self.round]
 
     def construct_crash_key(self, crash_info: CrashInfo):
-        return str(set(crash_info.crash) | self.get_crash_nodes()) + " " + str(crash_info.receive)
+        mat_str = np.array2string(crash_info.receive.astype(int), separator="")
+        mat_str = mat_str.replace("\n", "")
+        return str(set(crash_info.crash) | self.get_crash_nodes()) + " " + mat_str
 
     def get_current_states(self):
         current_state = [env.states for env in self.envs]

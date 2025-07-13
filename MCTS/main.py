@@ -39,27 +39,23 @@ def prepare_train_data(
     assert len(states) == len(policies)
     assert len(states[0]) == len(actions[0])
     for round in range(len(states)):
+        last_round = round == len(states) - 1
         for i in range(len(states[round])):
-            # If it crashed at this around, we don't need to put it into training buffer.
-            # But if it make some decision at previous round, we need to put it into training buffer.
+            # actions[round][i] == lost_value means this node has crashed at previous rounds
             if actions[round][i] is lost_value:
                 continue
 
-            # If rewards is 0, it means it crashed and no decision have been made, no need to put it into training buffer.
-            if rewards[i] != 0:
-                value_target = rewards[i]
-                value_buffer.append((states[round][i], value_target, actions[round][i]))
-                if debug:
-                    print(
-                        f"Store train sample: state: {states[round][i]}, action: {actions[round][i]}, value_target: {value_target}"
-                    )
-            if not is_greedy:
-                policy_buffer.append((states[round][i], policies[round][i]))
-                policy_output = softmax(np.squeeze(model.predict_policy(states[round][i])))
-                if debug:
-                    print(
-                        f"Store train sample: state: {states[round][i]}, policy_target: {policies[round][i]}, policy_output: {policy_output}"
-                    )
+            # If the node has crashed at this round, but it's not the last round, we don't consider them
+            newly_crash = (not last_round) and (actions[round + 1][i] == lost_value)
+            if newly_crash and not last_round:
+                continue
+
+            policy_buffer.append((states[round][i], policies[round][i]))
+            policy_output = softmax(np.squeeze(model.predict_policy(states[round][i])))
+            if debug:
+                print(
+                    f"Store train sample: state: {states[round][i]}, policy_target: {policies[round][i]}, policy_output: {policy_output}, reward: {rewards[i]}"
+                )
 
 
 # Return whether new state is fixed
@@ -171,7 +167,7 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(four_node_pb)
+    dfs_tracker.load_from_stack_info(three_node_pb)
     dfs_tracker.lock_all_states()
     value_buffer = []
     policy_buffer = []
@@ -217,8 +213,7 @@ def main():
             curr_model.save(opt.save_dir + f"_{iter_idx}_fix")
 
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
-        if len(value_buffer) > 0:
-            curr_model.train(value_buffer, policy_buffer, 5)
+        curr_model.train(value_buffer, policy_buffer, 5)
         if len(value_buffer) > buffer_size:
             value_buffer = value_buffer[-int(buffer_size / 2) :]
         if len(policy_buffer) > buffer_size:

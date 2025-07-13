@@ -37,8 +37,17 @@ def step_envs(envs, actions, players, input=None):
 
     # replace actions to lost if the node is crashed
     for i in range(players):
-        if i in envs[0].crash_nodes:
-            actions[i] = State.Lost.value
+        is_crashed = envs[i].is_crash
+
+        # Non-final round: crashed nodes cannot act
+        if current_round != num_round:
+            if is_crashed:
+                actions[i] = State.Lost.value
+        # At last round, we consider the situation that a node crash after it has made a decision
+        else:
+            # If the node is crashed at previous round, then we don't need to consider its action
+            if envs[i].is_crash and envs[i].get_prev_action() == State.Lost.value:
+                actions[i] = State.Lost.value
 
     for i in range(players):
         envs[i].transit(actions[i])
@@ -56,47 +65,29 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
     players = sample_env.players
-    alive_nodes = set(range(players)) - crash_nodes
 
     # Randomly select crashed nodes
-    new_crashed_nodes = evenly_distributed_crash_with_survival(alive_nodes)
-    if input is not None:
-        crash, alive, r_comb = input.get_info()
-        new_crashed_nodes = crash
+    new_crashed_nodes, alive, r_mat = input.get_info()
+    receivers = sorted(alive + new_crashed_nodes)
+
     log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()
 
-    # Update states for each node
-    receive = []
-    for i, env in enumerate(envs):
-        receive_i = []
+    # Update states for nodes that are not crashed or newly crashed.
+    for r_idx, r_node in enumerate(receivers):
+        assert r_node not in crash_nodes, f"Receiver {r_node} is already crashed!"
         next_states = input_states[:]
-        if i in new_crashed_nodes or i in crash_nodes:
-            env.states = next_states[:]
-            continue
-        # Modify the states due to crash (some message may not be received)
-        if input is None:
-            for j in range(players):
-                if j in crash_nodes:
-                    next_states[j] = State.Lost.value
-                elif j in new_crashed_nodes:
-                    if random.random() < RECEIVE_CRASH_RATIO:
-                        next_states[j] = State.Lost.value
-                        receive_i.append(0)
-                    else:
-                        receive_i.append(1)
-            receive.append(receive_i[:])
-        env.states = next_states[:]
 
-    # Update receive status if it's set
-    if input is not None:
-        assert len(r_comb) == len(alive)
-        for alive_id, alive_node in enumerate(alive):
-            for crash_id, crash_node in enumerate(crash):
-                log(this_func, 2, f"alive{alive_node} <- crash{crash_node}: {r_comb[alive_id][crash_id]}")
-                if r_comb[alive_id][crash_id] == 0:
-                    envs[alive_node].states[crash_node] = State.Lost.value
+        # Apply receiver's message-loss pattern
+        for c_idx, c_node in enumerate(new_crashed_nodes):
+            if not r_mat[r_idx][c_idx]:  # Message lost
+                next_states[c_node] = State.Lost.value
+                log(this_func, 2, f"receiver {r_node} ← sender {c_node}: LOST")
+            else:
+                log(this_func, 2, f"receiver {r_node} ← sender {c_node}: RECEIVED")
+
+        envs[r_node].states = next_states[:]
 
     final_messages = [None] * players
     for i, env in enumerate(envs):
@@ -124,9 +115,6 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
     for i, env in enumerate(envs):
         env.prev_messages = final_messages[i][:]
     # Return receive status for each alive node to MCTS, so that it can differentiate the CrashNode
-    if input is None:
-        return receive
-    return [list(item) for item in r_comb]
 
 
 def insert_history(env, input_state):

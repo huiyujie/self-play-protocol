@@ -4,12 +4,28 @@ dfs_tracker.load_from_stack_info(version) will be called before training
 to load these fixing information into the stack.
 """
 
-three_node_pb = """
+two_node_pb = """
 [STACK INFO] Current State Stack (Top -> Bottom):
-  - State [1, 2, 2, 2]
+  - State [1, 2, 2]
     - Unexplored Actions: {0}
     - Explored Actions: set()
     - Fixing Action: 0
+  - State [0, 5, 5]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
+[END OF STACK INFO]
+"""
+three_node_pb = """
+[STACK INFO] Current State Stack (Top -> Bottom):
+  - State [2, 2, 2, 2]
+    - Unexplored Actions: {0}
+    - Explored Actions: set()
+    - Fixing Action: 0
+  - State [1, 2, 2, 2]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
   - State [0, 5, 5, 5]
     - Unexplored Actions: {2}
     - Explored Actions: set()
