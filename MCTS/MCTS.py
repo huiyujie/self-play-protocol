@@ -84,10 +84,10 @@ class MCTS:
         for action in actions:
             p = []
             for i in range(env_mgr.players):
-                if i in env_mgr.get_alive_nodes():
-                    p.append(policy_output[i][action[i]])
-                else:
+                if action[i] == self.StateClass.Lost.value:
                     p.append(0)
+                else:
+                    p.append(policy_output[i][action[i]])
 
             policies.append(np.array(p))
         return policies
@@ -220,7 +220,6 @@ class MCTS:
                 ps = self.compute_mcts_wp(env_mgr, actions)  # compute policy and value
                 dirichlet_noise = np.random.dirichlet([0.1] * len(actions))
                 node.childs = [MCTSNode(a, ps[i], dirichlet_noise[i], env_mgr.players, {}) for i, a in enumerate(actions)]
-                return node, [0] * env_mgr.players
 
             """ Select MCTSNode (select action) """
             if random.random() < EPSILON:
@@ -332,7 +331,7 @@ class MCTS:
             for crash_child in root.crashed_nodes_map.values():
                 self.visualize_tree(crash_child, level + 1)
         elif isinstance(root, CrashNode):
-            if root.n > 1:
+            if root.n > 0:
                 print("\t" * level, root)
             for child in root.childs:
                 self.visualize_tree(child, level + 1)

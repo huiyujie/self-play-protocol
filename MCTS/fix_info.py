@@ -35,10 +35,14 @@ three_node_pb = """
 
 four_node_pb = """
 [STACK INFO] Current State Stack (Top -> Bottom):
-  - State [2, 2, 2, 2, 2]
+  - State [3, 2, 2, 2, 2]
     - Unexplored Actions: {0}
     - Explored Actions: set()
     - Fixing Action: 0
+  - State [2, 2, 2, 2, 2]
+    - Unexplored Actions: {2}
+    - Explored Actions: set()
+    - Fixing Action: 2
   - State [1, 2, 2, 2, 2]
     - Unexplored Actions: {2}
     - Explored Actions: set()
