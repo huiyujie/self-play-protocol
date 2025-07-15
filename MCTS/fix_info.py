@@ -90,10 +90,14 @@ two_node_ac = """
 
 three_node_ac = """
 [STACK INFO] Current State Stack (Top -> Bottom):
-  - State [1, 3, 3, 3]
+  - State [2, 3, 3, 3]
     - Unexplored Actions: {1}
     - Explored Actions: set()
     - Fixing Action: 1
+  - State [1, 3, 3, 3]
+    - Unexplored Actions: {3}
+    - Explored Actions: set()
+    - Fixing Action: 3
   - State [0, 6, 6, 6]
     - Unexplored Actions: {3}
     - Explored Actions: set()
