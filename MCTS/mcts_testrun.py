@@ -8,6 +8,7 @@ from typing import List
 # Add the project root directory to sys.path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 print(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from create_crash_info import create_info_manually
 from Timer import Timer
 import tensorflow as tf
 import random
@@ -41,29 +42,29 @@ def main():
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
-        all_combs: List[Info] = generate_all_combs(opt.players, opt.rounds)
+        all_combs: List[Info] = generate_all_combs(range(2**opt.players), opt.players, opt.rounds)
     else:
-        all_combs: List[Info] = generate_all_combs_nocrash(opt.players, opt.rounds)
+        all_combs: List[Info] = generate_all_combs_nocrash(range(2**opt.players), opt.players, opt.rounds)
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(five_node_pb)
+    dfs_tracker.load_from_stack_info(two_node_ac)
     dfs_tracker.lock_all_states()
     # Load existing model
     if opt.load_dir:
         curr_model.load(opt.load_dir)
-    for iter in range(10):
-        random.seed(iter)
+    for iter in range(1):
+        # random.seed(iter)
 
-        test_str = "initial: 0, round: 0, crash: [0, 1, 2, 4], alive: [3], receive: ((0, 0, 0, 0),) round: 1, crash: [], alive: [3], receive: ((),) round: 2, crash: [], alive: [3], receive: ((),) round: 3, crash: [], alive: [3], receive: ((),)"
-        setting = parse_info_from_string(test_str)
         players = opt.players
         env_mgr = EnvManager(players, opt.protocol, opt.rounds, opt.history, opt.encode_id)
         StateClass = import_states(opt.protocol)
-        # setting = all_combs[opt.test_id]
+        # setting = create_info_manually()
+        setting = all_combs[opt.test_id]
+        print(setting)
         env_mgr.init(setting)
         init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
-        mcts = MCTS(curr_model, players, setting.get_crash_info(0), init_key, opt.protocol)
+        mcts = MCTS(curr_model, players, setting.get_crash_info(0), init_key, opt.protocol, opt.rounds)
         while not env_mgr.is_done():
             action, pi_target = mcts.execute(env_mgr, dfs_tracker)
             for i in range(players):

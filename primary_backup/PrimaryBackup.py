@@ -38,6 +38,8 @@ def step_envs(envs, actions, players, input=None):
     # replace actions to lost if the node is crashed
     for i in range(players):
         is_crashed = envs[i].is_crash
+        if actions[i] == State.Lost.value:
+            continue
 
         # Non-final round: crashed nodes cannot act
         if current_round != num_round:
@@ -68,12 +70,18 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
 
     # Randomly select crashed nodes
     new_crashed_nodes, alive, r_mat = input.get_info()
-    receivers = sorted(alive + new_crashed_nodes)
+    if round == envs[0].num_round: # round is 1-based
+        receivers = sorted(alive + new_crashed_nodes)
+    else:
+        receivers = sorted(alive)
 
     log(this_func, 2, f"new crashed nodes: {new_crashed_nodes}")
     for i in new_crashed_nodes:
         envs[i].crash()
 
+    for i, env in enumerate(envs):
+        env.states = input_states[:]
+        
     # Update states for nodes that are not crashed or newly crashed.
     for r_idx, r_node in enumerate(receivers):
         assert r_node not in crash_nodes, f"Receiver {r_node} is already crashed!"

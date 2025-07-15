@@ -75,7 +75,7 @@ def self_play(
         setting_id, setting = sample_settings_from_combs(subset_combs, failed_id, all_combs)
         env_mgr.init(setting)
         init_key = env_mgr.construct_crash_key(setting.get_crash_info(0))
-        mcts = MCTS(model, players, setting.get_crash_info(0), init_key, opt.protocol)
+        mcts = MCTS(model, players, setting.get_crash_info(0), init_key, opt.protocol, opt.rounds)
         reached_states = []
         states = [[] for _ in range(opt.rounds)]
         policies = [[] for _ in range(opt.rounds)]
@@ -167,7 +167,7 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(three_node_pb)
+    dfs_tracker.load_from_stack_info(two_node_ac)
     dfs_tracker.lock_all_states()
     value_buffer = []
     policy_buffer = []

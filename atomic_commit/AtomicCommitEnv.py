@@ -50,6 +50,10 @@ class AtomicCommitEnv:
     def get_decision(self):
         """Get the decision of this node"""
         return self.state_machine.final_decision
+    
+    def get_prev_action(self):
+        """Get the previous action of this node"""
+        return self.state_machine.get_prev_state()
 
     def store(self):
         """Store the current values of fields I want to save"""
@@ -109,7 +113,7 @@ class AtomicCommitEnv:
                 return REWARDS["Bad"], True
 
         # R4: should have decision if there is no crash
-        if my_decision is None and len(self.crash_nodes) == 0:
+        if my_decision is None:
             log(this_func, 2, "no decision at the end and no crash, negative rewards")
             return REWARDS["Bad"], True
 

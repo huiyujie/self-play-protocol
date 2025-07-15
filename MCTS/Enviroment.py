@@ -76,7 +76,10 @@ class EnvManager:
         func = "get_actions"
         actions = self.actions_per_round[round]
         crash_idx = self.get_crash_nodes()
-        crash_prev = crash_idx - self.newly_crash
+        if round < self.num_rounds - 1:
+            crash_prev = crash_idx
+        else:
+            crash_prev = crash_idx - self.newly_crash
         alive_idx = [n for n in range(self.players) if n not in crash_prev]
         log(func, 2, f"crash_idx: {crash_idx}")
 
@@ -92,11 +95,15 @@ class EnvManager:
             state_to_action_map = {state: action for state, action in zip(obs_states, comb)}
             full_comb = [None] * self.players
             for i in range(self.players):
-                # A)  Crashed prior to this round  -> Lost
+                # Crashed prior to this round  -> Lost
                 if i in crash_prev:
                     full_comb[i] = self.lost_action
                     continue
-                # B)  Alive or newly-crashing      -> normal mapping
+                # New crash but not last round -> Lost
+                if i in self.newly_crash and round < self.num_rounds - 1:
+                    full_comb[i] = self.lost_action
+                    continue
+                # Alive or newly-crashing      -> normal mapping
                 obs_hash = hash_observation(self.get_states(i))
                 full_comb[i] = state_to_action_map[obs_hash]
             all_combs.append(full_comb)

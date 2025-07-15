@@ -56,13 +56,14 @@ class MCTS:
     Implement Monte Carlo Tree Search
     """
 
-    def __init__(self, model, players, init_crash_info, init_key, protocol):
+    def __init__(self, model, players, init_crash_info, init_key, protocol, num_round):
         self.root = MCTSNode(None, 0, 0, players, dict())
         self.root.crashed_nodes_map[init_key] = CrashNode(self.root, init_crash_info, init_key)
         self.sub_root = self.root.crashed_nodes_map[init_key]
         self.model = model
         self.unfix_list = []
         self.StateClass = import_states(protocol)
+        self.num_round = num_round
 
     def compute_mcts_wp(self, env_mgr, actions):
         """
@@ -125,7 +126,10 @@ class MCTS:
     # Calculated by summing up all visited count of each action and normalize it
     # Return: [s1:[p1, p2, p3, ...], s2:[], [], ...]
     def get_policy_train_dnn(self, env_mgr, actions, pis):
-        active_nodes = set(env_mgr.get_alive_nodes()).union(env_mgr.newly_crash)
+        if env_mgr.get_zero_based_round() + 1 == env_mgr.num_rounds:
+            active_nodes = set(env_mgr.get_alive_nodes()).union(env_mgr.newly_crash)
+        else:
+            active_nodes = env_mgr.get_alive_nodes()
         target = np.zeros((env_mgr.players, env_mgr.action_space))
         for action_set, pi in zip(actions, pis):
             for i in active_nodes:
@@ -157,7 +161,10 @@ class MCTS:
         for crash_tuple in all_crash_sets:
             crash = sorted(list(crash_tuple))
             new_alive = [n for n in alive_nodes if n not in crash]
-            receivers = sorted(new_alive + crash)
+            if current_round == self.num_round - 1:
+                receivers = sorted(new_alive + crash)
+            else:
+                receivers = sorted(new_alive)
             if len(receivers) == 0:
                 receive_mat = np.empty((len(receivers), 0), dtype=bool)
                 all_crash_infos.append(CrashInfo(crash, new_alive, receive_mat, current_round))
@@ -174,7 +181,9 @@ class MCTS:
 
     def expand_crash_node(self, env_mgr: EnvManager, node: MCTSNode):
         alive_nodes = env_mgr.get_alive_nodes()
-        all_crash_infos = self.create_crash_info(alive_nodes, env_mgr.get_zero_based_round())
+        # We are creating CrashNode for the next round before calling step_envs()
+        # So pass env_mgr.get_zero_based_round() + 1
+        all_crash_infos = self.create_crash_info(alive_nodes, env_mgr.get_zero_based_round() + 1)
         for crash_info in all_crash_infos:
             key = env_mgr.construct_crash_key(crash_info)
             assert key not in node.crashed_nodes_map
@@ -247,15 +256,15 @@ class MCTS:
 
     # Filter action set by checking those fixed actions
     def filter_action(self, env_mgr: EnvManager, dfs_tracker: StateActionStack, actions):
-        newly_crash = env_mgr.newly_crash
-        crash_prev = env_mgr.get_crash_nodes() - newly_crash
         filtered_action = []
         simulated_actions = []  # action that is already simulated that should be fixed
         for i in range(env_mgr.players):
-            if i in crash_prev:
+            if actions[0][i] == self.StateClass.Lost.value:
                 simulated_actions.append(self.StateClass.Lost.value)
             else:
-                simulated_actions.append(dfs_tracker.get_fixing_action(env_mgr.get_states(i)))
+                simulated_actions.append(
+                    dfs_tracker.get_fixing_action(env_mgr.get_states(i))
+                )  # Append None if this state is not fixed
 
         for action in actions:
             ok_to_add = True
