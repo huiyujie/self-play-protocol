@@ -50,7 +50,7 @@ class AtomicCommitEnv:
     def get_decision(self):
         """Get the decision of this node"""
         return self.state_machine.final_decision
-    
+
     def get_prev_action(self):
         """Get the previous action of this node"""
         return self.state_machine.get_prev_state()
@@ -82,8 +82,14 @@ class AtomicCommitEnv:
         if not self._done:
             log(this_func, 2, f"Protocol is not done. Current round is {self.current_round}, no rewards")
             return 0, None
-        if self.is_crash and self.state_machine.final_decision is None:
-            return 0, None
+        # Skip reward evaluation if the node is crashed and:
+        # - it is not in the last round (crashed earlier), or
+        # - it is in the last round but found a 'Lost' state (also implies earlier crash)
+        if self.is_crash:
+            if self.current_round < self.num_round:
+                return 0, None
+            if State.Lost.value in self.state_machine.get_transitions():
+                return 0, None
 
         log(this_func, 2, f"Current round is {self.current_round}")
         log(this_func, 2, f"Initial states: {self.initial_states}")
@@ -129,7 +135,7 @@ class AtomicCommitEnv:
                         f"My Decision: {my_decision}, Node {i} decision: {decision}.Decision conflicts, negative rewards",
                     )
                     return REWARDS["Bad"], True
-            
+
         # R6: Only make decision at one round
         if transitions.count(State.Abort.value) > 1 or transitions.count(State.Commit.value) > 1:
             log(this_func, 2, "Make decision at more than one round, negative rewards")
