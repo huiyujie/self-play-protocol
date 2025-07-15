@@ -12,8 +12,6 @@ class CrashInfo:
     """
 
     def __init__(self, crash, alive, receive, round):
-        if receive.shape != (len(alive) + len(crash), len(crash)):
-            raise ValueError(f"receive shape {receive.shape} does not match (rows={len(alive) + len(crash)}, cols={len(crash)})")
         self.crash: list = crash  # New crashed nodes at this round
         self.alive: list = alive  # Alive nodes after new node crashed at this round
         self.receive: np.ndarray = np.asarray(
@@ -166,7 +164,10 @@ def dfs_create_crash_info(
     crash = crash_comb[round * 2]
     alive = crash_comb[round * 2 + 1]
     senders = sorted(crash)  # Only the nodes that just failed can be “unreliable senders” for this round.
-    receivers = sorted(crash + alive)  # Still-alive nodes and the just-crashed nodes act as potential receivers.
+    if round == num_round - 1:
+        receivers = sorted(crash + alive)  # Still-alive nodes and the just-crashed nodes act as potential receivers.
+    else:
+        receivers = sorted(alive)
 
     row_options = [_get_receiver_row_patterns(senders, rcv) for rcv in receivers]
 
@@ -233,8 +234,8 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 
 
 if __name__ == "__main__":
-    players = 2
-    all_combs = generate_all_combs(range(2**players), players=players, num_round=1)
+    players = 4
+    all_combs = generate_all_combs(range(2**players), players=players, num_round=4)
     for i, comb in enumerate(all_combs):
         print(i)
         print(comb)
