@@ -48,7 +48,7 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(two_node_ac)
+    dfs_tracker.load_from_stack_info(get_fix_info(opt.protocol, opt.players))
     dfs_tracker.lock_all_states()
     # Load existing model
     if opt.load_dir:

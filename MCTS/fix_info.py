@@ -130,3 +130,21 @@ five_node_ac = """
     - Fixing Action: 3
 [END OF STACK INFO]
 """
+
+FIX_INFOS = {
+    ("primary_backup", 2): two_node_pb,
+    ("primary_backup", 3): three_node_pb,
+    ("primary_backup", 4): four_node_pb,
+    ("primary_backup", 5): five_node_pb,
+    ("atomic_commit", 2): two_node_ac,
+    ("atomic_commit", 3): three_node_ac,
+    ("atomic_commit", 4): four_node_ac,
+    ("atomic_commit", 5): five_node_ac,
+}
+
+
+def get_fix_info(protocol: str, num_nodes: int) -> str:
+    key = (protocol, num_nodes)
+    if key not in FIX_INFOS:
+        raise ValueError(f"Invalid protocol '{protocol}' or node count '{num_nodes}'.")
+    return FIX_INFOS[key]
