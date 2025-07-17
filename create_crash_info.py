@@ -19,10 +19,11 @@ def create_info_manually() -> Info:
         info.add_crash_info(CrashInfo(crash, alive, receive, round_num))
 
     # Round 3: crash=[1,2,3], alive=[0], receive=[[111],[111],[111],[111]] → shape (4,3)
-    crash = [1, 2, 3]
-    alive = [0]
+    crash = [0, 1, 3]
+    alive = [2]
+    receive_bitstrings = ['100', '010', '100', '101']
     # Each [111] means 3 crashed senders (→ 3 bits); repeated for 4 nodes (3 crash + 1 alive)
-    receive = np.array([[1, 1, 1]] * 4, dtype=int)  # shape (4, 3)
+    receive = np.array([[int(b) for b in bits] for bits in receive_bitstrings], dtype=int)
     info.add_crash_info(CrashInfo(crash, alive, receive, 3))
 
     return info
