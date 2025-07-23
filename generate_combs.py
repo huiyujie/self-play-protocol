@@ -89,7 +89,7 @@ def parse_info_from_string(data: str) -> Info:
     return info
 
 
-def recursive_get_combintaions(remaining_nodes, round, final_round, cur_result, all_results):
+def recursive_get_combintaions(players, remaining_nodes, round, num_round, cur_result, all_results):
     """
     This function is used to generate all possible combinations of crashed nodes and alive nodes
     The output is stored in all_results, formatted as:
@@ -99,16 +99,21 @@ def recursive_get_combintaions(remaining_nodes, round, final_round, cur_result, 
     if cur_result is None:
         cur_result = []
 
-    for r in range(len(remaining_nodes)):
+    crashed_so_far = players - len(remaining_nodes)
+    # We can allow at most num_round - 1 crashes in total
+    max_crash_this_round = min(len(remaining_nodes), num_round - 1 - crashed_so_far)
+
+    for r in range(max_crash_this_round + 1):
         for selection in itertools.combinations(remaining_nodes, r):  # make the selection
             new_remaining_nodes = [node for node in remaining_nodes if node not in selection]
-            if round == final_round:
+            if round == num_round:
                 all_results.append(cur_result + [list(selection)] + [new_remaining_nodes])
             else:
                 recursive_get_combintaions(
+                    players,
                     new_remaining_nodes,
                     round + 1,
-                    final_round,
+                    num_round,
                     cur_result + [list(selection)] + [new_remaining_nodes],
                     all_results,
                 )
@@ -189,7 +194,7 @@ def generate_all_combs(initials, players, num_round):
     all_combs = []
     all_initials = initials
     raw_combs = []
-    recursive_get_combintaions(range(players), 1, num_round, None, raw_combs)
+    recursive_get_combintaions(players, range(players), 1, num_round, None, raw_combs)
     for init_states in all_initials:
         for comb in raw_combs:
             """
@@ -234,8 +239,8 @@ def hash_combs(initial, crash_r1, receive_r1, crash_r2, receive_r2):
 
 
 if __name__ == "__main__":
-    players = 4
-    all_combs = generate_all_combs(range(2**players), players=players, num_round=4)
+    players = 2
+    all_combs = generate_all_combs(range(2**players), players=players, num_round=2)
     for i, comb in enumerate(all_combs):
         print(i)
         print(comb)
