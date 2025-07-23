@@ -167,7 +167,7 @@ def main():
 
     # Init StateActionStack
     dfs_tracker = StateActionStack()
-    dfs_tracker.load_from_stack_info(get_fix_info(opt.protocol, opt.players))
+    dfs_tracker.load_from_stack_info(get_fix_info(opt.protocol, opt.players, opt.rounds))
     dfs_tracker.lock_all_states()
     value_buffer = []
     policy_buffer = []
