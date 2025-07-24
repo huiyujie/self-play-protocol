@@ -177,8 +177,12 @@ def main():
     best_failed = len(all_combs)
     iter_idx = 0
 
+    if opt.protocol == "primary_backup":
+        filter_initial_states = [0, 2**opt.players - 1]
+    if opt.protocol == "atomic_commit":
+        filter_initial_states = [2**opt.players - 2, 2**opt.players - 1]
     # Get subset_combs that we sample from all combs, start with combinations with single values
-    subset_combs = filter_combs_by_initial_and_round([0, 2**opt.players - 1], sample_round, opt.players, all_combs)
+    subset_combs = filter_combs_by_initial_and_round(filter_initial_states, sample_round, opt.players, all_combs)
 
     # Load existing model
     if opt.load_dir:
@@ -261,9 +265,7 @@ def main():
                 print(f"Current simulation set is sampled from round: {sample_round}, total cases: {len(subset_combs)}")
                 if sample_round > 0:
                     sample_round -= 1
-                    subset_combs = filter_combs_by_initial_and_round(
-                        [0, 2**opt.players - 1], sample_round, opt.players, all_combs
-                    )
+                    subset_combs = filter_combs_by_initial_and_round(filter_initial_states, sample_round, opt.players, all_combs)
                     print("Increase sample size by one round")
                 else:
                     print("Increase the sample size to the full set")
