@@ -31,6 +31,8 @@ from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 
 np.set_printoptions(precision=3, suppress=True)
 
+timing_info = {"mcts": 0, "train": 0, "validate": 0}
+
 
 def prepare_train_data(
     model, value_buffer, policy_buffer, actions, states, policies, rewards, lost_value, is_greedy=False, debug=False
@@ -203,6 +205,7 @@ def main():
             opt, curr_model, dfs_tracker, value_buffer, policy_buffer, all_combs, subset_combs, failed_cases, is_fix=is_fix
         )
         e = time.time()
+        timing_info["mcts"] += e - s
         print(f"self_play time: {e - s} seconds, iter_idx: {iter_idx}")
 
         dfs_tracker.print_track_info()
@@ -213,7 +216,10 @@ def main():
             curr_model.save(opt.save_dir + f"_{iter_idx}_fix")
 
         print(f"Current value buffer size: {len(value_buffer)}, policy buffer size: {len(policy_buffer)}")
+        s = time.time()
         curr_model.train(value_buffer, policy_buffer, 5)
+        e = time.time()
+        timing_info["train"] += e - s
         if len(value_buffer) > buffer_size:
             value_buffer = value_buffer[-int(buffer_size / 2) :]
         if len(policy_buffer) > buffer_size:
@@ -248,6 +254,7 @@ def main():
                 print("All cases passed")
                 if is_full_set:
                     print("Already evaluated the full set, exit")
+                    print(timing_info)
                     end = time.time()
                     print(f"Total time: {end - start} seconds")
                     return
@@ -266,6 +273,7 @@ def main():
         else:
             print(f"Iteration: {iter_idx}, remaining: {len(failed_cases)}")
         e = time.time()
+        timing_info["validate"] += e - s
         print(f"evaluation time: {e - s} seconds")
 
         iter_idx += 1
