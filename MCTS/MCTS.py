@@ -282,7 +282,7 @@ class MCTS:
     def execute(self, env_mgr: EnvManager, dfs_tracker):
         func = "MCTS: execute"
         # Determine number of iterations based on number of rounds and players
-        iterations = env_mgr.num_rounds * env_mgr.players * 800
+        iterations = env_mgr.num_rounds * env_mgr.players * 1000
         for i in range(iterations):
             log(func, 2, f"####Iteration {i}#####")
             policy_nodes = []  # visited node during current iteration
