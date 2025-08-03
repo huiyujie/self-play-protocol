@@ -1,0 +1,230 @@
+{
+    "ac-2-2": {
+        "MCTS": {
+            "success": 0.5,
+            "total": {
+                "avg": 3.7396,
+                "min": 2.9559,
+                "max": 4.2564
+            }
+        },
+        "DFS": {
+            "success": 0.6,
+            "total": {
+                "avg": 3.4501,
+                "min": 3.1807,
+                "max": 3.7607
+            }
+        },
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 2.8884,
+                "min": 2.6705,
+                "max": 3.2403
+            }
+        }
+    },
+    "ac-3-3": {
+        "MCTS": {
+            "success": 0.0,
+            "total": {
+                "avg": null,
+                "min": null,
+                "max": null
+            }
+        },
+        "DFS": {
+            "success": 0.4,
+            "total": {
+                "avg": 4.9008,
+                "min": 4.6365,
+                "max": 5.0394
+            }
+        },
+        "GGMS": {
+            "success": 0.6,
+            "total": {
+                "avg": 4.5672,
+                "min": 4.0202,
+                "max": 4.9369
+            }
+        }
+    },
+    "ac-4-2": {
+        "MCTS": {
+            "success": 0.1,
+            "total": {
+                "avg": 4.0439,
+                "min": 4.0439,
+                "max": 4.0439
+            }
+        },
+        "DFS": {
+            "success": 0.2,
+            "total": {
+                "avg": 4.0621,
+                "min": 4.0598,
+                "max": 4.0643
+            }
+        },
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 4.3812,
+                "min": 4.2697,
+                "max": 4.5774
+            }
+        }
+    },
+    "ac-4-3": {
+        "MCTS": {
+            "success": 0.0,
+            "total": {
+                "avg": null,
+                "min": null,
+                "max": null
+            }
+        },
+        "DFS": {
+            "success": 0.0,
+            "total": {
+                "avg": null,
+                "min": null,
+                "max": null
+            }
+        },
+        "GGMS": {
+            "success": 0.7,
+            "total": {
+                "avg": 4.6497,
+                "min": 4.5287,
+                "max": 4.7504
+            }
+        }
+    },
+    "ac-4-4": {
+        "GGMS": {
+            "success": 0.0,
+            "total": {
+                "avg": null,
+                "min": null,
+                "max": null
+            }
+        }
+    },
+    "pb-2-2": {
+        "MCTS": {
+            "success": 0.9,
+            "total": {
+                "avg": 3.0807,
+                "min": 2.3094,
+                "max": 4.0325
+            }
+        },
+        "DFS": {
+            "success": 0.9,
+            "total": {
+                "avg": 2.9881,
+                "min": 2.3042,
+                "max": 3.5185
+            }
+        },
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 2.6737,
+                "min": 2.6429,
+                "max": 2.8337
+            }
+        }
+    },
+    "pb-3-3": {
+        "MCTS": {
+            "success": 0.8,
+            "total": {
+                "avg": 4.6135,
+                "min": 3.4651,
+                "max": 5.156
+            }
+        },
+        "DFS": {
+            "success": 0.8,
+            "total": {
+                "avg": 4.1548,
+                "min": 3.9475,
+                "max": 4.619
+            }
+        },
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 3.8458,
+                "min": 3.7944,
+                "max": 3.9574
+            }
+        }
+    },
+    "pb-4-2": {
+        "MCTS": {
+            "success": 0.8,
+            "total": {
+                "avg": 4.046,
+                "min": 3.6587,
+                "max": 4.9757
+            }
+        },
+        "DFS": {
+            "success": 0.7,
+            "total": {
+                "avg": 4.2465,
+                "min": 3.9426,
+                "max": 4.594
+            }
+        },
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 4.2061,
+                "min": 4.1818,
+                "max": 4.2252
+            }
+        }
+    },
+    "pb-4-3": {
+        "MCTS": {
+            "success": 0.3,
+            "total": {
+                "avg": 4.5932,
+                "min": 4.4506,
+                "max": 4.7428
+            }
+        },
+        "DFS": {
+            "success": 0.4,
+            "total": {
+                "avg": 5.0147,
+                "min": 4.8842,
+                "max": 5.1864
+            }
+        },
+        "GGMS": {
+            "success": 0.9,
+            "total": {
+                "avg": 4.6268,
+                "min": 4.5637,
+                "max": 4.765
+            }
+        }
+    },
+    "pb-4-4": {
+        "GGMS": {
+            "success": 1.0,
+            "total": {
+                "avg": 5.2555,
+                "min": 5.0469,
+                "max": 5.5335
+            }
+        }
+    }
+}

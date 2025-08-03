@@ -183,6 +183,7 @@ def main():
         filter_initial_states = [2**opt.players - 2, 2**opt.players - 1]
     # Get subset_combs that we sample from all combs, start with combinations with single values
     subset_combs = filter_combs_by_initial_and_round(filter_initial_states, sample_round, opt.players, all_combs)
+    # subset_combs = range(len(all_combs))
 
     # Load existing model
     if opt.load_dir:
