@@ -20,11 +20,13 @@ python main.py --players 3 --round 3 --protocol atomic_commit --model_type trans
 ## Customized verifier
 Implemented in **informal_verifier.py**, to test all cases:
 ```
-python informal_verifier.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --verbose 1 
+cd MCTS
+python eval.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer
 ```
 To test one specific case:
 ```
-python informal_verifier.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --verbose 1 --test_id xxx
+cd MCTS
+python eval.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --test_id xxx
 ```
 ## Z3 CPP Verifier
 Implemented under cpp_verfier/
