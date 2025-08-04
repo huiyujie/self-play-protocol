@@ -8,36 +8,23 @@ Give example to train a new protocol (Take primary backup as an example)
     3. PrimaryBackup_driver.py: collect training data
 3. Register new protocol in *import_functions.py*
 
-## Training steps
-### Phase-1
-Randomly get training data
-### Phase-2
-Training data consists of half random data and half failed data
-
-## Log extractor
-Read training log and extract a specific input state. Summarize the occurrence 
-### Usage
+## Training
+Example to train an atomic commit protocol with 3 processes with 2 failures. 
 ```
-python log_extractor.py logs/mcts/3p_v10.0.log "[2, 4, 7, 6, 7, 6, 7]"
-Output: 
-Extraction complete!
-Action Value Counts:
-Action: 3, Value: 1, Count: 20
-Action: 2, Value: 1, Count: 467
-Action: 3, Value: -1, Count: 5
-Action: 2, Value: -1, Count: 15
-``` 
+cd MCTS
+python main.py --players 3 --round 3 --protocol atomic_commit --model_type transformer --fix 1 --pre_train 5 --interval 5 --save_dir ../chkpt/ac_3n_3r
+```
 
 
 # Verify trained protocol
 ## Customized verifier
 Implemented in **informal_verifier.py**, to test all cases:
 ```
-python informal_verifier.py --players 3 --protocol primary_backup --load_dir chkpt/pb_3p_v3.4 
+python informal_verifier.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --verbose 1 
 ```
 To test one specific case:
 ```
-python informal_verifier.py --players 3 --protocol primary_backup --load_dir chkpt/pb_3p_v3.4 --test_id xxxx
+python informal_verifier.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --verbose 1 --test_id xxx
 ```
 ## Z3 CPP Verifier
 Implemented under cpp_verfier/
