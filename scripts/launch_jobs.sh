@@ -1,0 +1,20 @@
+#!/bin/bash
+PROJECT_DIR="/proj/ai-protocol-PG0/yujie/self-play-protocol/MCTS"
+ROUNDS=3
+PLAYERS=3
+# Versions you want to launch
+cd "$PROJECT_DIR"
+
+
+for v in {0..9}; do
+  /users/huiyujie/.pyenv/shims/python main.py \
+    --players $PLAYERS \
+    --round $ROUNDS \
+    --protocol atomic_commit \
+    --model_type transformer \
+    --fix 1 \
+    --pre_train 10 \
+    --interval 5 \
+    --save_dir "../chkpt/ac_"$ROUNDS"n_"$PLAYERS"r_nocs_v$v" \
+    > "../logs/ac_"$ROUNDS"n_"$PLAYERS"r_nocs_v$v.log" 2>&1 &
+done

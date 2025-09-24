@@ -1,34 +1,40 @@
+This project is developed and tested with **Python 3.10.5**
+
+## Quick install
+```
+pip install -r requirements.txt
+```
+
+## Quick run (2 nodes for atomic commit)
+### Training
+```
+cd MCTS
+python main.py --players 2 --round 2 --protocol atomic_commit --model_type transformer --fix 1 --pre_train 10 --interval 5 --save_dir ../chkpt/ac_2n_2r_test
+```
+### Verification
+#### Verify the model just trainied
+```
+cd MCTS
+python eval.py --players 2 --round 2 --protocol atomic_commit --model_type transformer --load_dir ../chkpt/ac_2n_2r_test
+```
+#### Verify an existing model
+```
+cd MCTS
+python eval.py --players 2 --round 2 --protocol atomic_commit --model_type transformer --load_dir ../chkpt/ac_2n_2r_v6 
+```
+Option: add *--verbose* to list all transitions
+
+
 # Train a distributed protocol
 ## Steps
-Give example to train a new protocol (Take primary backup as an example)
-1. Create a folder with the protocol name (e.g., atomic_commit, or primary_backup)
+Give example to train a new protocol (Take atomic commit as an example)
+1. Create a folder with the protocol name (e.g., atomic_commit)
 2. Define necessary functions:
-    1. PrimaryBackupEnv.py: Inherited from tfagent environment and reward function
-    2. PrimaryBackup.py: customized reset and step function for multiple agents, and insert failure
-    3. PrimaryBackup_driver.py: collect training data
+    1. AtomicCommitEnv.py: environment and reward functions
+    2. AtomicCommit.py: customized reset and step function for multiple agents, and insert failure
 3. Register new protocol in *import_functions.py*
 
-## Training
-Example to train an atomic commit protocol with 3 processes with 2 failures. 
-```
-cd MCTS
-python main.py --players 3 --round 3 --protocol atomic_commit --model_type transformer --fix 1 --pre_train 5 --interval 5 --save_dir ../chkpt/ac_3n_3r
-```
-
-
-# Verify trained protocol
-## Customized verifier
-Implemented in **informal_verifier.py**, to test all cases:
-```
-cd MCTS
-python eval.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer
-```
-To test one specific case:
-```
-cd MCTS
-python eval.py --players 3 --round 3 --protocol atomic_commit --load_dir chkpt/ac_3n_3r --model_type transformer --test_id xxx
-```
-## Z3 CPP Verifier
+## Z3 CPP Verifier (Not support in ICLR26 submission)
 Implemented under cpp_verfier/
 ### Steps to build and run
 1. Install [z3](https://github.com/Z3Prover/z3)
@@ -59,3 +65,12 @@ or
 Run specific test file: 
 
 `python -m unittest tests/test_PrimaryBackup.py`
+
+## Resutls
+### Raw results (Not included in ICLR26 submission due to size limit)
+All raw results are stored in *chkpt/* and *logs/*. The naming rules are shown below:
+
+`<protocol_name>_<#nodes>_<#rounds>_<model_type>_<method>_<version>`
+
+If the *<model_type>* is not specified, then it's transformer by default. 
+If the *<method>* is not specified, it's GGMS by default. 
