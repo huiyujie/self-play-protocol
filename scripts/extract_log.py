@@ -47,6 +47,14 @@ def log_stats(values):
     return {"avg": round(sum(logs) / len(logs), 4), "min": round(min(logs), 4), "max": round(max(logs), 4)}
 
 
+def raw_stats(values):
+    """Stats on raw time (no log)."""
+    values = [v / 60 for v in values]  # Convert to minutes
+    if not values:
+        return None
+    return {"avg": round(sum(values) / len(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
+
+
 def generate_json_summary(grouped_by_combo):
     stats_dict = defaultdict(dict)
 
@@ -64,6 +72,8 @@ def generate_json_summary(grouped_by_combo):
         stat = log_stats(total_times)
         stats_dict[setting][label]["total"] = stat if stat else {"avg": None, "min": None, "max": None}
 
+        raw_stat = raw_stats(total_times)
+        stats_dict[setting][label]["total_raw"] = raw_stat if raw_stat else {"avg": None, "min": None, "max": None}
     with open("summary_log_times.json", "w") as f:
         json.dump(stats_dict, f, indent=4)
     print("✅ Saved summary to summary_log_times.json")
