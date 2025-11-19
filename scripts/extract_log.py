@@ -41,15 +41,16 @@ def extract_log_info(log_path):
 
 
 def log_stats(values):
-    logs = [math.log10(v) for v in values if v > 0]
-    if not logs:
-        return None
-    return {"avg": round(sum(logs) / len(logs), 4), "min": round(min(logs), 4), "max": round(max(logs), 4)}
+    return {
+        "avg": round(math.log10(sum(values) / len(values)), 4),
+        "min": round(math.log10(min(values)), 4),
+        "max": round(math.log10(max(values)), 4),
+    }
 
 
 def raw_stats(values):
     """Stats on raw time (no log)."""
-    values = [v / 60 for v in values]  # Convert to minutes
+    values = [v / 60 for v in values if v > 0]  # Convert to minutes
     if not values:
         return None
     return {"avg": round(sum(values) / len(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
