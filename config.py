@@ -38,7 +38,10 @@ SUPPORT_PROTOCOLS = [
     "primary_backup",
 ]
 PROFILE_FRE = 500
-CUTOF_INDEX = 2
+CUTOF_INDEX = 2 # Index to cut action_space, used to dertermine whether allow early decision
+# The round number to allow early decision in reverse order
+# If it's 1, then only allow early decision at the last round
+EARLY_DECISION_ROUND = 2 
 
 
 class configuration:

@@ -9,7 +9,7 @@ from math_func.MathEnv import MathEnv
 from math_func import Math
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
 from primary_backup import PrimaryBackup
-from config import CUTOF_INDEX
+from config import CUTOF_INDEX, EARLY_DECISION_ROUND
 from utils import hash_observation, log, divide_list
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit import AtomicCommit
@@ -82,10 +82,10 @@ def take_action(obs, model, mapping, cur_round, num_round, verbose=False):
     """
     tf_obs = tf.expand_dims(obs, 0)
     policies = softmax(np.squeeze(model.policy_model(tf_obs).numpy())).tolist()
-    if cur_round == num_round - 1:  # Last round
-        index = np.argmax(np.array(policies))
-    else:  # The rounds before the last round
+    if cur_round < num_round - EARLY_DECISION_ROUND:  # Early rounds that cannot make decision
         index = np.argmax(np.array(policies[CUTOF_INDEX:])) + CUTOF_INDEX
+    else:  # Round that can make decision
+        index = np.argmax(np.array(policies))
     if verbose:
         update_map(obs, index, policies, mapping, cur_round)
     return index

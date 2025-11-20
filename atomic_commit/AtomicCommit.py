@@ -1,11 +1,8 @@
 import random
-import time
 
-import numpy as np
-
-from config import ALL_COMMITS_RATIO, CRASH_RATIO, RECEIVE_CRASH_RATIO, IS_ENCODED_HISTORY
+from config import EARLY_DECISION_ROUND
 from atomic_commit.State import State
-from utils import construct_bits_string, evenly_distributed_crash_with_survival, log
+from utils import construct_bits_string, log
 
 
 def reset_envs(envs, players, input=None):
@@ -45,14 +42,16 @@ def step_envs(envs, actions, players, input=None):
         if actions[i] == State.Lost.value:
             continue
 
-        # Non-final round: crashed nodes cannot act
-        if current_round != num_round:
+        # EARLY_DECISION_ROUND indicates that last n rounds can make decision
+        # current_round is 1-based. This condition checks whether current round
+        # is at the rounds can make decision
+        if current_round <= num_round - EARLY_DECISION_ROUND:
             if is_crashed:
                 actions[i] = State.Lost.value
-        # At last round, we consider the situation that a node crash after it has made a decision
+        # At last EARLY_DECISION_ROUND round, we consider the situation that a node crash after it has made a decision
         else:
             # If the node is crashed at previous round, then we don't need to consider its action
-            if envs[i].is_crash and envs[i].get_prev_action() == State.Lost.value:
+            if is_crashed and envs[i].get_prev_action() == State.Lost.value:
                 actions[i] = State.Lost.value
 
     for i in range(players):

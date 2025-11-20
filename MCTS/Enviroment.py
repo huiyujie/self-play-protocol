@@ -5,7 +5,7 @@ import numpy as np
 from MultiSM import MultiStateMachine
 from atomic_commit.AtomicCommitEnv import AtomicCommitEnv
 from atomic_commit.State import State as ACState
-from config import CUTOF_INDEX
+from config import CUTOF_INDEX, EARLY_DECISION_ROUND
 from generate_combs import CrashInfo, Info
 from import_functions import get_action_space, import_reset_envs, import_step_envs
 from primary_backup.PrimaryBackupEnv import PrimaryBackupEnv
@@ -35,7 +35,8 @@ class EnvManager:
             self.all_actions = [action.value for action in list(PBState)[: self.action_space]]
             self.lost_action = PBState.Lost.value
             self.actions_per_round = {
-                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
+                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - EARLY_DECISION_ROUND else self.all_actions
+                for i in range(num_rounds)
             }  # Set action range for different rounds
 
         elif protocol == "distributed_locking":
@@ -51,7 +52,8 @@ class EnvManager:
             self.all_actions = [action.value for action in list(ACState)[: self.action_space]]
             self.lost_action = ACState.Lost.value
             self.actions_per_round = {
-                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - 1 else self.all_actions for i in range(num_rounds)
+                i: self.all_actions[CUTOF_INDEX:] if i < num_rounds - EARLY_DECISION_ROUND else self.all_actions
+                for i in range(num_rounds)
             }  # Set action range for different rounds
 
         self._backup = {}
@@ -76,7 +78,7 @@ class EnvManager:
         func = "get_actions"
         actions = self.actions_per_round[round]
         crash_idx = self.get_crash_nodes()
-        if round < self.num_rounds - 1:
+        if round < self.num_rounds - EARLY_DECISION_ROUND:
             crash_prev = crash_idx
         else:
             crash_prev = crash_idx - self.newly_crash
@@ -100,7 +102,7 @@ class EnvManager:
                     full_comb[i] = self.lost_action
                     continue
                 # New crash but not last round -> Lost
-                if i in self.newly_crash and round < self.num_rounds - 1:
+                if i in self.newly_crash and round < self.num_rounds - EARLY_DECISION_ROUND:
                     full_comb[i] = self.lost_action
                     continue
                 # Alive or newly-crashing      -> normal mapping
@@ -135,7 +137,9 @@ class EnvManager:
         # Crash nodes may get 0 reward, but if all other nodes get positive rewards, we set crash nodes' rewards to 1
         if self.is_done():
             if all(r >= 0 for r in rewards):
-                rewards = [1] * self.players
+                # if the reward is 0 (crashed), set it to 1 since all nodes made good decision
+                # if the rewards is positive, keep it unchanged
+                rewards = [r if r > 0 else 1 for r in rewards]
             if any(r < 0 for r in rewards):
                 rewards = [-1] * self.players
 

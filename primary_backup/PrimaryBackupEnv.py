@@ -145,4 +145,6 @@ class PrimaryBackupEnv:
             log(this_func, 2, "Make decision at more than one round, negative rewards")
             return REWARDS["Bad"], False
 
-        return REWARDS["Good"][0], None
+        # R6: Early decision get higher reward
+        decision_round = next((i for i, x in enumerate(transitions) if x in {State.Abort.value, State.Commit.value}), -1)
+        return REWARDS["Good"][0] * (self.num_round - decision_round + 1), None

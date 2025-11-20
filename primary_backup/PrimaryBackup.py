@@ -1,9 +1,9 @@
 import random
 import numpy as np
 
-from config import CRASH_RATIO, RECEIVE_CRASH_RATIO
+from config import EARLY_DECISION_ROUND
 from primary_backup.State import State
-from utils import construct_bits_string, evenly_distributed_crash_with_survival, log
+from utils import construct_bits_string, log
 
 
 def reset_envs(envs, players, input=None):
@@ -41,11 +41,13 @@ def step_envs(envs, actions, players, input=None):
         if actions[i] == State.Lost.value:
             continue
 
-        # Non-final round: crashed nodes cannot act
-        if current_round != num_round:
+        # EARLY_DECISION_ROUND indicates that last n rounds can make decision
+        # current_round is 1-based. This condition checks whether current round
+        # is at the rounds can make decision
+        if current_round <= num_round - EARLY_DECISION_ROUND:
             if is_crashed:
                 actions[i] = State.Lost.value
-        # At last round, we consider the situation that a node crash after it has made a decision
+        # At last EARLY_DECISION_ROUND round, we consider the situation that a node crash after it has made a decision
         else:
             # If the node is crashed at previous round, then we don't need to consider its action
             if envs[i].is_crash and envs[i].get_prev_action() == State.Lost.value:
@@ -70,7 +72,7 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
 
     # Randomly select crashed nodes
     new_crashed_nodes, alive, r_mat = input.get_info()
-    if round == envs[0].num_round: # round is 1-based
+    if round == envs[0].num_round:  # round is 1-based
         receivers = sorted(alive + new_crashed_nodes)
     else:
         receivers = sorted(alive)
@@ -81,7 +83,7 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
 
     for i, env in enumerate(envs):
         env.states = input_states[:]
-        
+
     # Update states for nodes that are not crashed or newly crashed.
     for r_idx, r_node in enumerate(receivers):
         assert r_node not in crash_nodes, f"Receiver {r_node} is already crashed!"
