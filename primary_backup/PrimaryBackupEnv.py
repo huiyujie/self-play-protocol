@@ -146,5 +146,5 @@ class PrimaryBackupEnv:
             return REWARDS["Bad"], False
 
         # R6: Early decision get higher reward
-        decision_round = next((i for i, x in enumerate(transitions) if x in {State.Abort.value, State.Commit.value}), -1)
+        decision_round = next((i for i, x in enumerate(transitions) if x in {State.Zero.value, State.One.value}), -1)
         return REWARDS["Good"][0] * (self.num_round - decision_round + 1), None
