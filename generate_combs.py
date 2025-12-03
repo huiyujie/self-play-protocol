@@ -5,6 +5,8 @@ import copy
 from typing import List
 import numpy as np
 
+from config import EARLY_DECISION_ROUND
+
 
 class CrashInfo:
     """
@@ -169,10 +171,10 @@ def dfs_create_crash_info(
     crash = crash_comb[round * 2]
     alive = crash_comb[round * 2 + 1]
     senders = sorted(crash)  # Only the nodes that just failed can be “unreliable senders” for this round.
-    if round == num_round - 1:
-        receivers = sorted(crash + alive)  # Still-alive nodes and the just-crashed nodes act as potential receivers.
-    else:
+    if round < num_round - EARLY_DECISION_ROUND:
         receivers = sorted(alive)
+    else:
+        receivers = sorted(crash + alive)  # Still-alive nodes and the just-crashed nodes act as potential receivers.
 
     row_options = [_get_receiver_row_patterns(senders, rcv) for rcv in receivers]
 

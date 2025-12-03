@@ -7,6 +7,8 @@ class AtomicCommitEnv:
     def __init__(self, players, index, num_round, multi_sm, is_history, encode_id, is_training=True):
         self.idx = index
         self.is_crash = False
+        # Only set to True when a new crash happens in the current step
+        self.is_new_crash = False
         self.players = players
         self.obs_shape = players * 2
         self.initial_states = [0] * self.players
@@ -27,6 +29,7 @@ class AtomicCommitEnv:
 
     def my_reset(self):
         self.is_crash = False
+        self.is_new_crash = False
         self.initial_states = [0] * self.players
         self.current_round = 1
         self.state_machine.reset()
@@ -36,7 +39,7 @@ class AtomicCommitEnv:
         self._done = False
 
     def crash(self):
-        self.is_crash = True
+        self.is_new_crash = True
 
     def transit(self, action):
         self.state_machine.transit(action)

@@ -6,9 +6,9 @@ from collections import defaultdict
 
 # === CONFIG ===
 log_dir = Path("../logs")
-filename_pattern = re.compile(r"^(ac|pb)_(\d+)n_(\d+)r(?:_(mcts|dfs))?_v(\d+)\.log$")
-method_order = {"mcts": 0, "dfs": 1, "guided": 2}
-method_label_map = {"mcts": "MCTS", "dfs": "DFS", "guided": "GGMS"}
+filename_pattern = re.compile(r"^(ac|pb)_(\d+)n_(\d+)r(?:_(mcts|dfs|2earlydecision\_scratch))?_v(\d+)\.log$")
+method_order = {"mcts": 0, "dfs": 1, "guided": 2, "2earlydecision_scratch": 3}
+method_label_map = {"mcts": "MCTS", "dfs": "DFS", "guided": "GGMS", "2earlydecision_scratch": "2earlydecision_scratch"}
 
 
 # === HELPERS ===
@@ -41,6 +41,8 @@ def extract_log_info(log_path):
 
 
 def log_stats(values):
+    if len(values) == 0:
+        return None
     return {
         "avg": round(math.log10(sum(values) / len(values)), 4),
         "min": round(math.log10(min(values)), 4),
@@ -51,7 +53,7 @@ def log_stats(values):
 def raw_stats(values):
     """Stats on raw time (no log)."""
     values = [v / 60 for v in values if v > 0]  # Convert to minutes
-    if not values:
+    if len(values) == 0:
         return None
     return {"avg": round(sum(values) / len(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
 
@@ -109,7 +111,7 @@ def main():
             if match:
                 protocol, nodes, rounds, method, version = match.groups()
                 version = int(version)
-                if version > 9:
+                if method != "2earlydecision_scratch" and version > 9:
                     continue
                 method = method or "guided"
                 key = (protocol, int(nodes), int(rounds), method)

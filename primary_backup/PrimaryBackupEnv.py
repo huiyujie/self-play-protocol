@@ -7,6 +7,8 @@ class PrimaryBackupEnv:
     def __init__(self, players, index, num_round, multi_sm, is_history, encode_id, is_training=True):
         self.idx = index
         self.is_crash = False
+        # Only set to True when a new crash happens in the current step
+        self.is_new_crash = False
         self.players = players
         self.obs_shape = players * 2
         self.initial_states = [0] * self.players
@@ -40,6 +42,7 @@ class PrimaryBackupEnv:
 
     def my_reset(self):
         self.is_crash = False
+        self.is_new_crash = False
         self.initial_states = [0] * self.players
         self.current_round = 1
         self.state_machine.reset()
@@ -49,7 +52,7 @@ class PrimaryBackupEnv:
         self._done = False
 
     def crash(self):
-        self.is_crash = True
+        self.is_new_crash = True
 
     def transit(self, action):
         self.state_machine.transit(action)
@@ -72,6 +75,7 @@ class PrimaryBackupEnv:
         """Store the current values of fields I want to save"""
         self._backup = {
             "is_crash": self.is_crash,
+            "is_new_crash": self.is_new_crash,
             "current_round": self.current_round,
             "crash_nodes": self.crash_nodes.copy(),
             "states": self.states[:],

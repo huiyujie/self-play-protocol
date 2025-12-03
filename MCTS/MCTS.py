@@ -4,7 +4,7 @@ import numpy as np
 import random
 from Enviroment import EnvManager
 from StateActionTracker import StateActionStack
-from config import EPSILON
+from config import EARLY_DECISION_ROUND, EPSILON
 from generate_combs import CrashInfo, _get_receiver_row_patterns
 from import_functions import import_states
 from primary_backup.State import State as PBState
@@ -126,10 +126,10 @@ class MCTS:
     # Calculated by summing up all visited count of each action and normalize it
     # Return: [s1:[p1, p2, p3, ...], s2:[], [], ...]
     def get_policy_train_dnn(self, env_mgr, actions, pis):
-        if env_mgr.get_zero_based_round() + 1 == env_mgr.num_rounds:
-            active_nodes = set(env_mgr.get_alive_nodes()).union(env_mgr.newly_crash)
-        else:
+        if env_mgr.get_zero_based_round() < env_mgr.num_rounds - EARLY_DECISION_ROUND:
             active_nodes = env_mgr.get_alive_nodes()
+        else:
+            active_nodes = set(env_mgr.get_alive_nodes()).union(env_mgr.newly_crash)
         target = np.zeros((env_mgr.players, env_mgr.action_space))
         for action_set, pi in zip(actions, pis):
             for i in active_nodes:
@@ -161,10 +161,11 @@ class MCTS:
         for crash_tuple in all_crash_sets:
             crash = sorted(list(crash_tuple))
             new_alive = [n for n in alive_nodes if n not in crash]
-            if current_round == self.num_round - 1:
-                receivers = sorted(new_alive + crash)
-            else:
+            # current_round is 0-based
+            if current_round < self.num_round - EARLY_DECISION_ROUND:
                 receivers = sorted(new_alive)
+            else:
+                receivers = sorted(new_alive + crash)
             if len(receivers) == 0:
                 receive_mat = np.empty((len(receivers), 0), dtype=bool)
                 all_crash_infos.append(CrashInfo(crash, new_alive, receive_mat, current_round))

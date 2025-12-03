@@ -39,6 +39,7 @@ def step_envs(envs, actions, players, input=None):
     # replace actions to lost if the node is crashed
     for i in range(players):
         is_crashed = envs[i].is_crash
+        is_new_crash = envs[i].is_new_crash
         if actions[i] == State.Lost.value:
             continue
 
@@ -46,12 +47,12 @@ def step_envs(envs, actions, players, input=None):
         # current_round is 1-based. This condition checks whether current round
         # is at the rounds can make decision
         if current_round <= num_round - EARLY_DECISION_ROUND:
-            if is_crashed:
+            if is_crashed or is_new_crash:
                 actions[i] = State.Lost.value
         # At last EARLY_DECISION_ROUND round, we consider the situation that a node crash after it has made a decision
         else:
             # If the node is crashed at previous round, then we don't need to consider its action
-            if is_crashed and envs[i].get_prev_action() == State.Lost.value:
+            if is_crashed and not is_new_crash:
                 actions[i] = State.Lost.value
 
     for i in range(players):
@@ -70,6 +71,11 @@ def insert_failure(envs, input_states, round, history, encode_id, input=None):
     sample_env = envs[0]
     crash_nodes = sample_env.crash_nodes
     players = sample_env.players
+
+    # Reset previous round's is_new_crash before inject new failure
+    for env in envs:
+        env.is_crash = env.is_new_crash or env.is_crash
+        env.is_new_crash = False
 
     # Randomly select crashed nodes
     new_crashed_nodes, alive, r_mat = input.get_info()

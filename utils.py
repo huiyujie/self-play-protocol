@@ -39,6 +39,7 @@ def parse_arg():
     parser.add_argument(
         "--model_type", type=str, required=True, help="choose model (MLP or Transformer)", choices=["mlp", "transformer"]
     )
+    parser.add_argument("--method", type=str, help="training method", default="ggms", choices=["ggms", "mcts", "dfs"])
     parser.add_argument("--gpu", type=bool, help="use gpu for training", default=False)
     parser.add_argument("--debug", type=bool, help="debug mode", default=False)
     parser.add_argument("--verbose", type=bool, help="verbose mode", default=False)

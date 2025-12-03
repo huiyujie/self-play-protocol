@@ -25,6 +25,7 @@ from StateActionTracker import StateActionStack
 from sample_settings import sample_settings_from_combs
 from filter_combs import filter_combs, filter_combs_by_initial_and_round, filter_combs_by_initial_states
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
+from config import EARLY_DECISION_ROUND
 
 # os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 # tf.get_logger().setLevel("ERROR")
@@ -40,16 +41,16 @@ def prepare_train_data(
     func = "prepare_train_data"
     assert len(states) == len(policies)
     assert len(states[0]) == len(actions[0])
+    num_round = len(states)
     for round in range(len(states)):
-        last_round = round == len(states) - 1
+        before_decision_round = round < num_round - EARLY_DECISION_ROUND
         for i in range(len(states[round])):
             # actions[round][i] == lost_value means this node has crashed at previous rounds
             if actions[round][i] is lost_value:
                 continue
 
             # If the node has crashed at this round, but it's not the last round, we don't consider them
-            newly_crash = (not last_round) and (actions[round + 1][i] == lost_value)
-            if newly_crash and not last_round:
+            if before_decision_round and actions[round + 1][i] == lost_value:
                 continue
 
             policy_buffer.append((states[round][i], policies[round][i]))
