@@ -1,6 +1,7 @@
 import re
 import math
 import json
+import statistics
 from pathlib import Path
 from collections import defaultdict
 
@@ -43,10 +44,12 @@ def extract_log_info(log_path):
 def log_stats(values):
     if len(values) == 0:
         return None
+    stdev = round(math.log10(statistics.stdev(values)), 4) if len(values) > 1 else None
     return {
         "avg": round(math.log10(sum(values) / len(values)), 4),
         "min": round(math.log10(min(values)), 4),
         "max": round(math.log10(max(values)), 4),
+        "stdev": stdev
     }
 
 
@@ -55,7 +58,8 @@ def raw_stats(values):
     values = [v / 60 for v in values if v > 0]  # Convert to minutes
     if len(values) == 0:
         return None
-    return {"avg": round(sum(values) / len(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
+    stdev = round(statistics.stdev(values), 4) if len(values) > 1 else None
+    return {"avg": round(sum(values) / len(values), 4), "min": round(min(values), 4), "max": round(max(values), 4), "stdev": stdev}
 
 
 def generate_json_summary(grouped_by_combo):
@@ -76,7 +80,7 @@ def generate_json_summary(grouped_by_combo):
         stats_dict[setting][label]["total"] = stat if stat else {"avg": None, "min": None, "max": None}
 
         raw_stat = raw_stats(total_times)
-        stats_dict[setting][label]["total_raw"] = raw_stat if raw_stat else {"avg": None, "min": None, "max": None}
+        stats_dict[setting][label]["total_raw"] = raw_stat if raw_stat else {"avg": None, "min": None, "max": None, "stdev": None}
     with open("summary_log_times.json", "w") as f:
         json.dump(stats_dict, f, indent=4)
     print("✅ Saved summary to summary_log_times.json")

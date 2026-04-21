@@ -1,4 +1,4 @@
-This project is developed and tested with **Python 3.10.5**
+This project is developed and tested with **Python 3.10.5** and **Ubuntu 20.04**
 
 ## Quick install
 ```
