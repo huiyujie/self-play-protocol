@@ -67,6 +67,29 @@ def filter_combs_by_initial_and_round(initials, round, players, all_combs: list[
     return filtered_combs
 
 
+def filter_combs_by_initial_and_prefix_round(initials, max_failure_round, all_combs: list[Info]):
+    """
+    Filter all combinations based on initial state and a prefix failure window.
+    New crashes are allowed only from round 0 through max_failure_round.
+    """
+    filtered_combs = []
+    for i, comb in enumerate(all_combs):
+        if comb.get_init() not in initials:
+            continue
+
+        has_late_crash = False
+        for round_idx in range(max_failure_round + 1, comb.num_round):
+            info: CrashInfo = comb.get_crash_info(round_idx)
+            if info.crash:
+                has_late_crash = True
+                break
+
+        if not has_late_crash:
+            filtered_combs.append(i)
+
+    return filtered_combs
+
+
 def filter_combs_by_initial_states(initials, all_combs: list[Info]):
     """
     Filter all combinations based on initial state.

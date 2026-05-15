@@ -51,6 +51,16 @@ def parse_arg():
     parser.add_argument("--history", type=bool, default=False, help="encode previous history into input state")
     parser.add_argument("--pre_train", type=int, default=0, help="iterations for pre train without fixing logic")
     parser.add_argument("--interval", type=int, default=20, help="interval for fixing logic")
+    parser.add_argument(
+        "--curriculum",
+        type=str,
+        default="suffix",
+        choices=["suffix", "prefix"],
+        help=(
+            "curriculum for releasing failure scenarios: suffix starts from last-round failures; "
+            "prefix starts from first-round failures"
+        ),
+    )
 
     opt = parser.parse_args()
     return opt

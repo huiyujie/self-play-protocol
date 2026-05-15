@@ -23,7 +23,12 @@ from action_freezer import ActionFreezer
 from informal_verifier import Verifier, informal_verify
 from StateActionTracker import StateActionStack
 from sample_settings import sample_settings_from_combs
-from filter_combs import filter_combs, filter_combs_by_initial_and_round, filter_combs_by_initial_states
+from filter_combs import (
+    filter_combs,
+    filter_combs_by_initial_and_prefix_round,
+    filter_combs_by_initial_and_round,
+    filter_combs_by_initial_states,
+)
 from generate_combs import Info, generate_all_combs, generate_all_combs_nocrash
 from config import EARLY_DECISION_ROUND
 
@@ -147,6 +152,29 @@ def evaluate(opt, verifier, input_dim, model_path, eval_combs):
     return pass_all, failed_cases
 
 
+def get_initial_curriculum_round(opt):
+    if opt.curriculum == "prefix":
+        return 0
+    return opt.rounds - 1
+
+
+def get_curriculum_subset(opt, filter_initial_states, curriculum_round, all_combs):
+    if opt.curriculum == "prefix":
+        return filter_combs_by_initial_and_prefix_round(filter_initial_states, curriculum_round, all_combs)
+    return filter_combs_by_initial_and_round(filter_initial_states, curriculum_round, opt.players, all_combs)
+
+
+def advance_curriculum(opt, curriculum_round):
+    if opt.curriculum == "prefix":
+        if curriculum_round < opt.rounds - 1:
+            return curriculum_round + 1, False
+        return curriculum_round, True
+
+    if curriculum_round > 0:
+        return curriculum_round - 1, False
+    return curriculum_round, True
+
+
 def main():
     opt = parse_arg()
     print(opt)
@@ -156,7 +184,7 @@ def main():
     curr_model = AlphaNet(input_dim, get_action_space(opt.protocol), opt.rounds, opt.model_type)
 
     # MCTS simulation sample settings
-    sample_round = opt.rounds - 1  # Use this parameter to control the sampling set size. Start with the last round
+    curriculum_round = get_initial_curriculum_round(opt)
 
     # Generate all inputs
     if opt.protocol == "primary_backup" or opt.protocol == "atomic_commit":
@@ -182,8 +210,8 @@ def main():
         filter_initial_states = [0, 2**opt.players - 1]
     if opt.protocol == "atomic_commit":
         filter_initial_states = [2**opt.players - 2, 2**opt.players - 1]
-    # Get subset_combs that we sample from all combs, start with combinations with single values
-    subset_combs = filter_combs_by_initial_and_round(filter_initial_states, sample_round, opt.players, all_combs)
+    # Get subset_combs that we sample from all combs.
+    subset_combs = get_curriculum_subset(opt, filter_initial_states, curriculum_round, all_combs)
     # subset_combs = range(len(all_combs))
 
     # Load existing model
@@ -264,15 +292,17 @@ def main():
                     end = time.time()
                     print(f"Total time: {end - start} seconds")
                     return
-                print(f"Current simulation set is sampled from round: {sample_round}, total cases: {len(subset_combs)}")
-                if sample_round > 0:
-                    sample_round -= 1
-                    subset_combs = filter_combs_by_initial_and_round(filter_initial_states, sample_round, opt.players, all_combs)
-                    print("Increase sample size by one round")
-                else:
+                print(
+                    f"Current {opt.curriculum} curriculum round: {curriculum_round}, total cases: {len(subset_combs)}"
+                )
+                curriculum_round, should_use_full_set = advance_curriculum(opt, curriculum_round)
+                if should_use_full_set:
                     print("Increase the sample size to the full set")
                     is_full_set = True
                     subset_combs = range(len(all_combs))
+                else:
+                    subset_combs = get_curriculum_subset(opt, filter_initial_states, curriculum_round, all_combs)
+                    print(f"Increase sample size to {opt.curriculum} curriculum round: {curriculum_round}")
                 failed_cases = subset_combs
         else:
             print(f"Iteration: {iter_idx}, remaining: {len(failed_cases)}")
