@@ -11,9 +11,10 @@ class FixCandidates:
     round: int
     alive_nodes: int
     setting_id: int
+    probability_diff: float
 
     def __str__(self):
-        return f"FixCandidates(state={self.state}, actions={self.actions})"
+        return f"FixCandidates(state={self.state}, actions={self.actions}, probability_diff={self.probability_diff})"
 
 
 def find_similar_top_k(prob_vector, threshold, max_diff, dominance_margin):
@@ -67,7 +68,11 @@ def fix_close_prob(dfs_tracker: StateActionStack, state, policy_output, round, l
     fix_groups = find_similar_top_k(policy_output, threshold=0.2, max_diff=0.1, dominance_margin=0.1)
     if fix_groups is not None:
         actions = [pair[0] for pair in fix_groups]
-        candidate = FixCandidates(state, actions, round, sum(1 for val in state[1:] if val != lost_value), setting_id)
+        probabilities = [pair[1] for pair in fix_groups]
+        probability_diff = max(probabilities) - min(probabilities)
+        candidate = FixCandidates(
+            state, actions, round, sum(1 for val in state[1:] if val != lost_value), setting_id, probability_diff
+        )
         return candidate
     return None
 
@@ -99,19 +104,37 @@ def store_candidates(
             candidates.append(candidate)
 
 
-def select_candidate_to_fix(candidates: list[FixCandidates], dfs_tracker: StateActionStack):
+def _try_fix_candidates(candidate: FixCandidates, dfs_tracker: StateActionStack):
+    if candidate is None:
+        return False
+
+    pushed = dfs_tracker.push_state(candidate.state, set(candidate.actions))
+    if pushed:
+        dfs_tracker.set_fixing_action(candidate.state, candidate.actions[0])
+        dfs_tracker.record_state(candidate.state, candidate.setting_id)
+        return True
+    return False
+
+
+def select_candidate_by_round_alive(candidates: list[FixCandidates], dfs_tracker: StateActionStack):
     if not candidates:
         return False
 
     # Sort by: (round descending, alive_nodes descending)
     candidates.sort(key=lambda x: (x.round, x.alive_nodes), reverse=True)
-    pushed = dfs_tracker.push_state(candidates[0].state, set(candidates[0].actions))
-    if pushed:
-        dfs_tracker.set_fixing_action(candidates[0].state, candidates[0].actions[0])
-        dfs_tracker.record_state(candidates[0].state, candidates[0].setting_id)
-        return True
-    else:
+    return _try_fix_candidates(candidates[0], dfs_tracker)
+
+
+def select_candidate_by_closest_diff(candidates: list[FixCandidates], dfs_tracker: StateActionStack):
+    if not candidates:
         return False
+    # Select candidate with cloest probability difference
+    candidates.sort(key=lambda x: x.probability_diff)
+    return _try_fix_candidates(candidates[0], dfs_tracker)
+
+
+def select_candidate_to_fix(candidates: list[FixCandidates], dfs_tracker: StateActionStack):
+    return select_candidate_by_round_alive(candidates, dfs_tracker)
 
 
 def unfix(num_round, dfs_tracker: StateActionStack, players, states, rewards, actions, lost_value):

@@ -6,7 +6,14 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"
 import unittest
 
 from StateActionTracker import StateActionStack
-from fix_logic import find_similar_top_k, unfix
+from fix_logic import (
+    FixCandidates,
+    find_similar_top_k,
+    select_candidate_by_closest_diff,
+    select_candidate_by_round_alive,
+    select_candidate_to_fix,
+    unfix,
+)
 
 
 class TestFixLogic(unittest.TestCase):
@@ -42,6 +49,48 @@ class TestFixLogic(unittest.TestCase):
         self.assertEqual(self.dfs_tracker.get_fixing_action([0, 4, 4, 4]), 0)
         self.assertEqual(self.dfs_tracker.get_fixing_action([0, 5, 5, 5]), 0)  # [0, 5, 5, 5] should be the same
 
+    def test_select_candidate_by_round_alive(self):
+        dfs_tracker = StateActionStack()
+        candidates = [
+            FixCandidates([0, 1, 1], [0, 1], round=0, alive_nodes=2, setting_id=10, probability_diff=0.01),
+            FixCandidates([2, 2, 2], [2, 3], round=2, alive_nodes=2, setting_id=20, probability_diff=0.05),
+            FixCandidates([2, 3, 3], [1, 3], round=2, alive_nodes=3, setting_id=30, probability_diff=0.08),
+        ]
+
+        self.assertTrue(select_candidate_by_round_alive(candidates, dfs_tracker))
+        self.assertEqual(dfs_tracker.get_fixing_action([2, 3, 3]), 1)
+
+    def test_select_candidate_by_closest_diff(self):
+        dfs_tracker = StateActionStack()
+        candidates = [
+            FixCandidates([2, 2, 2], [2, 3], round=2, alive_nodes=2, setting_id=20, probability_diff=0.05),
+            FixCandidates([0, 1, 1], [0, 1], round=0, alive_nodes=2, setting_id=10, probability_diff=0.01),
+        ]
+
+        self.assertTrue(select_candidate_by_closest_diff(candidates, dfs_tracker))
+        self.assertEqual(dfs_tracker.get_fixing_action([0, 1, 1]), 0)
+
+    def test_select_candidate_to_fix_uses_closest_diff(self):
+        dfs_tracker = StateActionStack()
+        candidates = [
+            FixCandidates([2, 2, 2], [2, 3], round=2, alive_nodes=2, setting_id=20, probability_diff=0.05),
+            FixCandidates([0, 1, 1], [0, 1], round=0, alive_nodes=2, setting_id=10, probability_diff=0.01),
+        ]
+
+        self.assertTrue(select_candidate_to_fix(candidates, dfs_tracker))
+        self.assertEqual(dfs_tracker.get_fixing_action([0, 1, 1]), 0)
+
+    def test_select_candidate_to_fix_only_attempts_first_candidate(self):
+        dfs_tracker = StateActionStack()
+        dfs_tracker.push_state([0, 1, 1], {0, 1})
+        candidates = [
+            FixCandidates([0, 1, 1], [0, 1], round=0, alive_nodes=2, setting_id=10, probability_diff=0.01),
+            FixCandidates([2, 2, 2], [2, 3], round=2, alive_nodes=2, setting_id=20, probability_diff=0.05),
+        ]
+
+        self.assertFalse(select_candidate_to_fix(candidates, dfs_tracker))
+        self.assertIsNone(dfs_tracker.get_fixing_action([2, 2, 2]))
+
 
 if __name__ == "__main__":
     suite = unittest.TestSuite()
@@ -49,5 +98,9 @@ if __name__ == "__main__":
     suite.addTest(TestFixLogic("test_find_closest_valid_pair_no_group"))
     suite.addTest(TestFixLogic("test_is_fixing"))
     suite.addTest(TestFixLogic("test_unfix"))
+    suite.addTest(TestFixLogic("test_select_candidate_by_round_alive"))
+    suite.addTest(TestFixLogic("test_select_candidate_by_closest_diff"))
+    suite.addTest(TestFixLogic("test_select_candidate_to_fix_uses_closest_diff"))
+    suite.addTest(TestFixLogic("test_select_candidate_to_fix_only_attempts_first_candidate"))
     runner = unittest.TextTestRunner()
     runner.run(suite)
