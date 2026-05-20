@@ -31,6 +31,6 @@ launch_job() {
   done
 }
 
-launch_job "pb_3n_2r" "primary_backup" 3 2
-launch_job "ac_3n_2r" "atomic_commit" 3 2
-launch_job "pb_4n_2r" "primary_backup" 4 2
+launch_job "pb_3n_3r" "primary_backup" 3 3
+launch_job "ac_3n_3r" "atomic_commit" 3 3
+launch_job "pb_4n_3r" "primary_backup" 4 3
