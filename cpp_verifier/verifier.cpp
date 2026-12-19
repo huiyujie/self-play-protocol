@@ -6,6 +6,9 @@
 #include "properties.h"
 #include "util.h"
 #include "z3_util.h"
+#include <chrono>
+#include <omp.h>
+
 
 void SMVerifier::build_state_mapping(const std::vector<std::string>& states) {
     for (int i = 0; i < states.size(); ++i) {
@@ -84,19 +87,14 @@ void SMVerifier::add_transitions(const std::vector<TransitionPtr>& transitions) 
 bool SMVerifier::verify() {
     auto result = solver.check();
     if (result == z3::sat) {
-        std::cout << "system is sat, so there ARE inputs that violate correctness:" << std::endl;
-        std::cout << "protocol is INCORRECT" << std::endl;
         z3::model model = solver.get_model();
         print_model(model, num_nodes, num_rounds, context);
         std::cout << "Solver statistics:" << std::endl;
         std::cout << solver.statistics() << std::endl;
         return false;
     } else if (result == z3::unsat) {
-        std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
-        std::cout << "protocol is CORRECT" << std::endl;
         return true;
     } else {
-        std::cout << "unknown solution: couldn't identify whether there was a solution" << std::endl;
         return false;
     }
 }
@@ -111,8 +109,8 @@ bool SMVerifier::verify_with_multiple_cs(int cnt) {
         cs_cnt++;
     }
     if (result == z3::unsat) {
-        std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
-        std::cout << "protocol is CORRECT" << std::endl;
+        // std::cout << "system is unsat, so there are no inputs that violate correctness" << std::endl;
+        // std::cout << "protocol is CORRECT" << std::endl;
         return true;
     } else {
         return false;
@@ -128,14 +126,14 @@ void SMVerifier::add_cs_constrains(const z3::model& m) {
     solver.add(z3::mk_or(new_constrains));
 }
 
-void SMVerifier::run_protocol(State state) {
+void SMVerifier::run_protocol(State state,std::vector<int> combination) {
+
     // Push type expression to corresponding expr_vector
     std::cout << "Initialize states" << std::endl;
-    initialize_states(state);
 
     // Create start states
     std::cout << "Create start states" << std::endl;
-    z3::expr_vector start_states = start();
+    z3::expr_vector start_states = start(combination);
 
     std::cout << "Simulate the whole protocol" << std::endl;
     z3::expr_vector prev_actions = start_states;
@@ -148,6 +146,7 @@ void SMVerifier::run_protocol(State state) {
         prev_actions = action;
         prev_states = out_states;
     }
+
     z3::expr_vector end_states = prev_actions;
 
     solver.add(z3::mk_and(constrains));
@@ -174,14 +173,20 @@ void SMVerifier::initialize_states(State state) {
     for (auto s : state.decision) decision_types.push_back(get_type(s));
 }
 
-z3::expr_vector SMVerifier::start() {
+z3::expr_vector SMVerifier::start(std::vector<int> combination) {
     z3::expr_vector start = create_states("s_n");
 
+    int prefix_size=combination.size();
     // Add constrains for start states
     z3::expr_vector and_expr(context);
     for (int i = 0; i < start.size(); ++i) {
         z3::expr s = start[i];
         z3::expr_vector or_expr(context);
+        if(i<prefix_size){
+            z3::expr conj = s==start_types[combination[i]];
+            and_expr.push_back(conj);
+            continue;
+;       }
         for (int j = 0; j < start_types.size(); ++j) {
             z3::expr conj = s == start_types[j];
             or_expr.push_back(conj);

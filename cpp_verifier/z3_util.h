@@ -4,6 +4,8 @@
 #include <utility>
 
 #include "z3++.h"
+#include <omp.h>
+#include <mpi.h>
 
 z3::sort make_enum_sort(const std::vector<std::string> &states, z3::context &ctx, z3::expr_vector &consts,
                         const std::string &name) {
@@ -36,6 +38,8 @@ void dump_vector(z3::expr_vector vs) {
 
 void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs, int num_nodes, int num_round,
                     z3::context &context) {
+    std::cout<<std::endl<<"Thread num:"<<omp_get_thread_num()<<std::endl;
+    // std::cout << "[Rank " << rank << " | Thread " << i << "]";
     z3::expr_vector starting(context);
     for (int i = 0; i < num_nodes; i++) {
         std::stringstream xName;
@@ -80,34 +84,37 @@ void dump_variables(std::unordered_map<std::string, int> ks, z3::expr_vector vs,
         }
         messages.push_back(msg);
     }
+    #pragma omp critical
+    {
+        for (int i = 0; i < num_round; i++) {
+            std::cout << "===============================" << std::endl;
+            std::cout << "        phase " << i + 1 << std::endl;
+            std::cout << "===============================" << std::endl;
+            std::cout << "message exchange:" << std::endl;
+            for (int j = 0; j < num_nodes; ++j) {
+                std::cout << "node " << j << ": ";
+                for (int k = 0; k < num_nodes; ++k) {
+                    std::cout << messages[i][j][k] << " ";
+                }
+                std::cout << std::endl;
+            }
 
-    for (int i = 0; i < num_round; i++) {
-        std::cout << "===============================" << std::endl;
-        std::cout << "        phase " << i + 1 << std::endl;
-        std::cout << "===============================" << std::endl;
-        std::cout << "message exchange:" << std::endl;
-        for (int j = 0; j < num_nodes; ++j) {
-            std::cout << "node " << j << ": ";
-            for (int k = 0; k < num_nodes; ++k) {
-                std::cout << messages[i][j][k] << " ";
+            std::cout << "decisions:" << std::endl;
+            for (int j = 0; j < num_nodes; ++j) {
+                std::cout << decisions[i][j] << " ";
             }
             std::cout << std::endl;
+            // for (int j = 0; j < num_nodes; j++)
+            // {
+            //     std::cout << messages[i][j] << " ";
+            // }
+            // std::cout << std::endl;
+            // std::cout << "Decisions:" << std::endl;
+            // std::cout << decisions[i] << std::endl;
         }
-
-        std::cout << "decisions:" << std::endl;
-        for (int j = 0; j < num_nodes; ++j) {
-            std::cout << decisions[i][j] << " ";
-        }
-        std::cout << std::endl;
-        // for (int j = 0; j < num_nodes; j++)
-        // {
-        //     std::cout << messages[i][j] << " ";
-        // }
-        // std::cout << std::endl;
-        // std::cout << "Decisions:" << std::endl;
-        // std::cout << decisions[i] << std::endl;
     }
     std::cout << "";
+
 }
 
 void print_model(const z3::model &m, int num_nodes, int num_round, z3::context &context) {
